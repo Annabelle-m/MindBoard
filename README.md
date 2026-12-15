@@ -21,6 +21,8 @@ L'espace admin ([spec](docs/specs/admin.md)) n'est visible que des comptes admin
 
 Le script se connecte avec le rôle propriétaire, car `veille_api` ne peut pas écrire `users.is_admin`. Relancé, il remet le mot de passe de `.env` sans créer de doublon. Après une connexion avec l'un de ces comptes, le lien « Administration » apparaît dans la navigation de l'extension.
 
+Pour avoir des comptes à administrer, l'API lancée (`cd api && npm start`), exécuter depuis la racine `node scripts/demo-users.mjs` : 8 utilisateurs fictifs (`…@demo.mindboard.fr`, mot de passe `demo-mindboard`) avec catégories et articles. Le script est relançable sans créer de doublon.
+
 ## Identité visuelle
 
 | Fichier | Usage |
