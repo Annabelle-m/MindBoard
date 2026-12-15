@@ -10,111 +10,131 @@
 </head>
 <body class="app">
   <nav id="app-nav" aria-label="Navigation principale"></nav>
-  <main class="page">
-    <div class="top">
-      <form class="search" action="library.html" role="search">
-        <span data-icon="search"></span>
-        <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
-      </form>
-      <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
-    </div>
-    <header class="hero">
-      <h1>Paramètres</h1>
-      <p>Personnalisez votre expérience MindBoard.</p>
-    </header>
-    <div class="settings">
-      <nav class="settings-nav" aria-label="Rubriques des paramètres">
-        <a href="#general"><span data-icon="settings"></span>Général</a>
-        <a href="#categories"><span data-icon="folder"></span>Catégories</a>
-        <a href="#llm-section"><span data-icon="chip"></span>Clé d'IA</a>
-      </nav>
-      <div class="settings-list">
-      <section id="general" class="panel setting">
-        <div class="setting-head">
-          <span class="setting-icon" data-icon="settings"></span>
-          <div>
-            <h2>Général</h2>
-            <p class="muted">Adresse du serveur MindBoard.</p>
-          </div>
-        </div>
-        <div>
-          <form id="api-form">
-            <label for="api-url">URL de l'API</label>
-            <input id="api-url" type="url" required placeholder="http://localhost:3000">
-            <div class="actions">
-              <button type="submit" class="primary">Enregistrer</button>
-              <button id="test-api" type="button">Tester la connexion</button>
-            </div>
+  <div class="shell">
+  <header class="topbar">
+    <h1 class="topbar-title">Paramètres</h1>
+    <form class="search" action="library.html" role="search">
+      <span data-icon="search"></span>
+      <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
+    </form>
+    <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
+  </header>
+  <main class="page wide">
+    <div class="settings-columns">
+      <section id="categories" class="panel settings-block" aria-labelledby="categories-title">
+        <header class="settings-intro">
+          <h2 id="categories-title">Mes catégories <span id="categories-count" class="count-badge" hidden></span></h2>
+          <p class="muted">Cliquez sur une catégorie pour la personnaliser.</p>
+        </header>
+        <p id="categories-logged-out" hidden><a href="login.html">Connectez-vous</a> pour gérer vos catégories.</p>
+        <div id="categories-panel" hidden>
+          <form id="quick-category" class="quick-add">
+            <input id="quick-category-name" required maxlength="50" placeholder="Nouvelle catégorie…" aria-label="Nom de la nouvelle catégorie" autocomplete="off">
+            <button type="submit" class="primary"><span data-icon="plus"></span>Ajouter</button>
           </form>
-          <p id="status" role="status"></p>
+          <ul id="settings-categories" class="category-rows"></ul>
+          <p id="categories-empty" class="muted" hidden>Aucune catégorie pour le moment. Donnez un nom à la première : l'icône et la couleur sont choisies pour vous.</p>
         </div>
+        <p id="categories-status" role="status"></p>
       </section>
 
-      <section id="categories" class="panel setting">
-        <div class="setting-head">
-          <span class="setting-icon" data-icon="folder"></span>
-          <div>
-            <h2>Catégories</h2>
-            <p class="muted">Gérez vos catégories de connaissances.</p>
+      <div class="settings-side">
+      <section id="llm-section" class="panel settings-block" aria-labelledby="llm-title">
+        <header class="settings-intro">
+          <h2 id="llm-title">Résumés et cours par IA</h2>
+          <p class="muted">Choisissez l'IA qui écrit vos résumés et vos cours.</p>
+        </header>
+        <p id="llm-logged-out" hidden><a href="login.html">Connectez-vous</a> pour choisir votre IA.</p>
+        <div id="llm-panel" hidden>
+          <div id="llm-free" class="choice">
+            <span class="choice-icon" data-icon="sparkles"></span>
+            <div><strong>Service gratuit</strong><p>Inclus dans MindBoard, rien à configurer.</p></div>
+            <span class="choice-state"></span>
           </div>
-        </div>
-        <div>
-          <p id="categories-logged-out" hidden>Connectez-vous depuis le popup de l'extension pour gérer vos catégories.</p>
-          <div id="categories-panel" class="categories-panel" hidden>
-            <ul id="settings-categories"></ul>
-            <p id="categories-empty" class="muted" hidden>Aucune catégorie pour le moment.</p>
-            <button id="create-category" type="button" class="outline"><span data-icon="plus"></span>Créer une catégorie</button>
-          </div>
-          <p id="categories-status" role="status"></p>
-        </div>
-      </section>
-
-      <section id="llm-section" class="panel setting">
-        <div class="setting-head">
-          <span class="setting-icon" data-icon="chip"></span>
-          <div>
-            <h2>Clé d'IA personnelle</h2>
-            <p class="muted">Facultatif. Avec votre propre fournisseur compatible avec l'API d'OpenAI, vos résumés et cours passent d'abord par lui, puis par le relais gratuit s'il échoue. La clé est envoyée à l'API, qui la chiffre ; l'extension ne la garde pas.</p>
-          </div>
-        </div>
-        <div>
-          <p id="llm-logged-out" hidden>Connectez-vous depuis le popup de l'extension pour enregistrer une clé.</p>
-          <div id="llm-panel" hidden>
-            <p id="llm-current"></p>
+          <details id="llm-details" class="choice-details">
+            <summary id="llm-own" class="choice">
+              <span class="choice-icon" data-icon="key"></span>
+              <div><strong>Ma propre clé</strong><p id="llm-current"></p></div>
+              <span class="choice-state"></span>
+              <span data-icon="chevron"></span>
+            </summary>
             <form id="llm-form" class="stack" autocomplete="off">
-              <label for="llm-url">URL du fournisseur</label>
-              <input id="llm-url" type="url" required maxlength="500" placeholder="https://api.openai.com/v1">
-              <label for="llm-model">Modèle</label>
-              <input id="llm-model" required maxlength="200" placeholder="gpt-4o-mini">
+              <p class="muted">Pour un compte chez un fournisseur compatible avec l'API d'OpenAI. S'il ne répond pas, le service gratuit prend le relais.</p>
+              <div class="field-pair">
+                <div>
+                  <label for="llm-url">Adresse du fournisseur</label>
+                  <input id="llm-url" type="url" required maxlength="500" placeholder="https://api.openai.com/v1">
+                </div>
+                <div>
+                  <label for="llm-model">Modèle</label>
+                  <input id="llm-model" required maxlength="200" placeholder="gpt-4o-mini">
+                </div>
+              </div>
               <label for="llm-api-key">Clé API</label>
               <input id="llm-api-key" type="password" required minlength="8" maxlength="500" autocomplete="off" spellcheck="false">
+              <p class="muted hint">Chiffrée par le serveur. L'extension ne la garde pas.</p>
               <div class="actions">
                 <button id="llm-save" type="submit" class="primary">Enregistrer la clé</button>
                 <button id="llm-delete" type="button" class="danger" hidden>Supprimer la clé</button>
               </div>
             </form>
-            <p id="llm-status" role="status"></p>
-          </div>
+          </details>
+          <p id="llm-status" role="status"></p>
         </div>
+      </section>
+
+      <section class="panel settings-block" aria-labelledby="server-title">
+        <header class="settings-intro">
+          <h2 id="server-title">Serveur</h2>
+          <p class="muted">C'est lui qui enregistre vos articles.</p>
+        </header>
+        <details id="api-details" class="choice-details">
+          <summary class="choice">
+            <span id="server-dot" class="server-dot"></span>
+            <div><strong id="server-state">Vérification…</strong><p id="server-url"></p></div>
+            <span data-icon="chevron"></span>
+          </summary>
+          <form id="api-form" class="stack">
+            <label for="api-url">URL de l'API</label>
+            <input id="api-url" type="url" required placeholder="http://localhost:3000">
+            <p class="muted hint">À changer seulement si le serveur n'est pas sur cet ordinateur.</p>
+            <div class="actions">
+              <button type="submit" class="primary">Enregistrer</button>
+              <button id="test-api" type="button">Tester la connexion</button>
+            </div>
+          </form>
+        </details>
+        <p id="status" role="status"></p>
       </section>
       </div>
     </div>
 
-    <dialog id="category-dialog" aria-labelledby="category-dialog-title">
+    <dialog id="category-dialog" class="category-dialog" aria-labelledby="category-dialog-title">
       <form id="category-form" class="stack">
-        <h2 id="category-dialog-title"></h2>
+        <div class="category-preview">
+          <span id="category-preview-icon" class="category-icon"></span>
+          <h2 id="category-dialog-title">Personnaliser la catégorie</h2>
+        </div>
         <label for="category-dialog-name">Nom</label>
         <input id="category-dialog-name" required maxlength="50">
         <label for="category-dialog-color">Couleur</label>
-        <input id="category-dialog-color" type="color">
+        <div class="color-choices">
+          <div id="category-dialog-swatches"></div>
+          <input id="category-dialog-color" type="color" title="Autre couleur">
+        </div>
+        <fieldset class="icon-field">
+          <legend>Icône</legend>
+          <div id="category-dialog-icons" class="icon-gallery"></div>
+        </fieldset>
         <p id="category-dialog-error" class="error" role="alert"></p>
-        <div class="actions">
-          <button type="submit" class="primary">Enregistrer</button>
+        <div class="actions dialog-actions">
           <button id="category-dialog-cancel" type="button">Annuler</button>
+          <button type="submit" class="primary">Enregistrer</button>
         </div>
       </form>
     </dialog>
   </main>
+  </div>
   <script type="module" src="options.js"></script>
 </body>
 </html>

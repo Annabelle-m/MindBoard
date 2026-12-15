@@ -5,7 +5,6 @@
 import { api, ApiError } from '../lib/api';
 import { formatDate } from '../lib/generations';
 import { deleteLlmKey, getLlmKey, llmKeyErrorMessage, maskedKey, saveLlmKey, type LlmKey } from '../lib/llm-key';
-import { closeMenusOnOutsideClick } from '../lib/article-row';
 import { mountPasswordToggles } from '../lib/password-field';
 import { mountShell } from '../lib/shell';
 import { showCategories } from './categories';
@@ -40,10 +39,26 @@ form.addEventListener('submit', async (event) => {
   }
   input.value = await setApiUrl(url);
   say('URL enregistrée.', 'ok');
+  void showServer();
   void renderLlm(await getToken()); // autre API : autre compte, autre clé
 });
 
+/** État du serveur, visible sans rien ouvrir. S'il ne répond pas, l'adresse à corriger se déplie (CA-25). */
+async function showServer(): Promise<void> {
+  $('server-url').textContent = await getApiUrl();
+  let reachable = true;
+  try {
+    await api('/health', { auth: false });
+  } catch {
+    reachable = false;
+  }
+  $('server-state').textContent = reachable ? 'Connecté' : 'Injoignable';
+  $('server-dot').className = `server-dot ${reachable ? 'on' : 'off'}`;
+  if (!reachable) $<HTMLDetailsElement>('api-details').open = true;
+}
+
 testButton.addEventListener('click', async () => {
+  void showServer();
   try {
     await api('/health', { auth: false });
     say('API joignable.', 'ok');
@@ -79,6 +94,10 @@ function showKey(key: LlmKey | null): void {
   if (key) {
     llmUrl.value = key.base_url;
     llmModel.value = key.model;
+  }
+  for (const [id, active] of [['llm-own', key !== null], ['llm-free', key === null]] as const) {
+    $(id).classList.toggle('active', active);
+    $(id).querySelector('.choice-state')!.textContent = active ? 'Utilisé' : '';
   }
   llmSave.textContent = key ? 'Remplacer la clé' : 'Enregistrer la clé';
   llmDelete.hidden = !key;
@@ -127,8 +146,9 @@ llmDelete.addEventListener('click', async () => {
   }
 });
 
-closeMenusOnOutsideClick();
-void mountShell((user) => void showCategories(user !== null));
+const shell = mountShell((user) => void showCategories(user !== null)); // la navigation s'affiche sans attendre le serveur
 onTokenChange((token) => void renderLlm(token));
 input.value = await getApiUrl();
 await renderLlm(await getToken());
+await shell;
+await showServer();
