@@ -2,9 +2,9 @@
 
 <!-- Vue d'ensemble, mise à jour par le binôme à la fin d'une tâche, dans la branche de la tâche, juste avant la fusion. Un agent ne modifie ce fichier que sur demande explicite. Le détail de chaque tâche vit dans docs/tasks/. -->
 
-Le socle (lot 1) est en place : l'API et l'extension démarrent, et on peut créer un compte et se connecter. Objectif : une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL.
+Le code des lots 1 et 2 est fusionné : depuis l'extension, on se connecte, on enregistre une page et on range ses cartes par catégories sur le whiteboard. Les résumés et les cours (lot 3) sont en cours. Objectif : une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL.
 
-Le projet a été redémarré le 15 décembre : la base du 14 décembre n'existe plus. Elle est recréée par la tâche [A-00](tasks/A-00-base-de-donnees.md) (fusionnée) : PostgreSQL démarre avec Docker Compose, crée le rôle `veille_api` et les 8 tables du [schéma relationnel](schema.md). Le lot 0 est bouclé ([lot-0-cadrage.md](tasks/lot-0-cadrage.md)) : décisions D-01 à D-06 retenues, specs dans [specs/](specs/), contrat d'API dans [api.md](api.md). Reste à créer les clés LLM (E-03).
+Le projet a été redémarré le 15 décembre : la base du 14 décembre n'existe plus. Elle est recréée par la tâche [A-00](tasks/A-00-base-de-donnees.md) (fusionnée) : PostgreSQL démarre avec Docker Compose, crée le rôle `veille_api` et les 8 tables du [schéma relationnel](schema.md). Le lot 0 est bouclé ([lot-0-cadrage.md](tasks/lot-0-cadrage.md)) : décisions D-01 à D-06 retenues, specs dans [specs/](specs/), contrat d'API dans [api.md](api.md). Clés LLM (E-03) : voir les points ouverts ci-dessous.
 
 Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), [backlog](BACKLOG.md), tâches dans [docs/tasks/](tasks/), README à écrire (E-04).
 
@@ -16,7 +16,9 @@ Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), 
 
 - **Stack** : extension WebExtensions (Manifest V3) pour Chrome et Firefox, API Node/TypeScript, PostgreSQL sous Docker Compose. Outils précis de l'API et de l'extension : décisions D-01 et D-02 du backlog.
 
-- **LLM** (choisi le 14 décembre, à revérifier en E-03) : trois fournisseurs gratuits en relais, au format d'API d'OpenAI. LLM 1 : `openai/gpt-oss-120b` chez Groq ; LLM 2 : `mistral-small-latest` ; LLM 3 : `gemini-flash-latest`. Un utilisateur peut brancher son compte payant avec sa clé API, chiffrée en base et jamais renvoyée au navigateur. Détails : [docs/config/llm.md](config/llm.md). `node scripts/test-llm-keys.mjs` vérifie les clés du `.env`.
+- **LLM** (ordre revu le 15 décembre après essais, client développé en A-05) : trois fournisseurs gratuits en relais, au format d'API d'OpenAI. LLM 1 : `gemini-flash-lite-latest` ; LLM 2 : `mistral-small-latest` ; LLM 3 : `openai/gpt-oss-120b` chez Groq, avec deux fois moins de contenu à cause de sa limite gratuite. Chacun met `GEMINI_MODEL=gemini-flash-lite-latest` dans son `.env`. Un utilisateur pourra brancher son compte payant avec sa clé API, chiffrée en base et jamais renvoyée au navigateur (A-07). Mesures et détails : [docs/config/llm.md](config/llm.md). `node scripts/test-llm-keys.mjs` vérifie les clés du `.env`.
+
+- **LLM, points ouverts (E-03)** : sur le compte d'Annabelle, Mistral refuse les appels (402) tant que l'offre gratuite n'est pas activée. Gemini est parfois surchargé (503) ; Groq prend le relais, mais deux générations rapprochées peuvent dépasser sa limite par minute et donner un 503.
 
 - **Base de données** : `cp .env.example .env` (remplacer les « change-me »), puis `docker compose up -d`. Recette SQL : `bash scripts/recette/recette-bdd.sh`. Les scripts de `db/init/` ne s'exécutent qu'à l'initialisation d'un volume vide ; après une modification, recréer le volume avec `docker compose down -v` (efface les données). `.gitattributes` force LF sur les `.sh` et `.sql`, sinon ils échouent dans le conteneur.
 
@@ -32,6 +34,14 @@ Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), 
 - **Contrôle du lot 1, 15 décembre 2026 (macOS, Node 26, PostgreSQL 17)** : les suites de tests de l'API et de l'extension passent. L'API, restée lancée pendant que le conteneur PostgreSQL était supprimé puis recréé, répond de nouveau sans redémarrage.
 
 - **Lot 1, reste à contrôler à la main** : charger l'extension dans Firefox et dans Chrome (B-01), refaire le parcours de connexion contre la vraie API (B-02), essayer l'extraction sur de vraies pages une fois B-04 faite (B-03), relire chacun les tâches de l'autre piste.
+
+- **Lot 2 (enregistrer et retrouver ses liens), code fusionné dans `main` le 15 décembre** :
+  - API : cartes (URL normalisée, domaines bloqués, doublons) et catégories. Corps de requête limité à 512 Ko.
+  - Extension : popup « Enregistrer », whiteboard avec affichage, déplacement et catégories.
+
+- **Contrôle du lot 2, 15 décembre 2026 (macOS, Node 26, PostgreSQL 17)** : 177 tests de l'API et 120 tests de l'extension passent, avec A-05 incluse.
+
+- **Lot 2, reste à contrôler à la main** : enregistrer de vraies pages depuis Chrome et Firefox (B-04), vérifier l'affichage et le glisser-déposer dans Firefox (B-05 à B-07), relire chacun les tâches de l'autre piste.
 
 - **Imprévus** : noter ici chaque événement aléatoire annoncé et la réponse choisie (E-07).
 
@@ -53,7 +63,20 @@ Lot 1 — Socle :
 - [x] [B-02](tasks/B-02-connexion.md) · Connexion et inscription
 - [x] [B-03](tasks/B-03-extraction.md) · Extraction du contenu
 
-Prochaines tâches : lot 2 du backlog et clés LLM (E-03).
+Lot 2 — Enregistrer et retrouver ses liens :
+
+- [x] [A-03](tasks/A-03-cartes.md) · Cartes
+- [x] [A-04](tasks/A-04-categories.md) · Catégories
+- [x] [B-04](tasks/B-04-popup-enregistrer.md) · Popup « Enregistrer »
+- [x] [B-05](tasks/B-05-whiteboard-affichage.md) · Whiteboard : affichage
+- [x] [B-06](tasks/B-06-whiteboard-deplacement.md) · Whiteboard : déplacement
+- [x] [B-07](tasks/B-07-whiteboard-categories.md) · Whiteboard : catégories
+
+Lot 3 — Résumés et cours :
+
+- [ ] [A-05](tasks/A-05-client-llm.md) · Client LLM avec relais (code prêt, à relire et à fusionner)
+
+Prochaines tâches : A-06 (génération en transaction), puis B-08 et B-09.
 
 ## TODO
 
@@ -61,7 +84,7 @@ Prochaines tâches : lot 2 du backlog et clés LLM (E-03).
 
 - [ ] Se mettre d'accord sur le fonctionnement backlog + fichiers de tâches et sur la règle de mise à jour de ce fichier.
 
-- [ ] Choisir qui prend la piste A et la piste B, et le noter dans le tableau ci-dessus et dans le backlog.
+- [x] Choisir qui prend la piste A et la piste B, et le noter dans le tableau ci-dessus et dans le backlog.
 
 - [x] Créer les dépôts local et distant, et pousser le cadrage (AGENTS.md, Consignes.md, docs/).
 
