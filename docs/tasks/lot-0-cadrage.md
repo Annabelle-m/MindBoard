@@ -1,19 +1,19 @@
 ---
-statut: en cours       # à faire | en cours | terminée
-backlog: D-01, D-02, D-03, D-04, D-05, D-06
+statut: terminée (reste E-03 : clés à créer)       # à faire | en cours | terminée
+backlog: D-01 à D-06, E-01, E-02, E-03
 responsable: binôme (Tom et Annabelle)
 branche: lot-0-cadrage
 ---
 
-<!-- Fichier unique pour les décisions du lot 0, prévu par le backlog. Chaque décision est
-« proposée » tant que les deux membres ne l'ont pas validée. Une fois validée, passer son état à
-« validée », noter la date, et reporter les choix durables dans AGENTS.md (D-01, D-02, D-03). -->
+<!-- Fichier unique pour le lot 0, prévu par le backlog. Les décisions sont « retenues » le
+15 décembre pour démarrer : un membre qui n'est pas d'accord le note dans « Reste à faire » et
+la décision est rediscutée avant la tâche qui en dépend. -->
 
 # Lot 0 - Décisions de cadrage
 
 ## Objectif
 
-Prendre ensemble les six décisions qui bloquent tout le reste, pour que la piste A (API et base) et la piste B (extension) puissent démarrer en parallèle. Le contrat d'API (E-02) s'écrit juste après, à partir de ces décisions.
+Prendre les six décisions qui bloquent tout le reste, puis écrire les specs (E-01), le contrat d'API (E-02) et l'outillage des clés LLM (E-03), pour que la piste A (API et base) et la piste B (extension) démarrent en parallèle.
 
 ## Dépendances
 
@@ -23,19 +23,26 @@ Aucune. Le projet repart de zéro le 15 décembre : la base n'existe plus. Sa cr
 
 | ID | Décision | Proposition | État |
 | --- | --- | --- | --- |
-| D-01 | Stack de l'API | Node 22, TypeScript, Fastify, zod, `pg`, Vitest | proposée |
-| D-02 | Stack de l'extension | TypeScript + esbuild, API `chrome.*`, sans framework | proposée |
-| D-03 | Authentification | JWT signé par l'API, 2 h, `Authorization: Bearer` | proposée |
-| D-04 | Contenu extrait | `cards.content`, 1 à 100 000 caractères | intégrée au schéma (A-00), à valider |
-| D-05 | Posts de réseaux sociaux | `kind = 'post'` ; domaines bloqués initiaux | intégrée au schéma (A-00), à valider |
-| D-06 | Format de sortie du LLM | JSON `{ title, sections[] }`, Markdown | proposée |
+| D-01 | Stack de l'API | Node 22, TypeScript, Fastify, zod, `pg`, Vitest | retenue (15 déc.) |
+| D-02 | Stack de l'extension | TypeScript + esbuild, API `chrome.*`, sans framework | retenue (15 déc.) |
+| D-03 | Authentification | JWT signé par l'API, 2 h, `Authorization: Bearer` | retenue (15 déc.) |
+| D-04 | Contenu extrait | `cards.content`, 1 à 100 000 caractères | retenue, dans le schéma fusionné (A-00) |
+| D-05 | Posts de réseaux sociaux | `kind = 'post'` ; `linkedin.com`, `facebook.com` bloqués | retenue, dans le schéma fusionné (A-00) |
+| D-06 | Format de sortie du LLM | JSON `{ title, sections[] }`, Markdown | retenue (15 déc.) |
+| — | Suppression d'une carte source | La génération est gardée, la carte quitte ses sources | décidée par Tom (15 déc.) |
+
+| ID | Livrable | État |
+| --- | --- | --- |
+| E-01 | Specs : [auth](../specs/auth.md), [cartes](../specs/cartes.md), [catégories](../specs/categories.md), [génération](../specs/generation.md), [clé API](../specs/cle-api.md), [extraction](../specs/extraction.md), [popup](../specs/popup.md), [whiteboard](../specs/whiteboard.md) | écrites, à relire par l'autre piste |
+| E-02 | Contrat d'API : [api.md](../api.md) | écrit, à relire par la piste B |
+| E-03 | [config/llm.md](../config/llm.md), `scripts/test-llm-keys.mjs` | outillage prêt ; clés et essai à faire par chacun |
 
 ## D-01 · Stack de l'API
 
 - **Proposition** : Node 22 LTS, TypeScript, **Fastify** (avec `app.inject()` pour tester les routes sans ouvrir de port), **zod** pour valider chaque corps de requête, **`pg`** (node-postgres) avec requêtes paramétrées `$1, $2…`, **Vitest** pour les tests.
 - **Pas d'ORM à migrations** : le schéma vient uniquement de `db/init/`, et `veille_api` n'a pas le droit de créer ou de modifier une table. Un ORM qui génère ses propres migrations contredirait cette règle.
 - **Arguments pour l'oral** : requêtes paramétrées visibles dans le code (protection contre l'injection SQL) ; transaction écrite explicitement avec `BEGIN` / `COMMIT` / `ROLLBACK` sur un même client du pool, ce qui rend A-06 facile à expliquer.
-- **À reporter dans AGENTS.md** une fois validée.
+- Reportée dans AGENTS.md.
 
 ## D-02 · Stack de l'extension
 
@@ -60,7 +67,7 @@ Aucune. Le projet repart de zéro le 15 décembre : la base n'existe plus. Sa cr
 
 - **Choix intégré au schéma** : `cards.kind` accepte `article`, `documentation`, `video` et `post`. Le type est détecté par l'extension et corrigeable par l'utilisateur.
 - **Domaines bloqués initiaux** (`db/init/02-seed.sql`) : `linkedin.com` et `facebook.com`, à confirmer. Un sous-domaine est aussi bloqué (`fr.linkedin.com`), mais pas un domaine qui se termine seulement par le même texte (`notlinkedin.com`). Ce contrôle est fait par l'API (A-03).
-- **Reste à faire** : lister dans la spec `docs/specs/extraction.md` les sites et types de contenu pris en charge (piste B).
+- Sites et types pris en charge : [extraction.md](../specs/extraction.md).
 
 ## D-06 · Format de sortie du LLM
 
@@ -72,20 +79,22 @@ Aucune. Le projet repart de zéro le 15 décembre : la base n'existe plus. Sa cr
 
 - **Résumé** : 2 à 5 sections courtes. **Cours** : sections « Objectifs », « Notions », « Exemples », « Points à retenir » (4 à 8 sections au total).
 - **Validation** par l'API avec zod : titre non vide, 1 à 12 sections, titres et contenus non vides. Une réponse non conforme compte comme un échec du fournisseur, et l'API passe au suivant (A-05).
-- **À documenter** dans `docs/specs/generation.md` et `docs/config/llm.md` (E-03).
+- Documenté dans [generation.md](../specs/generation.md) et [config/llm.md](../config/llm.md).
 
 ## Notes et décisions
 
 - 15 décembre : le projet repart de zéro. Le backlog supposait la base déjà créée ; la tâche A-00 a été ajoutée pour la recréer.
-- Les propositions ci-dessus reprennent celles du backlog, précisées là où il fallait trancher (durée du JWT, argon2id, nombre de sections, domaines bloqués).
+- Les propositions ci-dessus reprennent celles du backlog, précisées là où il fallait trancher (durée du JWT, argon2id, nombre de sections, domaines bloqués). Retenues le 15 décembre pour démarrer, à la demande de Tom.
+- 15 décembre, Tom : supprimer une carte garde les résumés et cours qui la citent (déjà le comportement du schéma).
+- Choix faits en écrivant le contrat d'API : une ressource d'un autre utilisateur renvoie 404 comme une ressource absente ; `GET /cards` ne renvoie pas le contenu (liste légère), `GET /cards/:id` le renvoie ; le 409 `CARD_EXISTS` donne l'identifiant de la carte existante pour que le popup puisse l'ouvrir ; pas de CORS (l'extension passe par `host_permissions`).
+- Génération : budget de 40 000 caractères de contenu, partagé entre les cartes, plutôt qu'un refus 413, pour qu'un long article reste résumable avec les offres gratuites.
 
 ## Reste à faire / validations à reprendre
 
-- [ ] Relire et valider à deux chaque décision, puis passer son état à « validée ».
-- [ ] Reporter D-01, D-02 et D-03 dans AGENTS.md (section « Règles techniques durables »).
 - [ ] Choisir qui prend la piste A et la piste B ; le noter dans le backlog et dans CURRENTS.md.
-- [ ] Enchaîner sur E-02 (contrat d'API) et E-03 (clés LLM).
+- [ ] Relecture croisée : la piste B relit `api.md` et les specs de la piste A, la piste A relit `extraction.md`, `popup.md` et `whiteboard.md`.
+- [ ] E-03 : chacun crée ses clés Groq, Mistral et Gemini dans son `.env` et lance `node scripts/test-llm-keys.mjs` ; le pilote A note les quotas et compare les trois fournisseurs dans [config/llm.md](../config/llm.md).
 
 ## Preuves de recette
 
-Aucune : tâche de décision.
+- 15 décembre, environnement Linux de l'agent : `node scripts/test-llm-keys.mjs` contre un faux serveur local → fournisseur qui répond au format D-06 marqué ✓, fournisseur qui répond 429 marqué ✗, fournisseur sans clé ignoré, code de sortie 1. Sans clé du tout : les trois sont ignorés, code 0.
