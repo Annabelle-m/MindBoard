@@ -16,6 +16,28 @@
     </div>
   </form>
   <p id="status" role="status"></p>
+
+  <section id="llm-section">
+    <h2>Clé LLM personnelle</h2>
+    <p class="muted">Facultatif. Avec votre propre fournisseur compatible avec l'API d'OpenAI, vos résumés et cours passent d'abord par lui, puis par le relais gratuit s'il échoue. La clé est envoyée à l'API, qui la chiffre ; l'extension ne la garde pas.</p>
+    <p id="llm-logged-out" hidden>Connectez-vous depuis le popup de l'extension pour enregistrer une clé.</p>
+    <div id="llm-panel" hidden>
+      <p id="llm-current"></p>
+      <form id="llm-form" class="stack" autocomplete="off">
+        <label for="llm-url">URL du fournisseur</label>
+        <input id="llm-url" type="url" required maxlength="500" placeholder="https://api.openai.com/v1">
+        <label for="llm-model">Modèle</label>
+        <input id="llm-model" required maxlength="200" placeholder="gpt-4o-mini">
+        <label for="llm-api-key">Clé API</label>
+        <input id="llm-api-key" type="password" required minlength="8" maxlength="500" autocomplete="off" spellcheck="false">
+        <div class="actions">
+          <button id="llm-save" type="submit">Enregistrer la clé</button>
+          <button id="llm-delete" type="button" class="danger" hidden>Supprimer la clé</button>
+        </div>
+      </form>
+      <p id="llm-status" role="status"></p>
+    </div>
+  </section>
   <script type="module" src="options.js"></script>
 </body>
 </html>

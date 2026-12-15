@@ -1,12 +1,17 @@
 // Options : URL de l'API. Une URL autre que localhost demande l'autorisation d'accès à cet hôte
-// (optional_host_permissions). La clé LLM viendra en B-11.
+// (optional_host_permissions).
+// B-11 : clé LLM personnelle (spec docs/specs/cle-api.md, CA-7) : afficher ••••1234, remplacer, supprimer.
+// Le champ de la clé est vidé après chaque envoi ; la clé n'est jamais conservée dans l'extension.
 import { api, ApiError } from '../lib/api';
-import { getApiUrl, normalizeApiUrl, originPattern, setApiUrl, InvalidApiUrlError } from '../lib/storage';
+import { formatDate } from '../lib/generations';
+import { deleteLlmKey, getLlmKey, llmKeyErrorMessage, maskedKey, saveLlmKey, type LlmKey } from '../lib/llm-key';
+import { getApiUrl, getToken, normalizeApiUrl, onTokenChange, originPattern, setApiUrl, InvalidApiUrlError } from '../lib/storage';
 
-const form = document.getElementById('api-form') as HTMLFormElement;
-const input = document.getElementById('api-url') as HTMLInputElement;
-const status = document.getElementById('status')!;
-const testButton = document.getElementById('test-api') as HTMLButtonElement;
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const form = $<HTMLFormElement>('api-form');
+const input = $<HTMLInputElement>('api-url');
+const status = $('status');
+const testButton = $<HTMLButtonElement>('test-api');
 
 function say(message: string, kind: 'ok' | 'error'): void {
   status.textContent = message;
@@ -30,6 +35,7 @@ form.addEventListener('submit', async (event) => {
   }
   input.value = await setApiUrl(url);
   say('URL enregistrée.', 'ok');
+  void renderLlm(await getToken()); // autre API : autre compte, autre clé
 });
 
 testButton.addEventListener('click', async () => {
@@ -41,4 +47,81 @@ testButton.addEventListener('click', async () => {
   }
 });
 
+// --- Clé LLM (B-11) ---
+const llmForm = $<HTMLFormElement>('llm-form');
+const llmUrl = $<HTMLInputElement>('llm-url');
+const llmModel = $<HTMLInputElement>('llm-model');
+const llmKey = $<HTMLInputElement>('llm-api-key');
+const llmSave = $<HTMLButtonElement>('llm-save');
+const llmDelete = $<HTMLButtonElement>('llm-delete');
+const llmStatus = $('llm-status');
+
+function sayLlm(message = '', kind: 'ok' | 'error' = 'error'): void {
+  llmStatus.textContent = message;
+  llmStatus.className = kind;
+}
+
+function setBusy(busy: boolean): void {
+  llmSave.disabled = busy;
+  llmDelete.disabled = busy;
+}
+
+/** Clé actuelle : URL et modèle préremplis pour la remplacer ; le champ de la clé reste toujours vide. */
+function showKey(key: LlmKey | null): void {
+  $('llm-current').textContent = key
+    ? `Clé ${maskedKey(key.key_last4)} · ${key.model} · ${key.base_url} · mise à jour le ${formatDate(key.updated_at)}`
+    : 'Aucune clé enregistrée : les générations utilisent le relais gratuit.';
+  if (key) {
+    llmUrl.value = key.base_url;
+    llmModel.value = key.model;
+  }
+  llmSave.textContent = key ? 'Remplacer la clé' : 'Enregistrer la clé';
+  llmDelete.hidden = !key;
+}
+
+async function renderLlm(token: string | null): Promise<void> {
+  $('llm-logged-out').hidden = token !== null;
+  $('llm-panel').hidden = token === null;
+  llmKey.value = '';
+  sayLlm();
+  if (token === null) return;
+  try {
+    showKey(await getLlmKey());
+  } catch (e) {
+    $('llm-current').textContent = '';
+    sayLlm(llmKeyErrorMessage(e));
+  }
+}
+
+llmForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const apiKey = llmKey.value;
+  llmKey.value = ''; // vidé dès l'envoi, que l'API accepte ou non (CA-7)
+  setBusy(true);
+  try {
+    showKey(await saveLlmKey({ base_url: llmUrl.value, model: llmModel.value, api_key: apiKey }));
+    sayLlm('Clé enregistrée.', 'ok');
+  } catch (e) {
+    sayLlm(llmKeyErrorMessage(e));
+  } finally {
+    setBusy(false);
+  }
+});
+
+llmDelete.addEventListener('click', async () => {
+  if (!confirm('Supprimer votre clé LLM ? Les générations utiliseront le relais gratuit.')) return;
+  setBusy(true);
+  try {
+    await deleteLlmKey();
+    showKey(null);
+    sayLlm('Clé supprimée.', 'ok');
+  } catch (e) {
+    sayLlm(llmKeyErrorMessage(e));
+  } finally {
+    setBusy(false);
+  }
+});
+
+onTokenChange((token) => void renderLlm(token));
 input.value = await getApiUrl();
+await renderLlm(await getToken());

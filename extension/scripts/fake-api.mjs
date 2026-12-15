@@ -1,4 +1,4 @@
-// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, /cards, /categories, POST et GET /generations.
+// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, /me/llm-key, /cards, /categories, POST et GET /generations.
 // Génération : réponse factice après 800 ms, avec une section piégée (HTML et liens dangereux) ; 503 si le contenu d'une carte source contient « LLM indisponible ».
 // Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
@@ -54,6 +54,27 @@ export function createFakeApi() {
     if (method === 'GET' && path === '/me') {
       const { password, ...user } = current;
       return [200, { user }];
+    }
+
+    // Clé LLM : gardée en clair en mémoire (fausse API seulement) ; jamais renvoyée, comme dans la vraie API.
+    if (path === '/me/llm-key') {
+      const shown = (k) => ({ base_url: k.base_url, model: k.model, key_last4: k.api_key.slice(-4), updated_at: k.updated_at });
+      if (method === 'GET') return current.llmKey ? [200, { llm_key: shown(current.llmKey) }] : error(404, 'NOT_FOUND', 'Aucune clé LLM enregistrée.');
+      if (method === 'DELETE') {
+        if (!current.llmKey) return error(404, 'NOT_FOUND', 'Aucune clé LLM enregistrée.');
+        delete current.llmKey;
+        return [204, null];
+      }
+      if (method === 'PUT') {
+        const details = [];
+        if (typeof body?.base_url !== 'string' || !/^https:\/\/[\w.~:/%-]+$/.test(body.base_url) || body.base_url.length > 500)
+          details.push({ field: 'base_url', issue: 'invalid' });
+        if (typeof body?.model !== 'string' || !body.model.trim() || body.model.length > 200) details.push({ field: 'model', issue: 'invalid' });
+        if (typeof body?.api_key !== 'string' || !/^[!-~]{8,500}$/.test(body.api_key)) details.push({ field: 'api_key', issue: 'invalid' });
+        if (details.length) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', details);
+        current.llmKey = { base_url: body.base_url.replace(/\/+$/, ''), model: body.model.trim(), api_key: body.api_key, updated_at: new Date().toISOString() };
+        return [200, { llm_key: shown(current.llmKey) }];
+      }
     }
 
     if (method === 'GET' && path === '/categories') {
