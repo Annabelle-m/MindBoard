@@ -2,8 +2,9 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { LlmProvider } from '../../src/llm.ts';
 
-/** Réponse d'un faux fournisseur : statut d'erreur, texte du message, ou absence de réponse. */
-export type Reply = { status: number } | { text: string } | 'no-answer';
+type FixedReply = { status: number } | { text: string } | 'no-answer';
+/** Réponse d'un faux fournisseur : statut d'erreur, texte du message, absence de réponse, ou fonction exécutée à l'appel. */
+export type Reply = FixedReply | (() => Promise<FixedReply>);
 type Name = LlmProvider['name'];
 
 export interface ReceivedRequest {
@@ -24,7 +25,8 @@ export async function startFakeLlm() {
     const [, provider, ...path] = req.url!.split('/') as [string, Name, ...string[]];
     requests.push({ provider, path: path.join('/'), authorization: req.headers.authorization, body: JSON.parse(raw) });
 
-    const reply = replies[provider] ?? { status: 500 };
+    const configured = replies[provider] ?? { status: 500 };
+    const reply = typeof configured === 'function' ? await configured() : configured;
     if (reply === 'no-answer') return;
     res.setHeader('content-type', 'application/json');
     if ('status' in reply) {

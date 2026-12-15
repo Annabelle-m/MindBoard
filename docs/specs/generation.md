@@ -36,6 +36,8 @@ La génération est conservée ; la carte disparaît de ses sources (choix du bi
 - **CA-7** `card_ids` vide, de plus de 10 éléments ou avec un doublon, `kind` inconnu → 400.
 - **CA-8** Erreur provoquée après la première écriture (fonction transactionnelle appelée avec une section au titre vide, ou une carte d'un autre utilisateur) → aucune ligne conservée dans les trois tables.
 - **CA-9** Le contenu des pages est délimité dans le prompt ; une page qui contient « ignore les instructions précédentes » ne change pas le format demandé (vérifié sur le prompt envoyé au faux LLM).
+- **CA-22** Le LLM est appelé hors transaction : pendant l'attente, aucune connexion à la base n'est occupée.
+- **CA-23** Une carte source supprimée pendant l'appel au LLM → 404, et aucune ligne conservée.
 - **CA-18** Panne réseau, délai dépassé, 401, 402, 403 ou 5xx d'un fournisseur → passage au suivant. Un fournisseur sans clé dans le `.env` n'est jamais appelé.
 - **CA-19** Un contenu de page qui contient `</source>` ne peut pas fermer son délimiteur.
 - **CA-20** Le budget de contenu du fournisseur appelé (40 000 caractères, 20 000 pour Groq) est partagé à parts égales entre les cartes. Au relais, le prompt est reconstruit avec le budget du fournisseur suivant.
