@@ -1,6 +1,6 @@
 // Extraction de la page d'un onglet, appelée par le popup (B-04) sur l'onglet actif.
 // Rien n'est chargé en permanence : le script d'extraction est injecté seulement à ce moment-là.
-import { checkSupportedUrl, UnsupportedPageError, type Extracted } from './extract';
+import { checkSupportedUrl, UnsupportedPageError, type Extracted } from './page-support';
 
 export type PageResult = { ok: true; page: Extracted } | { ok: false };
 
