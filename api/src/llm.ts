@@ -5,7 +5,7 @@ import { text } from './validation.ts';
 const TIMEOUT_MS = 30_000;
 
 export interface LlmProvider {
-  /** Nom enregistré dans generations.provider. « user » : clé personnelle de l'utilisateur (A-07). */
+  /** Nom enregistré dans generations.provider. « user » : clé personnelle de l'utilisateur (llm-keys.ts). */
   name: 'user' | 'groq' | 'mistral' | 'gemini';
   baseUrl: string;
   model: string;
@@ -79,6 +79,8 @@ async function askProvider(provider: LlmProvider, messages: Message[], timeoutMs
       temperature: 0.3,
       response_format: { type: 'json_schema', json_schema: { name: 'generation', strict: true, schema: ANSWER_SCHEMA } },
     }),
+    // Une redirection pourrait envoyer le contenu des cartes vers une adresse en http://
+    redirect: 'error',
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {

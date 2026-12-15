@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { isViolation } from './db.ts';
 import { ApiError } from './errors.ts';
+import { loadUserProvider } from './llm-keys.ts';
 import { generate, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
 import { id, idParams, parse, pathId } from './validation.ts';
 
@@ -30,20 +31,23 @@ const cardNotFound = () => new ApiError(404, 'NOT_FOUND', 'Une des cartes est in
 
 interface GenerationOptions {
   pool: Pool;
-  /** Fournisseurs LLM, dans l'ordre d'essai. */
+  /** Clé maître qui déchiffre la clé LLM de l'utilisateur. */
+  encryptionKey: Buffer;
+  /** Fournisseurs gratuits, dans l'ordre d'essai, après celui de l'utilisateur s'il en a un. */
   llmProviders: LlmProvider[];
 }
 
 /** Routes des résumés et des cours, à déclarer dans le bloc protégé. Chaque requête SQL est filtrée par user_id. */
-export function generationRoutes(app: FastifyInstance, { pool, llmProviders }: GenerationOptions) {
+export function generationRoutes(app: FastifyInstance, { pool, encryptionKey, llmProviders }: GenerationOptions) {
   app.post('/generations', async (request, reply) => {
     const { kind, card_ids: cardIds } = parse(createBody, request.body);
     const userId = request.user.id;
     const sources = await loadCards(pool, userId, cardIds);
+    const userProvider = await loadUserProvider({ pool, encryptionKey }, userId, request.log);
 
     // L'appel au LLM peut durer plusieurs dizaines de secondes : il se fait avant la transaction,
     // pour ne garder ni verrou ni connexion à la base pendant l'attente.
-    const generated = await generate({ kind, sources, providers: llmProviders, log: request.log });
+    const generated = await generate({ kind, sources, providers: [...userProvider, ...llmProviders], log: request.log });
 
     let generationId: number;
     try {

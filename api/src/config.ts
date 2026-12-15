@@ -14,6 +14,8 @@ const envSchema = z.object({
   API_DB_USER: z.string().min(1),
   API_DB_PASSWORD: z.string().min(1),
   JWT_SECRET: z.string().min(32),
+  // 32 octets en base64, soit 43 caractères et un « = »
+  LLM_KEY_ENCRYPTION_KEY: z.string().regex(/^[A-Za-z0-9+/]{43}=$/).transform((key) => Buffer.from(key, 'base64')),
 });
 
 /** Fournisseurs gratuits, dans l'ordre du relais (docs/config/llm.md). */
@@ -48,6 +50,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   return {
     port: data.API_PORT,
     jwtSecret: data.JWT_SECRET,
+    llmEncryptionKey: data.LLM_KEY_ENCRYPTION_KEY,
     llmProviders: relay.map((name): LlmProvider => ({
       name,
       baseUrl: env[`${name.toUpperCase()}_BASE_URL`]!,
