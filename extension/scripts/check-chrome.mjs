@@ -4,6 +4,7 @@
 // B-03 : injection du script d'extraction dans une vraie page (tests/fixtures/article.html servie sur le port 8081).
 // B-04 : popup « Enregistrer » sur cette page : type modifié, catégorie, « Enregistré », puis « Déjà enregistrée ».
 // B-05 : whiteboard : cartes à leur position avec titre, domaine, type et couleur ; détail ; suppression ; état vide.
+// B-06 : glisser-déposer enregistré et retrouvé après rechargement ; échec de l'API → carte remise en place.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 // Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
 // Captures du popup (contrôle visuel) : MINDBOARD_SCREENSHOTS=<dossier> npm run check:chrome
@@ -50,8 +51,8 @@ const check = (label, ok) => { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${label}`);
 async function open(id, page, query = '') {
   const tab = await context.newPage();
   tab.on('pageerror', (e) => errors.push(`${page}: ${e.message}`));
-  // Les 401, 404 et 409 attendus apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
-  tab.on('console', (m) => m.type() === 'error' && !/status of 40[0149]/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
+  // Les 401, 404 et 409 attendus, et le serveur volontairement injoignable (B-06), apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
+  tab.on('console', (m) => m.type() === 'error' && !/status of 40[0149]|ERR_CONNECTION_REFUSED/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
   await tab.goto(`chrome-extension://${id}/${page}.html${query}`);
   await tab.waitForLoadState('load');
   return tab;
@@ -67,6 +68,18 @@ const apiCall = (tab, method, path, body) => tab.evaluate(async ([method, path, 
   });
   return { status: res.status, body: res.status === 204 ? null : await res.json() };
 }, [method, path, body]);
+
+/** Glisse une carte de (dx, dy) pixels à la souris. */
+async function drag(tab, cardId, dx, dy) {
+  const box = await tab.locator(`.card[data-id="${cardId}"]`).boundingBox();
+  const x = box.x + 30;
+  const y = box.y + 15;
+  await tab.mouse.move(x, y);
+  await tab.mouse.down();
+  await tab.mouse.move(x + dx / 2, y + dy / 2, { steps: 5 });
+  await tab.mouse.move(x + dx, y + dy, { steps: 5 });
+  await tab.mouse.up();
+}
 
 /** Position et couleur affichées d'une carte du whiteboard. */
 const cardBox = (tab, cardId) => tab.$eval(`.card[data-id="${cardId}"]`, (el) => ({
@@ -196,6 +209,28 @@ try {
     two.title === '<img src=x onerror=alert(1)> Deuxième carte' && (await wb.$$('.card img')).length === 0);
   check('B-05 état vide caché quand il y a des cartes', !(await wb.isVisible('#empty')));
   await shot(wb, 'whiteboard', { width: 1100, height: 650 });
+
+  // B-06 : déplacement.
+  await wb.click(`.card[data-id="${cardId}"]`);
+  check('B-06 un clic sans mouvement ouvre le détail', (await wb.textContent('#detail-title')) === 'Comprendre les index PostgreSQL');
+  await drag(wb, second.id, 150, 100);
+  await wb.waitForFunction(() => !document.querySelector('.card.dragging'));
+  await wb.waitForTimeout(300);
+  const moved = (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card;
+  check('B-06 CA-3 position enregistrée au relâchement (PATCH)', moved.pos_x === 550 && moved.pos_y === 400);
+  await wb.reload();
+  await wb.waitForSelector(`.card[data-id="${second.id}"]`, { timeout: 5000 });
+  const afterReload = await cardBox(wb, second.id);
+  check('B-06 CA-3 après rechargement, la carte est à sa nouvelle place', afterReload.left === '550px' && afterReload.top === '400px');
+
+  // Échec de l'API : on vise un port où rien n'écoute, puis on rétablit l'URL.
+  await wb.evaluate(() => chrome.storage.local.set({ apiUrl: 'http://localhost:3999' }));
+  await drag(wb, second.id, 200, 50);
+  const reverted = await statusIs(wb, "La carte n'a pas pu être déplacée : Serveur injoignable, vérifiez l'URL de l'API dans les options");
+  const back = await cardBox(wb, second.id);
+  await wb.evaluate(() => chrome.storage.local.remove('apiUrl'));
+  check("B-06 CA-3 échec de l'API : message, et carte remise à sa place d'origine", reverted && back.left === '550px' && back.top === '400px'
+    && (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card.pos_x === 550);
 
   const focused = await open(id, 'whiteboard', `?card=${second.id}`);
   await focused.waitForSelector('#detail:not([hidden])', { timeout: 5000 });

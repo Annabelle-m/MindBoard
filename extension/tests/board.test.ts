@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import {
-  boardErrorMessage, cardColor, deleteCard, GRAY, kindLabel, listCards, safeHref, surfaceSize, type Card,
+  boardErrorMessage, cardColor, deleteCard, dragPosition, GRAY, isDrag, kindLabel, listCards, moveCard, safeHref,
+  surfaceSize, type Card,
 } from '../src/lib/board';
 import { ApiError, NetworkError } from '../src/lib/api';
 
@@ -62,5 +63,30 @@ describe('B-05 · affichage', () => {
     expect(boardErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez l'URL de l'API dans les options");
     expect(boardErrorMessage(new ApiError(404, 'NOT_FOUND', '…'))).toBe("Cet élément n'existe plus. Rechargez la page.");
     expect(boardErrorMessage(new ApiError(500, 'INTERNAL_ERROR', 'Erreur interne.'))).toBe('Erreur interne.');
+  });
+});
+
+describe('B-06 · déplacement', () => {
+  it('CA-3 : nouvelle position = position de départ + déplacement de la souris, en entiers', () => {
+    expect(dragPosition({ pos_x: 100, pos_y: 50 }, { dx: 30.6, dy: -20.2 })).toEqual({ pos_x: 131, pos_y: 30 });
+  });
+
+  it('CA-3 : la position reste dans les bornes du contrat (0 à 100 000)', () => {
+    expect(dragPosition({ pos_x: 10, pos_y: 10 }, { dx: -500, dy: -50 })).toEqual({ pos_x: 0, pos_y: 0 });
+    expect(dragPosition({ pos_x: 99_990, pos_y: 99_990 }, { dx: 500, dy: 500 })).toEqual({ pos_x: 100_000, pos_y: 100_000 });
+  });
+
+  it('un petit mouvement (moins de 4 px) est un clic, pas un déplacement', () => {
+    expect(isDrag({ dx: 2, dy: -3 })).toBe(false);
+    expect(isDrag({ dx: 4, dy: 0 })).toBe(true);
+  });
+
+  it('CA-3 : moveCard → PATCH /cards/:id avec pos_x et pos_y seulement', async () => {
+    fetchMock.mockResolvedValue(json(200, { card: card({ id: 7, pos_x: 131, pos_y: 30 }) }));
+    expect(await moveCard(7, { pos_x: 131, pos_y: 30 })).toMatchObject({ id: 7, pos_x: 131, pos_y: 30 });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:3000/cards/7');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body)).toEqual({ pos_x: 131, pos_y: 30 });
   });
 });

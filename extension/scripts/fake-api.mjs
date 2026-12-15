@@ -106,6 +106,20 @@ export function createFakeApi() {
       const { user_id, ...out } = card;
       return [200, { card: out }];
     }
+    if (method === 'PATCH' && card) {
+      const allowed = ['title', 'kind', 'category_id', 'pos_x', 'pos_y'];
+      const keys = Object.keys(body ?? {});
+      const bad = keys.filter((k) => !allowed.includes(k)).map((field) => ({ field, issue: 'unknown' }));
+      for (const k of ['pos_x', 'pos_y']) {
+        if (k in body && !(Number.isInteger(body[k]) && body[k] >= 0 && body[k] <= 100_000)) bad.push({ field: k, issue: 'too_big' });
+      }
+      if (!keys.length || bad.length) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', bad);
+      if (body.category_id != null && !categories.some((c) => c.id === body.category_id && c.user_id === current.id))
+        return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      for (const k of keys) card[k] = body[k];
+      const { user_id, content, ...out } = card;
+      return [200, { card: out }];
+    }
     if (method === 'DELETE' && card) {
       cards.splice(cards.indexOf(card), 1);
       return [204, null];

@@ -1,9 +1,10 @@
 // Whiteboard (spec docs/specs/whiteboard.md).
 // B-05 : cartes à leur position, détail d'une carte, lien vers la page, suppression, état vide.
+// B-06 : glisser-déposer ; position enregistrée au relâchement, carte remise en place si l'API refuse.
 import { listCategories } from '../lib/save-card';
 import {
-  boardErrorMessage, cardColor, deleteCard, kindLabel, listCards, safeHref, surfaceSize,
-  type Card, type Category,
+  boardErrorMessage, cardColor, deleteCard, dragPosition, isDrag, kindLabel, listCards, moveCard, safeHref,
+  surfaceSize, type Card, type Category,
 } from '../lib/board';
 import { getToken, onTokenChange } from '../lib/storage';
 
@@ -40,8 +41,52 @@ function cardElement(card: Card): HTMLElement {
   meta.className = 'card-meta';
   meta.textContent = `${card.domain} · ${kindLabel(card.kind)}`;
   el.append(title, meta);
-  el.addEventListener('click', () => select(card.id));
+  el.addEventListener('pointerdown', (event) => startDrag(event, el, card));
   return el;
+}
+
+/** Un appui suivi d'un mouvement déplace la carte ; un appui sans mouvement ouvre son détail. */
+function startDrag(event: PointerEvent, el: HTMLElement, card: Card): void {
+  if (event.button !== 0) return;
+  const start = { pos_x: card.pos_x, pos_y: card.pos_y };
+  const delta = (e: PointerEvent) => ({ dx: e.clientX - event.clientX, dy: e.clientY - event.clientY });
+  let dragging = false;
+  el.setPointerCapture(event.pointerId);
+
+  const onMove = (e: PointerEvent) => {
+    if (!dragging && !isDrag(delta(e))) return;
+    dragging = true;
+    el.classList.add('dragging');
+    const p = dragPosition(start, delta(e));
+    el.style.left = `${p.pos_x}px`;
+    el.style.top = `${p.pos_y}px`;
+  };
+  const stop = () => {
+    el.removeEventListener('pointermove', onMove);
+    el.removeEventListener('pointerup', onUp);
+    el.removeEventListener('pointercancel', onCancel);
+    el.classList.remove('dragging');
+  };
+  const onCancel = () => {
+    stop();
+    renderCards(); // remet la carte à sa position enregistrée
+  };
+  const onUp = async (e: PointerEvent) => {
+    stop();
+    if (!dragging) return select(card.id);
+    try {
+      const saved = await moveCard(card.id, dragPosition(start, delta(e)));
+      card.pos_x = saved.pos_x;
+      card.pos_y = saved.pos_y;
+      say();
+    } catch (err) {
+      say(`La carte n'a pas pu être déplacée : ${boardErrorMessage(err)}`);
+    }
+    renderCards(); // nouvelle position si l'API l'a enregistrée, position d'origine sinon (CA-3)
+  };
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onCancel);
 }
 
 function renderCards(): void {

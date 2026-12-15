@@ -59,3 +59,26 @@ export function boardErrorMessage(error: unknown): string {
   if (error.status === 404) return "Cet élément n'existe plus. Rechargez la page.";
   return error.message;
 }
+
+// --- B-06 : déplacement ---
+
+export interface Position {
+  pos_x: number;
+  pos_y: number;
+}
+
+const MAX_POS = 100_000; // bornes de pos_x et pos_y dans le contrat d'API
+const clamp = (v: number) => Math.min(MAX_POS, Math.max(0, Math.round(v)));
+
+export function dragPosition(start: Position, delta: { dx: number; dy: number }): Position {
+  return { pos_x: clamp(start.pos_x + delta.dx), pos_y: clamp(start.pos_y + delta.dy) };
+}
+
+/** En dessous de 4 px, on considère un clic (ouvrir le détail) et non un déplacement. */
+export function isDrag(delta: { dx: number; dy: number }): boolean {
+  return Math.hypot(delta.dx, delta.dy) >= 4;
+}
+
+export async function moveCard(id: number, position: Position): Promise<Card> {
+  return (await api<{ card: Card }>(`/cards/${id}`, { method: 'PATCH', body: position })).card;
+}
