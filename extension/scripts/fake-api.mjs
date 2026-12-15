@@ -1,4 +1,5 @@
-// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, /cards et /categories.
+// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, /cards, /categories, POST et GET /generations.
+// Génération : réponse factice après 800 ms ; 503 si le contenu d'une carte source contient « LLM indisponible ».
 // Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
 // Usage : npm run fake-api   (écoute http://localhost:3000)
@@ -9,11 +10,12 @@ export function createFakeApi() {
   const users = [];
   const cards = [];
   const categories = [];
+  const generations = [];
   const blocked = ['linkedin.com', 'facebook.com'];
   const KINDS = ['article', 'documentation', 'video', 'post'];
   const error = (status, code, message, details) => [status, { error: { code, message, ...(details && { details }) } }];
 
-  function route(method, path, headers, body) {
+  function route(method, path, headers, body, query = '') {
     if (method === 'GET' && path === '/health') return [200, { status: 'ok' }];
 
     if (method === 'POST' && path === '/auth/register') {
@@ -117,6 +119,39 @@ export function createFakeApi() {
       return [204, null];
     }
 
+    if (method === 'POST' && path === '/generations') {
+      const ids = Array.isArray(body?.card_ids) ? body.card_ids : [];
+      if (!['summary', 'course'].includes(body?.kind) || ids.length < 1 || ids.length > 10 || new Set(ids).size !== ids.length)
+        return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'card_ids', issue: 'invalid_value' }]);
+      const sources = ids.map((id) => cards.find((c) => c.id === id && c.user_id === current.id));
+      if (sources.some((c) => !c)) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      return new Promise((ok) => setTimeout(() => {
+        if (sources.some((c) => c.content.includes('LLM indisponible')))
+          return ok(error(503, 'LLM_UNAVAILABLE', 'Aucun service d’IA n’a pu répondre.'));
+        const generation = {
+          id: generations.length + 1, user_id: current.id, kind: body.kind, title: `Résumé factice de ${sources[0].title}`,
+          provider: 'factice', model: 'factice-1', created_at: new Date().toISOString(),
+          sources: sources.map((c, position) => ({ position, card_id: c.id, url: c.url, title: c.title })),
+          sections: [{ position: 0, title: 'Idée principale', content: 'Texte **factice**.' }],
+        };
+        generations.push(generation);
+        const { user_id, ...out } = generation;
+        ok([201, { generation: out }]);
+      }, 800));
+    }
+    const genMatch = /^\/generations\/(\d+)$/.exec(path);
+    if (method === 'GET' && genMatch) {
+      const generation = generations.find((g) => g.id === Number(genMatch[1]) && g.user_id === current.id);
+      if (!generation) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      const { user_id, ...out } = generation;
+      return [200, { generation: out }];
+    }
+    if (method === 'GET' && path === '/generations') {
+      const cardId = Number(new URLSearchParams(query).get('card_id'));
+      const own = generations.filter((g) => g.user_id === current.id && (!cardId || g.sources.some((s) => s.card_id === cardId)));
+      return [200, { generations: own.reverse().map(({ user_id, sources, sections, ...g }) => g) }];
+    }
+
     if (method === 'GET' && path === '/cards') {
       return [200, { cards: cards.filter((c) => c.user_id === current.id).map(({ user_id, content, ...c }) => c) }];
     }
@@ -153,7 +188,8 @@ export function createFakeApi() {
     for await (const chunk of req) raw += chunk;
     let body;
     try { body = raw ? JSON.parse(raw) : undefined; } catch { body = undefined; }
-    const [status, payload] = route(req.method, new URL(req.url, 'http://x').pathname, req.headers, body);
+    const url = new URL(req.url, 'http://x');
+    const [status, payload] = await route(req.method, url.pathname, req.headers, body, url.search);
     if (status === 204) return res.writeHead(204).end();
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(payload));

@@ -16,6 +16,7 @@ await build({
     popup: join(root, 'src/popup/popup.ts'),
     whiteboard: join(root, 'src/whiteboard/whiteboard.ts'),
     options: join(root, 'src/options/options.ts'),
+    generation: join(root, 'src/generation/generation.ts'),
   },
   outdir: dist,
   bundle: true,

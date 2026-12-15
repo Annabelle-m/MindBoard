@@ -48,7 +48,12 @@
       </select>
       <label for="page-category">Catégorie</label>
       <select id="page-category"><option value="">Sans catégorie</option></select>
-      <button id="save" type="submit">Enregistrer</button>
+      <div class="actions">
+        <button id="save" type="submit">Enregistrer</button>
+        <button id="summarize" type="button" data-kind="summary">Résumer</button>
+        <button id="course" type="button" data-kind="course">Cours</button>
+      </div>
+      <p id="generating" class="generating" hidden><span class="spinner" aria-hidden="true"></span><span id="generating-text"></span></p>
     </form>
     <p id="save-result" hidden><span id="save-message"></span> <a href="#" id="open-card">Ouvrir la carte</a></p>
     <div class="actions">
