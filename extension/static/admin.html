@@ -10,21 +10,22 @@
 </head>
 <body class="app">
   <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <div class="shell">
+  <header class="topbar">
+    <h1 class="topbar-title">Administration</h1>
+    <form class="search" action="library.html" role="search">
+      <span data-icon="search"></span>
+      <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
+    </form>
+    <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
+  </header>
   <main class="page">
-    <div class="top">
-      <form class="search" action="library.html" role="search">
-        <span data-icon="search"></span>
-        <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
-      </form>
-      <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
-    </div>
     <header class="hero">
-      <h1>Administration</h1>
       <p>Suivez l'usage de MindBoard, gérez les comptes et les domaines interdits.</p>
     </header>
     <p id="logged-out" class="notice" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
     <p id="forbidden" class="notice" hidden>Accès réservé aux administrateurs.</p>
-    <div id="content" hidden>
+    <div id="content" class="narrow" hidden>
       <section class="panel" aria-labelledby="stats-title">
         <h2 id="stats-title">Vue d'ensemble</h2>
         <dl id="stats" class="admin-stats"></dl>
@@ -64,6 +65,7 @@
     </div>
     <p id="status" role="status"></p>
   </main>
+  </div>
   <script type="module" src="admin.js"></script>
 </body>
 </html>

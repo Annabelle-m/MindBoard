@@ -10,6 +10,15 @@
 </head>
 <body class="app">
   <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <div class="shell">
+  <header class="topbar">
+    <p class="topbar-title">Lecture</p>
+    <form class="search" action="library.html" role="search">
+      <span data-icon="search"></span>
+      <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
+    </form>
+    <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
+  </header>
   <main class="page generation-page">
   <p id="status" role="status"></p>
   <article id="generation" hidden>
@@ -24,6 +33,7 @@
     <div id="sections"></div>
   </article>
   </main>
+  </div>
   <script type="module" src="generation.js"></script>
 </body>
 </html>
