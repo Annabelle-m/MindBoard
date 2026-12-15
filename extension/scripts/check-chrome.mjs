@@ -6,6 +6,8 @@
 // B-05 : whiteboard : cartes à leur position avec titre, domaine, type et couleur ; détail ; suppression ; état vide.
 // B-06 : glisser-déposer enregistré et retrouvé après rechargement ; échec de l'API → carte remise en place.
 // B-07 : catégories depuis le whiteboard : créer, ranger, filtrer, renommer, recolorer, nom déjà pris, supprimer.
+// B-08 : « Résumer » et « Cours » depuis le popup : carte créée ou réutilisée, attente, double clic, 503, onglet ouvert.
+// Avec la vraie API, lancer aussi le faux LLM (scripts/fake-llm.mjs) et l'API avec GEMINI_BASE_URL=http://127.0.0.1:4010.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 // Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
 // Captures du popup (contrôle visuel) : MINDBOARD_SCREENSHOTS=<dossier> npm run check:chrome
@@ -32,6 +34,10 @@ console.log(realApi ? 'API : vraie API sur http://localhost:3000' : 'API : fauss
 const email = `ana.${Date.now()}@exemple.fr`;
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixtures');
 const pages = createServer((req, res) => {
+  if (req.url.startsWith('/llm-indisponible')) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end('<html><head><title>Panne simulée</title></head><body><p>LLM indisponible : page de test.</p></body></html>');
+  }
   if (req.url.endsWith('.pdf')) {
     res.writeHead(200, { 'Content-Type': 'application/pdf' });
     return res.end('%PDF-1.4\n%%EOF\n');
@@ -88,8 +94,8 @@ const cardBox = (tab, cardId) => tab.$eval(`.card[data-id="${cardId}"]`, (el) =>
   title: el.querySelector('.card-title').textContent, meta: el.querySelector('.card-meta').textContent,
 }));
 
-const statusIs = (tab, text) =>
-  tab.waitForFunction((t) => document.getElementById('status')?.textContent === t, text, { timeout: 5000 })
+const statusIs = (tab, text, timeout = 5000) =>
+  tab.waitForFunction((t) => document.getElementById('status')?.textContent === t, text, { timeout })
     .then(() => true, () => false);
 
 try {
@@ -306,6 +312,55 @@ try {
   await focused.waitForSelector('#empty:not([hidden])', { timeout: 5000 });
   await shot(focused, 'whiteboard-vide', { width: 1100, height: 650 });
   check('B-05 CA-2 aucune carte : état vide qui explique comment enregistrer', (await focused.textContent('#empty')).includes('« Enregistrer »'));
+
+  // B-08 : « Résumer » sur une page non enregistrée (le whiteboard est vide à ce stade).
+  const tabUrl = 'http://localhost:8081/2026/index-postgresql';
+  const cardsBefore = (await apiCall(popup, 'GET', '/cards')).body.cards.length;
+  const gen = await open(id, 'popup', `?tabId=${tabId}`);
+  await gen.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
+  const opened = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id='), timeout: 120_000 });
+  await gen.click('#summarize');
+  // Pendant l'attente : indicateur, boutons désactivés ; un clic forcé de plus n'envoie rien.
+  const waiting = (await gen.isVisible('#generating')) && (await gen.isDisabled('#summarize')) && (await gen.isDisabled('#course')) && (await gen.isDisabled('#save'));
+  await gen.evaluate(() => { document.getElementById('summarize').disabled = false; document.getElementById('summarize').click(); });
+  const again2 = await open(id, 'popup', `?tabId=${tabId}`);
+  await again2.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
+  const stillBusy = (await again2.isVisible('#generating')) && (await again2.isDisabled('#course'));
+  check('B-08 CA-6 pendant la génération : indicateur et boutons désactivés, aussi dans un popup rouvert', waiting && stillBusy);
+  const genPage = await opened;
+  await genPage.waitForSelector('#generation:not([hidden])', { timeout: 10_000 });
+  const genId = Number(new URL(genPage.url()).searchParams.get('id'));
+  const created = (await apiCall(popup, 'GET', `/generations/${genId}`)).body.generation;
+  const savedCards = (await apiCall(popup, 'GET', '/cards')).body.cards;
+  const genCard = savedCards.find((c) => c.url === tabUrl);
+  check('B-08 CA-5 page non enregistrée : carte créée, puis le résumé, ouvert dans un onglet',
+    savedCards.length === cardsBefore + 1 && genCard && created.kind === 'summary' && created.sources[0].card_id === genCard.id
+    && (await genPage.textContent('#generation-title')) === created.title
+    && (await genPage.$$eval('#sections h2', (els) => els.map((e) => e.textContent))).join('|') === created.sections.map((x) => x.title).join('|'));
+  const perCard = (await apiCall(popup, 'GET', `/generations?card_id=${genCard.id}`)).body.generations;
+  check('B-08 CA-6 un deuxième clic pendant la génération n\'a rien envoyé', perCard.length === 1);
+  await shot(genPage, 'generation', { width: 900, height: 600 });
+
+  const gen2 = await open(id, 'popup', `?tabId=${tabId}`);
+  await gen2.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
+  const opened2 = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id=') && p !== genPage, timeout: 120_000 });
+  await gen2.click('#course');
+  const course = await opened2;
+  const courseId = Number(new URL(course.url()).searchParams.get('id'));
+  const courseGen = (await apiCall(popup, 'GET', `/generations/${courseId}`)).body.generation;
+  check('B-08 CA-5 « Cours » sur une page déjà enregistrée : aucune nouvelle carte, la carte existante est la source',
+    (await apiCall(popup, 'GET', '/cards')).body.cards.length === cardsBefore + 1 && courseGen.kind === 'course'
+    && courseGen.sources[0].card_id === genCard.id);
+
+  // 503 : page dont le contenu fait échouer le faux LLM.
+  const downTab = await context.newPage();
+  await downTab.goto('http://localhost:8081/llm-indisponible');
+  const downId = await popup.evaluate(async () => (await chrome.tabs.query({ url: 'http://localhost/*' })).find((t) => t.url.includes('llm-indisponible'))?.id);
+  const down = await open(id, 'popup', `?tabId=${downId}`);
+  await down.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
+  await down.click('#summarize');
+  check('B-08 CA-7 503 : message dédié, boutons réactivés',
+    await statusIs(down, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000).then(async (ok) => ok && !(await down.isDisabled('#summarize')) && !(await down.isVisible('#generating'))));
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
   await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));

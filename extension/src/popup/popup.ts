@@ -1,9 +1,10 @@
 // Popup : formulaires de connexion et d'inscription sans jeton (B-02) ;
-// avec jeton, enregistrement de la page courante (B-04).
+// avec jeton, enregistrement de la page courante (B-04), « Résumer » et « Cours » (B-08).
 import { api } from '../lib/api';
 import { authErrorMessage, login, logout, register, type User } from '../lib/auth';
 import type { Extracted, Kind } from '../lib/page-support';
 import { extractTab } from '../lib/extract-tab';
+import type { GenerateRequest, GenerateResponse, GenerationKind } from '../lib/generate';
 import { cardLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
 import { getToken, onTokenChange } from '../lib/storage';
 
@@ -19,6 +20,8 @@ const kindSelect = $<HTMLSelectElement>('page-kind');
 const categorySelect = $<HTMLSelectElement>('page-category');
 const saveButton = $<HTMLButtonElement>('save');
 const saveResult = $('save-result');
+const generateButtons = [$<HTMLButtonElement>('summarize'), $<HTMLButtonElement>('course')];
+const generating = $('generating');
 let currentPage: Extracted | null = null;
 
 function say(message = '', kind: 'ok' | 'error' = 'error'): void {
@@ -74,9 +77,53 @@ async function loadPage(): Promise<void> {
     for (const c of categories) categorySelect.add(new Option(c.name, String(c.id)));
     saveButton.disabled = false;
     pageForm.hidden = false;
+    await showPendingGeneration(page.url);
   } catch (e) {
     say(saveErrorMessage(e));
   }
+}
+
+const KIND_TEXT: Record<GenerationKind, string> = { summary: 'du résumé', course: 'du cours' };
+
+/** Pendant une génération : boutons désactivés et indicateur d'attente (popup CA-6). */
+function setGenerating(kind: GenerationKind | null): void {
+  for (const b of [saveButton, ...generateButtons]) b.disabled = kind !== null;
+  generating.hidden = kind === null;
+  if (kind) $('generating-text').textContent = `Génération ${KIND_TEXT[kind]} en cours… Le résultat s'ouvrira dans un onglet, vous pouvez fermer ce popup.`;
+}
+
+/** Popup rouvert pendant une génération de cette page, ou erreur survenue popup fermé. */
+async function showPendingGeneration(url: string): Promise<void> {
+  const { busy } = await chrome.runtime.sendMessage({ type: 'generation-status', url });
+  setGenerating(busy);
+  const { generationError } = await chrome.storage.local.get('generationError');
+  if (generationError && !busy) {
+    say(String(generationError));
+    await chrome.storage.local.remove('generationError');
+    await chrome.action.setBadgeText({ text: '' });
+  }
+}
+
+for (const button of generateButtons) {
+  button.addEventListener('click', async () => {
+    if (!currentPage || button.disabled) return; // un deuxième clic n'envoie rien
+    const kind = button.dataset.kind as GenerationKind;
+    setGenerating(kind);
+    say();
+    const request: GenerateRequest = {
+      page: currentPage,
+      kind,
+      cardKind: kindSelect.value as Kind,
+      categoryId: categorySelect.value ? Number(categorySelect.value) : null,
+    };
+    const response: GenerateResponse = await chrome.runtime.sendMessage({ type: 'generate', request });
+    if (response.status === 'done') return window.close(); // la génération s'est ouverte dans un onglet
+    if (response.status === 'busy') return; // déjà en cours : on garde l'indicateur
+    await chrome.storage.local.remove('generationError');
+    await chrome.action.setBadgeText({ text: '' });
+    setGenerating(null);
+    say(response.message);
+  });
 }
 
 function showResult(result: SaveResult): void {
