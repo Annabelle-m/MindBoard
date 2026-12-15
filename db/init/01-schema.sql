@@ -1,0 +1,169 @@
+-- Schéma relationnel de MindBoard. Référence : docs/schema.md (à modifier en même temps).
+-- Exécuté par le rôle propriétaire, à l'initialisation d'un volume vide.
+-- Après une modification : docker compose down -v, puis docker compose up -d (efface les données).
+-- Nécessite PostgreSQL 15 ou plus (ON DELETE SET NULL avec liste de colonnes).
+
+BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- Utilisateurs
+-- ---------------------------------------------------------------------------
+CREATE TABLE users (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  first_name    text NOT NULL,
+  last_name     text NOT NULL,
+  -- L'API enregistre l'email en minuscules : « Ana@x.fr » et « ana@x.fr » sont le même compte
+  email         text NOT NULL,
+  password_hash text NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT users_email_key        UNIQUE (email),
+  CONSTRAINT users_email_lowercase  CHECK (email = lower(email)),
+  CONSTRAINT users_email_format     CHECK (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' AND char_length(email) <= 254),
+  CONSTRAINT users_first_name_len   CHECK (char_length(btrim(first_name)) BETWEEN 1 AND 100),
+  CONSTRAINT users_last_name_len    CHECK (char_length(btrim(last_name)) BETWEEN 1 AND 100),
+  CONSTRAINT users_password_hash_nonempty CHECK (password_hash <> '')
+);
+
+-- ---------------------------------------------------------------------------
+-- Clé LLM payante d'un utilisateur (au plus une), chiffrée en AES-256-GCM par l'API
+-- ---------------------------------------------------------------------------
+CREATE TABLE user_llm_keys (
+  user_id        bigint PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  base_url       text NOT NULL,
+  model          text NOT NULL,
+  key_ciphertext bytea NOT NULL,
+  key_iv         bytea NOT NULL,
+  key_tag        bytea NOT NULL,
+  key_last4      text NOT NULL,
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT user_llm_keys_base_url_https CHECK (base_url ~ '^https://[^\s]+$' AND char_length(base_url) <= 500),
+  CONSTRAINT user_llm_keys_model_len      CHECK (char_length(btrim(model)) BETWEEN 1 AND 200),
+  CONSTRAINT user_llm_keys_iv_len         CHECK (octet_length(key_iv) = 12),
+  CONSTRAINT user_llm_keys_tag_len        CHECK (octet_length(key_tag) = 16),
+  CONSTRAINT user_llm_keys_last4_len      CHECK (char_length(key_last4) = 4)
+);
+
+-- ---------------------------------------------------------------------------
+-- Catégories (propres à chaque utilisateur)
+-- ---------------------------------------------------------------------------
+CREATE TABLE categories (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id    bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  name       text NOT NULL,
+  color      text NOT NULL DEFAULT '#6b7280',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT categories_user_name_key UNIQUE (user_id, name),
+  -- Cible des clés étrangères composites : une carte ne peut viser qu'une catégorie du même utilisateur
+  CONSTRAINT categories_id_user_key   UNIQUE (id, user_id),
+  CONSTRAINT categories_name_len      CHECK (char_length(btrim(name)) BETWEEN 1 AND 50),
+  CONSTRAINT categories_color_format  CHECK (color ~ '^#[0-9a-f]{6}$')
+);
+
+-- ---------------------------------------------------------------------------
+-- Cartes : un lien enregistré, posé sur le whiteboard (un seul whiteboard par utilisateur)
+-- ---------------------------------------------------------------------------
+CREATE TABLE cards (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  category_id bigint,
+  -- URL normalisée par l'API (fragment #… retiré) avant le contrôle des doublons
+  url         text NOT NULL,
+  domain      text NOT NULL,
+  title       text NOT NULL,
+  kind        text NOT NULL,
+  -- Contenu extrait par l'extension (D-04)
+  content     text NOT NULL,
+  pos_x       integer NOT NULL DEFAULT 0,
+  pos_y       integer NOT NULL DEFAULT 0,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT cards_user_url_key    UNIQUE (user_id, url),
+  CONSTRAINT cards_id_user_key     UNIQUE (id, user_id),
+  -- Supprimer la catégorie déclasse la carte (category_id seul passe à NULL, user_id reste)
+  CONSTRAINT cards_category_fk     FOREIGN KEY (category_id, user_id)
+    REFERENCES categories (id, user_id) ON DELETE SET NULL (category_id),
+  CONSTRAINT cards_url_format      CHECK (url ~ '^https?://[^\s]+$' AND char_length(url) <= 2048),
+  CONSTRAINT cards_url_no_fragment CHECK (position('#' IN url) = 0),
+  CONSTRAINT cards_domain_format   CHECK (domain = lower(domain) AND domain ~ '^[a-z0-9.-]+$' AND char_length(domain) <= 253),
+  CONSTRAINT cards_title_len       CHECK (char_length(btrim(title)) BETWEEN 1 AND 300),
+  CONSTRAINT cards_kind_check      CHECK (kind IN ('article', 'documentation', 'video', 'post')),
+  CONSTRAINT cards_content_len     CHECK (char_length(content) BETWEEN 1 AND 100000),
+  CONSTRAINT cards_position_check  CHECK (pos_x BETWEEN 0 AND 100000 AND pos_y BETWEEN 0 AND 100000)
+);
+
+CREATE INDEX cards_category_idx ON cards (category_id);
+
+-- ---------------------------------------------------------------------------
+-- Domaines interdits (liste commune, gérée par le propriétaire, lue par l'API)
+-- Un domaine bloque aussi ses sous-domaines : contrôle fait par l'API (A-03)
+-- ---------------------------------------------------------------------------
+CREATE TABLE blocked_domains (
+  domain text PRIMARY KEY,
+  reason text NOT NULL,
+  CONSTRAINT blocked_domains_format CHECK (domain = lower(domain) AND domain ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+$'),
+  CONSTRAINT blocked_domains_reason_len CHECK (char_length(btrim(reason)) BETWEEN 1 AND 300)
+);
+
+-- ---------------------------------------------------------------------------
+-- Générations : un résumé ou un cours produit par le LLM à partir d'une ou plusieurs cartes
+-- Créée en une seule transaction avec ses sources et ses sections, après l'appel au LLM (A-06)
+-- ---------------------------------------------------------------------------
+CREATE TABLE generations (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id    bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  kind       text NOT NULL,
+  title      text NOT NULL,
+  -- Fournisseur et modèle réellement utilisés après le relais (A-05)
+  provider   text NOT NULL,
+  model      text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT generations_id_user_key UNIQUE (id, user_id),
+  CONSTRAINT generations_kind_check  CHECK (kind IN ('summary', 'course')),
+  CONSTRAINT generations_title_len   CHECK (char_length(btrim(title)) BETWEEN 1 AND 300),
+  CONSTRAINT generations_provider_check CHECK (provider IN ('user', 'groq', 'mistral', 'gemini')),
+  CONSTRAINT generations_model_len   CHECK (char_length(btrim(model)) BETWEEN 1 AND 200)
+);
+
+-- Sources d'une génération, dans l'ordre choisi par l'utilisateur (position 0 à 9 : 1 à 10 cartes)
+CREATE TABLE generation_sources (
+  generation_id bigint NOT NULL,
+  user_id       bigint NOT NULL,
+  card_id       bigint NOT NULL,
+  position      smallint NOT NULL,
+  CONSTRAINT generation_sources_pkey PRIMARY KEY (generation_id, position),
+  CONSTRAINT generation_sources_card_key UNIQUE (generation_id, card_id),
+  -- FK composites : la génération et la carte appartiennent au même utilisateur
+  CONSTRAINT generation_sources_generation_fk FOREIGN KEY (generation_id, user_id)
+    REFERENCES generations (id, user_id) ON DELETE CASCADE,
+  CONSTRAINT generation_sources_card_fk FOREIGN KEY (card_id, user_id)
+    REFERENCES cards (id, user_id) ON DELETE CASCADE,
+  CONSTRAINT generation_sources_position_check CHECK (position BETWEEN 0 AND 9)
+);
+
+CREATE INDEX generation_sources_card_idx ON generation_sources (card_id);
+
+-- Sections d'une génération, dans l'ordre renvoyé par le LLM
+CREATE TABLE sections (
+  generation_id bigint NOT NULL REFERENCES generations (id) ON DELETE CASCADE,
+  position      smallint NOT NULL,
+  title         text NOT NULL,
+  content       text NOT NULL,
+  CONSTRAINT sections_pkey PRIMARY KEY (generation_id, position),
+  CONSTRAINT sections_position_check CHECK (position BETWEEN 0 AND 11),
+  CONSTRAINT sections_title_len      CHECK (char_length(btrim(title)) BETWEEN 1 AND 200),
+  CONSTRAINT sections_content_len    CHECK (char_length(btrim(content)) BETWEEN 1 AND 20000)
+);
+
+-- ---------------------------------------------------------------------------
+-- Droits de veille_api : le strict nécessaire, table par table
+-- (les suppressions en cascade sont faites par PostgreSQL, sans droit DELETE sur les tables filles)
+-- ---------------------------------------------------------------------------
+GRANT SELECT, INSERT                 ON users              TO veille_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON user_llm_keys      TO veille_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON categories         TO veille_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON cards              TO veille_api;
+GRANT SELECT                         ON blocked_domains    TO veille_api;
+GRANT SELECT, INSERT, DELETE         ON generations        TO veille_api;
+GRANT SELECT, INSERT                 ON generation_sources TO veille_api;
+GRANT SELECT, INSERT                 ON sections           TO veille_api;
+
+COMMIT;

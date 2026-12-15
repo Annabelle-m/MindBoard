@@ -1,0 +1,159 @@
+# Schéma relationnel
+
+> Référence du modèle de données. Le script qui le crée est [db/init/01-schema.sql](../db/init/01-schema.sql) : toute modification se fait dans les deux fichiers, puis impose de recréer le volume (`docker compose down -v`, qui efface les données). PostgreSQL 17 (15 au minimum).
+
+## Vue d'ensemble
+
+Chaque utilisateur possède ses catégories, ses cartes (un seul whiteboard par utilisateur) et ses générations. Une génération (résumé ou cours) est produite à partir d'une liste ordonnée de cartes, et se compose de sections ordonnées.
+
+```mermaid
+erDiagram
+  users ||--o| user_llm_keys : "a au plus une"
+  users ||--o{ categories : possède
+  users ||--o{ cards : possède
+  users ||--o{ generations : possède
+  categories |o--o{ cards : range
+  generations ||--|{ generation_sources : "s'appuie sur"
+  cards ||--o{ generation_sources : "sert de source"
+  generations ||--|{ sections : contient
+```
+
+`blocked_domains` est une liste commune, sans lien avec les utilisateurs.
+
+## Tables
+
+### `users`
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `first_name`, `last_name` | `text` | `NOT NULL`, 1 à 100 caractères hors espaces |
+| `email` | `text` | `NOT NULL`, **unique** (`users_email_key`), en minuscules (`users_email_lowercase`), format `x@y.z` |
+| `password_hash` | `text` | `NOT NULL`, non vide (hash argon2id, jamais renvoyé par l'API) |
+| `created_at` | `timestamptz` | `NOT NULL`, `now()` par défaut |
+
+L'API met l'email en minuscules avant d'écrire : `Ana@x.fr` et `ana@x.fr` donnent le même compte, et la deuxième inscription est refusée par `users_email_key` (409).
+
+### `user_llm_keys`
+
+Clé LLM payante d'un utilisateur, au plus une (clé primaire = `user_id`). Chiffrée par l'API en AES-256-GCM (A-07).
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `user_id` | `bigint` | clé primaire, FK → `users`, suppression en cascade |
+| `base_url` | `text` | `https://` uniquement (`user_llm_keys_base_url_https`) |
+| `model` | `text` | 1 à 200 caractères |
+| `key_ciphertext` | `bytea` | `NOT NULL` |
+| `key_iv` | `bytea` | exactement 12 octets |
+| `key_tag` | `bytea` | exactement 16 octets (tag d'authentification GCM) |
+| `key_last4` | `text` | exactement 4 caractères (seule partie affichée) |
+| `updated_at` | `timestamptz` | `now()` par défaut |
+
+### `categories`
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `user_id` | `bigint` | FK → `users`, cascade |
+| `name` | `text` | 1 à 50 caractères, **unique par utilisateur** (`categories_user_name_key`) |
+| `color` | `text` | format `#rrggbb` en minuscules (`categories_color_format`), `#6b7280` par défaut |
+
+`UNIQUE (id, user_id)` sert de cible aux clés étrangères composites.
+
+### `cards`
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `user_id` | `bigint` | FK → `users`, cascade |
+| `category_id` | `bigint` | facultatif ; FK composite `(category_id, user_id)` → `categories (id, user_id)` (`cards_category_fk`) |
+| `url` | `text` | `http(s)://`, au plus 2 048 caractères, **sans fragment** `#` ; **unique par utilisateur** (`cards_user_url_key`) |
+| `domain` | `text` | en minuscules |
+| `title` | `text` | 1 à 300 caractères |
+| `kind` | `text` | `article`, `documentation`, `video` ou `post` (`cards_kind_check`, D-05) |
+| `content` | `text` | contenu extrait, 1 à 100 000 caractères (`cards_content_len`, D-04) |
+| `pos_x`, `pos_y` | `integer` | position sur le whiteboard, 0 à 100 000 (`cards_position_check`) |
+| `created_at` | `timestamptz` | `now()` par défaut |
+
+- La FK composite empêche de ranger une carte dans la catégorie d'un autre utilisateur, même si l'API se trompe.
+- Supprimer une catégorie **déclasse** ses cartes : `ON DELETE SET NULL (category_id)` remet seulement `category_id` à `NULL`, sans toucher `user_id`.
+
+### `blocked_domains`
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `domain` | `text` | clé primaire, en minuscules, au moins un point |
+| `reason` | `text` | 1 à 300 caractères |
+
+Remplie par [db/init/02-seed.sql](../db/init/02-seed.sql). Un domaine bloque aussi ses sous-domaines (`fr.linkedin.com`) mais pas `notlinkedin.com` : ce contrôle est fait par l'API (A-03). `veille_api` peut seulement la lire.
+
+### `generations`
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `user_id` | `bigint` | FK → `users`, cascade |
+| `kind` | `text` | `summary` ou `course` |
+| `title` | `text` | 1 à 300 caractères |
+| `provider` | `text` | `user`, `groq`, `mistral` ou `gemini` : fournisseur réellement utilisé |
+| `model` | `text` | 1 à 200 caractères |
+| `created_at` | `timestamptz` | `now()` par défaut |
+
+### `generation_sources`
+
+Cartes à l'origine d'une génération, dans l'ordre choisi par l'utilisateur.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `generation_id`, `user_id` | `bigint` | FK composite → `generations (id, user_id)`, cascade |
+| `card_id`, `user_id` | `bigint` | FK composite → `cards (id, user_id)`, cascade |
+| `position` | `smallint` | 0 à 9 (1 à 10 cartes) |
+
+Clé primaire `(generation_id, position)` : deux sources ne peuvent pas avoir la même place. `UNIQUE (generation_id, card_id)` : une carte ne compte qu'une fois. Les deux FK partagent `user_id` : une génération ne peut citer que des cartes de son propriétaire.
+
+Supprimer une carte retire la source correspondante, mais garde la génération (point à confirmer en spec `generation.md`).
+
+### `sections`
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `generation_id` | `bigint` | FK → `generations`, cascade |
+| `position` | `smallint` | 0 à 11 (au plus 12 sections, D-06) |
+| `title` | `text` | 1 à 200 caractères hors espaces (`sections_title_len`) |
+| `content` | `text` | Markdown, 1 à 20 000 caractères |
+
+Clé primaire `(generation_id, position)`.
+
+## Transaction principale
+
+Créer une génération écrit dans `generations`, puis `generation_sources`, puis `sections`, dans **une seule transaction**, ouverte **après** la réponse du LLM. Si une écriture échoue (par exemple une section au titre vide), PostgreSQL annule tout : il ne reste ni génération vide, ni génération sans ses sources, ni cours incomplet. Le LLM est appelé hors transaction pour ne pas garder des verrous et une connexion ouverts pendant plusieurs secondes.
+
+## Rôles et droits
+
+| Rôle | Rôle dans le projet | Droits |
+| --- | --- | --- |
+| `POSTGRES_USER` (`mindboard_owner` dans `.env.example`) | propriétaire ; exécute `db/init/` | tous |
+| `veille_api` | compte de l'API, créé par [00-roles.sh](../db/init/00-roles.sh) | `CONNECT` sur les deux bases, `USAGE` sur `public`, puis table par table ci-dessous |
+
+| Table | Droits de `veille_api` |
+| --- | --- |
+| `users` | `SELECT`, `INSERT` |
+| `user_llm_keys`, `categories`, `cards` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `blocked_domains` | `SELECT` |
+| `generations` | `SELECT`, `INSERT`, `DELETE` |
+| `generation_sources`, `sections` | `SELECT`, `INSERT` (supprimées en cascade par PostgreSQL) |
+
+`veille_api` ne possède aucune table et ne peut rien créer dans `public` : `DROP TABLE`, `ALTER TABLE` et `CREATE TABLE` sont refusés.
+
+## Bases
+
+- `POSTGRES_DB` (`mindboard`) : développement et démonstration.
+- `POSTGRES_TEST_DB` (`mindboard_test`) : tests automatisés de l'API, même schéma et mêmes droits, créée par [03-test-db.sh](../db/init/03-test-db.sh).
+
+## Vérifier en SQL
+
+`bash scripts/recette/recette-bdd.sh` (base lancée) rejoue trois contrôles, sans laisser de données :
+
+1. [01-contraintes.sql](../scripts/recette/01-contraintes.sql) : 21 règles enfreintes en SQL direct, chacune refusée avec le nom de sa contrainte.
+2. [02-droits-api.sql](../scripts/recette/02-droits-api.sql) : avec `veille_api`, une insertion réussit ; `DROP TABLE`, `ALTER TABLE`, `CREATE TABLE` et les écritures non accordées sont refusés.
+3. [03-transaction.sql](../scripts/recette/03-transaction.sql) : la quatrième écriture d'une génération échoue, et les trois tables restent vides.

@@ -1,0 +1,3 @@
+# Les scripts exécutés dans le conteneur PostgreSQL doivent garder des fins de ligne LF
+*.sh  text eol=lf
+*.sql text eol=lf
