@@ -39,12 +39,11 @@ Depuis le popup, enregistrer la page courante en carte en un clic : extraction, 
 - **Paramètre `?tabId=`** : le popup vise l'onglet actif ; le contrôle automatique lui passe l'onglet à lire, car Playwright ne peut pas cliquer sur l'icône de l'extension.
 - **Popup plus léger** : la vérification d'URL et les types sont dans `page-support.ts`. Le popup n'embarque plus Readability (10 Ko au lieu de 100 Ko), qui ne se charge que dans l'onglet.
 - **Bug corrigé au passage (B-02)** : `.stack { display: flex }` l'emportait sur l'attribut `hidden`, donc le formulaire d'inscription restait affiché sous celui de connexion. Correctif : `[hidden] { display: none !important; }`, et le contrôle Chromium vérifie maintenant que le formulaire d'inscription est caché.
-- **À trancher par le binôme (contrat)** : `content` peut faire 100 000 caractères, mais un corps est limité à 256 Ko. Une page en chinois ou en japonais (3 octets par caractère en UTF-8) dépasse 256 Ko bien avant 100 000 caractères : vérifié avec la vraie API, 100 000 caractères chinois donnent un 413. Le popup affiche alors « Page trop volumineuse ». Pistes : relever la limite du corps à 512 Ko, ou tronquer côté extension selon la taille en octets.
+- **Limite des corps** : la limite est passée de 256 à 512 Ko (A-03, PR 10). 100 000 caractères chinois (300 Ko en UTF-8) sont maintenant acceptés : 201 avec la vraie API. Le message 413 du popup reste pour les cas extrêmes.
 
 ## Reste à faire / validations à reprendre
 
 - [ ] Essai sur de vraies pages, dans Chrome et Firefox : article, MDN, vidéo YouTube, post X, post Instagram, page LinkedIn (422), `chrome://extensions` et un PDF (non pris en charge). Reprend la validation laissée ouverte dans [B-03](B-03-extraction.md).
-- [ ] Décision du binôme sur la limite de 256 Ko (voir plus haut).
 - [ ] Relecture par la piste A.
 
 ## Preuves de recette
@@ -53,6 +52,6 @@ Contrôle du 15 décembre 2026, environnement Linux de l'agent (Node 22.23, Chro
 
 - `npm test` : 101 tests passent (dont 11 pour B-04). `npm run typecheck` : aucune erreur.
 - `npm run check:chrome` : 22 contrôles passent avec la fausse API, et les mêmes 22 avec la vraie API (`MINDBOARD_REAL_API=1`). Pour B-04 : titre et type détectés, catégories proposées, « Enregistré », carte en base avec l'URL sans fragment, le type et la catégorie choisis et le contenu extrait, « Déjà enregistrée » avec la même carte, PDF refusé sans appel.
-- Vraie API appelée directement : `fr.linkedin.com` → 422 `DOMAIN_BLOCKED`.
+- Vraie API appelée directement : `fr.linkedin.com` → 422 `DOMAIN_BLOCKED` ; après la fusion de la limite de 512 Ko, 100 000 caractères chinois → 201.
 - `npm run lint:firefox` : 0 erreur, 4 avertissements déjà connus (B-01, B-03).
 - Tests de l'API (`api/`, `npm test`) : 142 passent sur ce PostgreSQL local. Ils supposent un classement alphabétique des noms (`é` avant `Z`) : la base doit avoir une collation du type `en_US.utf8`, ce qui est le cas de l'image Docker `postgres:17`, mais pas d'un PostgreSQL initialisé en `C.UTF-8`.
