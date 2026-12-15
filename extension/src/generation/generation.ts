@@ -5,6 +5,8 @@ import { ApiError } from '../lib/api';
 import { boardErrorMessage, safeHref } from '../lib/board';
 import { formatDate, generationKindLabel, getGeneration, type Generation } from '../lib/generations';
 import { renderMarkdown } from '../lib/markdown';
+import { mountShell } from '../lib/shell';
+import { onTokenChange } from '../lib/storage';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -39,6 +41,10 @@ function sectionBlock(section: Generation['sections'][number]): HTMLElement {
   block.append(h2, body);
   return block;
 }
+
+void mountShell();
+// Connexion, déconnexion ou autre compte : le contenu affiché n'est plus forcément le sien
+onTokenChange(() => location.reload());
 
 const id = Number(new URLSearchParams(location.search).get('id'));
 try {

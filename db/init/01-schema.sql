@@ -157,7 +157,9 @@ CREATE TABLE sections (
 -- Droits de veille_api : le strict nécessaire, table par table
 -- (les suppressions en cascade sont faites par PostgreSQL, sans droit DELETE sur les tables filles)
 -- ---------------------------------------------------------------------------
-GRANT SELECT, INSERT                 ON users              TO veille_api;
+-- users : l'API crée, lit, supprime un compte, et ne modifie que ces quatre colonnes (id et created_at restent figés)
+GRANT SELECT, INSERT, DELETE         ON users              TO veille_api;
+GRANT UPDATE (first_name, last_name, email, password_hash) ON users TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON user_llm_keys      TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON categories         TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cards              TO veille_api;

@@ -18,7 +18,7 @@ export interface User {
   email: string;
   created_at: Date;
 }
-const USER_COLUMNS = 'id, first_name, last_name, email, created_at';
+export const USER_COLUMNS = 'id, first_name, last_name, email, created_at';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -27,14 +27,15 @@ declare module 'fastify' {
   }
 }
 
-const email = z.email().max(254).toLowerCase();
+/** Email normalisé : `Ana@X.fr` et `ana@x.fr` désignent le même compte. */
+export const emailField = z.email().max(254).toLowerCase();
 const registerBody = z.strictObject({
   first_name: text(100),
   last_name: text(100),
-  email,
+  email: emailField,
   password: z.string().min(8).max(128),
 });
-const loginBody = z.strictObject({ email, password: z.string().min(1).max(128) });
+const loginBody = z.strictObject({ email: emailField, password: z.string().min(1).max(128) });
 
 interface AuthOptions {
   pool: Pool;

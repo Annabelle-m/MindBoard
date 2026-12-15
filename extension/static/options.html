@@ -2,44 +2,119 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>MindBoard · Options</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindBoard · Paramètres</title>
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body class="options">
-  <h1>Options</h1>
-  <form id="api-form">
-    <label for="api-url">URL de l'API</label>
-    <input id="api-url" type="url" required placeholder="http://localhost:3000">
-    <div class="actions">
-      <button type="submit">Enregistrer</button>
-      <button id="test-api" type="button">Tester la connexion</button>
+<body class="app">
+  <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <main class="page">
+    <div class="top">
+      <form class="search" action="library.html" role="search">
+        <span data-icon="search"></span>
+        <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
+      </form>
+      <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
     </div>
-  </form>
-  <p id="status" role="status"></p>
+    <header class="hero">
+      <h1>Paramètres</h1>
+      <p>Personnalisez votre expérience MindBoard.</p>
+    </header>
+    <div class="settings">
+      <nav class="settings-nav" aria-label="Rubriques des paramètres">
+        <a href="#general"><span data-icon="settings"></span>Général</a>
+        <a href="#categories"><span data-icon="folder"></span>Catégories</a>
+        <a href="#llm-section"><span data-icon="chip"></span>Clé d'IA</a>
+      </nav>
+      <div class="settings-list">
+      <section id="general" class="panel setting">
+        <div class="setting-head">
+          <span class="setting-icon" data-icon="settings"></span>
+          <div>
+            <h2>Général</h2>
+            <p class="muted">Adresse du serveur MindBoard.</p>
+          </div>
+        </div>
+        <div>
+          <form id="api-form">
+            <label for="api-url">URL de l'API</label>
+            <input id="api-url" type="url" required placeholder="http://localhost:3000">
+            <div class="actions">
+              <button type="submit" class="primary">Enregistrer</button>
+              <button id="test-api" type="button">Tester la connexion</button>
+            </div>
+          </form>
+          <p id="status" role="status"></p>
+        </div>
+      </section>
 
-  <section id="llm-section">
-    <h2>Clé LLM personnelle</h2>
-    <p class="muted">Facultatif. Avec votre propre fournisseur compatible avec l'API d'OpenAI, vos résumés et cours passent d'abord par lui, puis par le relais gratuit s'il échoue. La clé est envoyée à l'API, qui la chiffre ; l'extension ne la garde pas.</p>
-    <p id="llm-logged-out" hidden>Connectez-vous depuis le popup de l'extension pour enregistrer une clé.</p>
-    <div id="llm-panel" hidden>
-      <p id="llm-current"></p>
-      <form id="llm-form" class="stack" autocomplete="off">
-        <label for="llm-url">URL du fournisseur</label>
-        <input id="llm-url" type="url" required maxlength="500" placeholder="https://api.openai.com/v1">
-        <label for="llm-model">Modèle</label>
-        <input id="llm-model" required maxlength="200" placeholder="gpt-4o-mini">
-        <label for="llm-api-key">Clé API</label>
-        <input id="llm-api-key" type="password" required minlength="8" maxlength="500" autocomplete="off" spellcheck="false">
+      <section id="categories" class="panel setting">
+        <div class="setting-head">
+          <span class="setting-icon" data-icon="folder"></span>
+          <div>
+            <h2>Catégories</h2>
+            <p class="muted">Gérez vos catégories de connaissances.</p>
+          </div>
+        </div>
+        <div>
+          <p id="categories-logged-out" hidden>Connectez-vous depuis le popup de l'extension pour gérer vos catégories.</p>
+          <div id="categories-panel" class="categories-panel" hidden>
+            <ul id="settings-categories"></ul>
+            <p id="categories-empty" class="muted" hidden>Aucune catégorie pour le moment.</p>
+            <button id="create-category" type="button" class="outline"><span data-icon="plus"></span>Créer une catégorie</button>
+          </div>
+          <p id="categories-status" role="status"></p>
+        </div>
+      </section>
+
+      <section id="llm-section" class="panel setting">
+        <div class="setting-head">
+          <span class="setting-icon" data-icon="chip"></span>
+          <div>
+            <h2>Clé d'IA personnelle</h2>
+            <p class="muted">Facultatif. Avec votre propre fournisseur compatible avec l'API d'OpenAI, vos résumés et cours passent d'abord par lui, puis par le relais gratuit s'il échoue. La clé est envoyée à l'API, qui la chiffre ; l'extension ne la garde pas.</p>
+          </div>
+        </div>
+        <div>
+          <p id="llm-logged-out" hidden>Connectez-vous depuis le popup de l'extension pour enregistrer une clé.</p>
+          <div id="llm-panel" hidden>
+            <p id="llm-current"></p>
+            <form id="llm-form" class="stack" autocomplete="off">
+              <label for="llm-url">URL du fournisseur</label>
+              <input id="llm-url" type="url" required maxlength="500" placeholder="https://api.openai.com/v1">
+              <label for="llm-model">Modèle</label>
+              <input id="llm-model" required maxlength="200" placeholder="gpt-4o-mini">
+              <label for="llm-api-key">Clé API</label>
+              <input id="llm-api-key" type="password" required minlength="8" maxlength="500" autocomplete="off" spellcheck="false">
+              <div class="actions">
+                <button id="llm-save" type="submit" class="primary">Enregistrer la clé</button>
+                <button id="llm-delete" type="button" class="danger" hidden>Supprimer la clé</button>
+              </div>
+            </form>
+            <p id="llm-status" role="status"></p>
+          </div>
+        </div>
+      </section>
+      </div>
+    </div>
+
+    <dialog id="category-dialog" aria-labelledby="category-dialog-title">
+      <form id="category-form" class="stack">
+        <h2 id="category-dialog-title"></h2>
+        <label for="category-dialog-name">Nom</label>
+        <input id="category-dialog-name" required maxlength="50">
+        <label for="category-dialog-color">Couleur</label>
+        <input id="category-dialog-color" type="color">
+        <p id="category-dialog-error" class="error" role="alert"></p>
         <div class="actions">
-          <button id="llm-save" type="submit">Enregistrer la clé</button>
-          <button id="llm-delete" type="button" class="danger" hidden>Supprimer la clé</button>
+          <button type="submit" class="primary">Enregistrer</button>
+          <button id="category-dialog-cancel" type="button">Annuler</button>
         </div>
       </form>
-      <p id="llm-status" role="status"></p>
-    </div>
-  </section>
+    </dialog>
+  </main>
   <script type="module" src="options.js"></script>
 </body>
 </html>

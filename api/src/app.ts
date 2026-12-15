@@ -8,6 +8,7 @@ import { ApiError, handleError, serializeError } from './errors.ts';
 import { generationRoutes } from './generations.ts';
 import { llmKeyRoutes } from './llm-keys.ts';
 import type { LlmProvider } from './llm.ts';
+import { profileRoutes } from './profile.ts';
 
 const BODY_LIMIT = 512 * 1024;
 
@@ -50,7 +51,7 @@ export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [],
   // Toute route déclarée dans ce bloc exige un jeton valide
   app.register(async (secured) => {
     requireUser(secured, { pool, jwtSecret });
-    secured.get('/me', async (request) => ({ user: request.user }));
+    profileRoutes(secured, { pool });
     cardRoutes(secured, { pool });
     categoryRoutes(secured, { pool });
     llmKeyRoutes(secured, { pool, encryptionKey: llmEncryptionKey });
