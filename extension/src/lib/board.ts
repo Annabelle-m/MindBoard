@@ -89,6 +89,30 @@ export async function moveCard(id: number, position: Position): Promise<Card> {
   return (await api<{ card: Card }>(`/cards/${id}`, { method: 'PATCH', body: position })).card;
 }
 
+/** Taille d'une carte (.card dans styles.css) et espace entre deux cartes rangées. */
+const CARD = { width: 240, height: 216, gap: 24 };
+
+/** Rangement automatique : une colonne par catégorie, dans l'ordre reçu, puis les cartes non rangées ; les plus récentes en haut. */
+export function tidyPositions(cards: Card[], categories: Category[]): Map<number, Position> {
+  const known = new Set(categories.map((c) => c.id));
+  const columns = [
+    ...categories.map((category) => cards.filter((c) => c.category_id === category.id)),
+    cards.filter((c) => c.category_id === null || !known.has(c.category_id)),
+  ].filter((column) => column.length > 0);
+  const positions = new Map<number, Position>();
+  columns.forEach((column, x) => {
+    const newestFirst = [...column].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+    newestFirst.forEach((card, y) => positions.set(card.id, { pos_x: x * (CARD.width + CARD.gap), pos_y: y * (CARD.height + CARD.gap) }));
+  });
+  return positions;
+}
+
+/** Vrai si une carte en cache une autre en grande partie (les nouvelles cartes arrivent toutes en haut à gauche). */
+export function overlaps(cards: Card[]): boolean {
+  return cards.some((a, i) => cards.slice(i + 1).some((b) =>
+    Math.abs(a.pos_x - b.pos_x) < CARD.width / 2 && Math.abs(a.pos_y - b.pos_y) < CARD.height / 2));
+}
+
 // --- B-07 : catégories ---
 
 /** Filtre du whiteboard : toutes les cartes, les non rangées, ou une catégorie. */

@@ -3,6 +3,7 @@ import { mountAddArticle } from './add-article';
 import { api, ApiError } from './api';
 import { logout, type User } from './auth';
 import { boardErrorMessage } from './board';
+import { loadCategoryIcons } from './category-icons';
 import { $, el, link, say } from './dom';
 import { fillIcons, icon, type IconName } from './icons';
 import { getToken, onTokenChange } from './storage';
@@ -84,6 +85,7 @@ export async function mountShell(onSession: (user: User | null) => void = () => 
       // Seul un 401 déconnecte. Serveur injoignable ou en panne : on le dit, sans parler de session expirée
       if (!(e instanceof ApiError && e.status === 401)) return say(boardErrorMessage(e));
     }
+    if (user) await loadCategoryIcons(user.id); // avant d'afficher la page
     if (token !== (await getToken())) return; // connexion ou déconnexion entre-temps : un autre appel s'en charge
     session.replaceChildren(...(user ? accountBlock(user) : []));
     if (user?.is_admin) pages.append(adminLink);

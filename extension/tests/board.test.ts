@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import {
   boardErrorMessage, cardColor, countCards, createCategory, deleteCard, deleteCategory, dragPosition, filterCards, GRAY,
-  isDrag, kindLabel, listCards, moveCard, safeHref, setCardCategory, surfaceSize, uncategorize, updateCategory, type Card,
+  isDrag, kindLabel, listCards, moveCard, overlaps, safeHref, setCardCategory, surfaceSize, tidyPositions, uncategorize, updateCategory, type Card,
 } from '../src/lib/board';
 import { ApiError, NetworkError } from '../src/lib/api';
 
@@ -147,5 +147,21 @@ describe('B-07 · catégories', () => {
       .toBe('Le nom doit faire de 1 à 50 caractères.');
     expect(boardErrorMessage(new ApiError(400, 'VALIDATION_ERROR', '…', [{ field: 'color', issue: 'invalid_format' }])))
       .toBe('La couleur doit être au format #rrggbb.');
+  });
+});
+
+describe('CA-10 : rangement automatique', () => {
+  const web = { id: 7, name: 'Web', color: '#3366cc', card_count: 0, created_at: '2026-12-15T09:00:00.000Z' };
+  const at = (day: number) => `2026-12-${String(day).padStart(2, '0')}T09:00:00.000Z`;
+
+  it('une colonne par catégorie utilisée, récentes en haut, non rangées à la fin', () => {
+    const cards = [card({ id: 1, created_at: at(1) }), card({ id: 2, category_id: 7, created_at: at(2) }), card({ id: 3, category_id: 7, created_at: at(3) })];
+    expect([...tidyPositions(cards, [{ ...web, id: 6, name: 'Vide' }, web])]).toEqual([
+      [3, { pos_x: 0, pos_y: 0 }], [2, { pos_x: 0, pos_y: 240 }], [1, { pos_x: 264, pos_y: 0 }],
+    ]);
+  });
+  it('signale les cartes empilées, pas celles qui sont espacées', () => {
+    expect(overlaps([card({ id: 1 }), card({ id: 2 })])).toBe(true);
+    expect(overlaps([card({ id: 1 }), card({ id: 2, pos_x: 264 })])).toBe(false);
   });
 });

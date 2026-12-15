@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import { articleRow, relativeDay } from '../src/lib/article-row';
 import {
-  filterArticles, groupByCategory, listArticles, pendingArticles, pickFavorites, recentArticles, type Article, type LibraryFilter,
+  filterArticles, groupByCategory, listArticles, pendingArticles, pickFavorites, type Article, type LibraryFilter,
 } from '../src/lib/articles';
 import type { Category } from '../src/lib/board';
 import { categoryIcon } from '../src/lib/icons';
@@ -48,11 +48,6 @@ describe('listArticles : cartes et leurs dernières générations', () => {
 it('CA-3 : fil d’attente = cartes sans résumé ni cours, récentes d’abord', () => {
   const articles = [article(1), article(4, { generations: { course: 1 } }), article(3), article(2, { generations: { summary: 2 } }), article(5)];
   expect(ids(pendingArticles(articles))).toEqual([5, 3, 1]);
-});
-
-it('CA-6 : articles les plus récents d’une catégorie', () => {
-  const articles = [1, 2, 3, 4, 5].map((id) => article(id, { category_id: id === 4 ? 8 : 7 }));
-  expect(ids(recentArticles(articles, 7))).toEqual([5, 3]);
 });
 
 describe('CA-5 : catégories favorites', () => {
@@ -163,5 +158,6 @@ it.each([
   expect(relativeDay(date, new Date('2026-12-15T10:00:00')).replace("'", '’')).toBe(expected);
 });
 
-it.each([['Développement web', 'code'], ['IA & Data', 'chip'], ['Cybersécurité', 'shield'], ['Cuisine', 'folder'], ['Pianistes', 'folder']])(
+it.each([['Développement web', 'code'], ['IA & Data', 'robot'], ['Bases de données', 'database'], ['Cybersécurité', 'shield'], ['Cuisine', 'food'],
+  ['Santé', 'heart'], ['Jeux vidéo', 'game'], ['Vidéos', 'film'], ['Pianistes', 'folder'], ['Divers', 'folder']])(
   'icône de la catégorie « %s » : %s', (name, icon) => expect(categoryIcon(name)).toBe(icon));

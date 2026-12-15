@@ -7,6 +7,8 @@ export interface Extracted {
   title: string;
   kind: Kind;
   content: string;
+  /** Image annoncée par la page, si elle en a une. */
+  image?: string;
 }
 
 export const host = (url: URL) => url.hostname.toLowerCase().replace(/^(www|m|mobile)\./, '');

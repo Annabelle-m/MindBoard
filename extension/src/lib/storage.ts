@@ -73,9 +73,21 @@ export async function getFavoriteIds(userId: number): Promise<number[]> {
   return ((await chrome.storage.local.get(key))[key] as number[] | undefined) ?? [];
 }
 
+// --- Icônes choisies pour les catégories (CA-26) : identifiant de catégorie → nom d'icône, ou « none » ---
+const iconsKey = (userId: number) => `category-icons:${userId}`;
+
+export async function getCategoryIcons(userId: number): Promise<Record<string, string>> {
+  const key = iconsKey(userId);
+  return ((await chrome.storage.local.get(key))[key] as Record<string, string> | undefined) ?? {};
+}
+
+export async function setCategoryIcons(userId: number, icons: Record<string, string>): Promise<void> {
+  await chrome.storage.local.set({ [iconsKey(userId)]: icons });
+}
+
 /** Efface les réglages d'affichage d'un compte supprimé. */
 export async function clearAccountData(userId: number): Promise<void> {
-  await chrome.storage.local.remove(favoritesKey(userId));
+  await chrome.storage.local.remove([favoritesKey(userId), iconsKey(userId)]);
 }
 
 export async function setFavoriteIds(userId: number, categoryIds: number[]): Promise<void> {

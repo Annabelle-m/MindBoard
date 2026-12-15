@@ -1,5 +1,6 @@
 // Enregistrement de la page courante en carte (B-04) : POST /cards et GET /categories de docs/api.md.
 import { api, ApiError, NetworkError } from './api';
+import { rememberImage } from './card-images';
 import { UnsupportedPageError, type Extracted, type Kind } from './page-support';
 
 export interface Category {
@@ -27,9 +28,11 @@ export async function saveCard(page: Extracted, choice: { kind: Kind; categoryId
   };
   try {
     const { card } = await api<{ card: { id: number } }>('/cards', { method: 'POST', body });
+    await rememberImage(page.url, page.image);
     return { status: 'saved', cardId: card.id };
   } catch (e) {
     if (e instanceof ApiError && e.code === 'CARD_EXISTS') {
+      await rememberImage(page.url, page.image); // carte enregistrée avant les images : elle en reçoit une
       return { status: 'exists', cardId: (e.details as { card_id: number }).card_id };
     }
     throw e;
