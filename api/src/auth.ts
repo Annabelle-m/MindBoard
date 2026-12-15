@@ -1,10 +1,11 @@
 import argon2 from 'argon2';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { jwtVerify, SignJWT } from 'jose';
-import pg from 'pg';
+import type { Pool } from 'pg';
 import { z } from 'zod';
+import { isViolation } from './db.ts';
 import { ApiError } from './errors.ts';
-import { parseBody, text } from './validation.ts';
+import { parse, text } from './validation.ts';
 
 const ALGORITHM = 'HS256';
 const TOKEN_LIFETIME_SECONDS = 2 * 60 * 60;
@@ -36,7 +37,7 @@ const registerBody = z.strictObject({
 const loginBody = z.strictObject({ email, password: z.string().min(1).max(128) });
 
 interface AuthOptions {
-  pool: pg.Pool;
+  pool: Pool;
   jwtSecret: string;
 }
 
@@ -47,7 +48,7 @@ export function authRoutes(app: FastifyInstance, { pool, jwtSecret }: AuthOption
   const unknownUserHash = argon2.hash('compte inexistant');
 
   app.post('/auth/register', async (request, reply) => {
-    const body = parseBody(registerBody, request.body);
+    const body = parse(registerBody, request.body);
     const passwordHash = await argon2.hash(body.password); // argon2id, sel aléatoire inclus
     try {
       const { rows } = await pool.query<User>(
@@ -58,7 +59,7 @@ export function authRoutes(app: FastifyInstance, { pool, jwtSecret }: AuthOption
       return reply.status(201).send({ user: rows[0] });
     } catch (error) {
       // L'unicité est garantie par PostgreSQL, y compris pour deux inscriptions simultanées
-      if (error instanceof pg.DatabaseError && error.constraint === 'users_email_key') {
+      if (isViolation(error, 'users_email_key')) {
         throw new ApiError(409, 'EMAIL_TAKEN', 'Un compte existe déjà avec cet email.');
       }
       throw error;
@@ -66,7 +67,7 @@ export function authRoutes(app: FastifyInstance, { pool, jwtSecret }: AuthOption
   });
 
   app.post('/auth/login', async (request) => {
-    const body = parseBody(loginBody, request.body);
+    const body = parse(loginBody, request.body);
     const { rows } = await pool.query<User & { password_hash: string }>(
       `SELECT ${USER_COLUMNS}, password_hash FROM users WHERE email = $1`,
       [body.email],
