@@ -16,9 +16,10 @@ Les modèles et les `base_url` sont aussi dans le `.env` (`GROQ_MODEL`, etc.) po
 
 ## Passage au fournisseur suivant
 
-- Réponse HTTP 429 (quota) ou 5xx, erreur réseau, délai de 30 secondes dépassé.
+- Toute réponse HTTP en erreur : 429 (quota), 5xx (panne), 401 ou 403 (clé refusée), 402 (compte sans offre activée)…
+- Erreur réseau, ou délai de 30 secondes dépassé.
 - Réponse qui n'est pas le JSON de D-06 (JSON invalide, champ manquant, aucune section, titre ou contenu vide).
-- Une erreur 401 ou 403 (clé absente ou invalide) fait aussi passer au suivant, et est journalisée sans la clé.
+- Chaque échec est journalisé avec le fournisseur et la raison, sans la clé ni le contenu des pages.
 - Fournisseur sans clé dans le `.env` : ignoré.
 - Si tous échouent : 503 `LLM_UNAVAILABLE`, rien n'est écrit en base.
 

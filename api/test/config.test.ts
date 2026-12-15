@@ -10,6 +10,7 @@ describe('CA-1 : configuration validée au démarrage', () => {
     expect(loadConfig(valid)).toEqual({
       port: 3000,
       jwtSecret: 'x'.repeat(32),
+      llmProviders: [],
       database: {
         host: '127.0.0.1', port: 5432, database: 'mindboard', user: 'veille_api', password: 'un-mot-de-passe',
       },
@@ -34,6 +35,24 @@ describe('CA-1 : configuration validée au démarrage', () => {
 
   it.each([undefined, 'change-me', 'x'.repeat(31)])('auth CA-13 : refuse JWT_SECRET = %s', (secret) => {
     expect(() => loadConfig({ ...valid, JWT_SECRET: secret })).toThrow(/JWT_SECRET/);
+  });
+
+  it('A-05 : fournisseurs LLM dans l’ordre du relais, ignorés sans clé', () => {
+    const { llmProviders } = loadConfig({
+      ...valid,
+      GEMINI_API_KEY: 'cle-g', GEMINI_BASE_URL: 'https://gemini.exemple/v1', GEMINI_MODEL: 'modele-g',
+      MISTRAL_API_KEY: '', MISTRAL_BASE_URL: 'https://mistral.exemple/v1', MISTRAL_MODEL: 'modele-m',
+      GROQ_API_KEY: 'cle-q', GROQ_BASE_URL: 'https://groq.exemple/v1', GROQ_MODEL: 'modele-q',
+    });
+    expect(llmProviders).toEqual([
+      { name: 'groq', baseUrl: 'https://groq.exemple/v1', model: 'modele-q', apiKey: 'cle-q' },
+      { name: 'gemini', baseUrl: 'https://gemini.exemple/v1', model: 'modele-g', apiKey: 'cle-g' },
+    ]);
+  });
+
+  it('A-05 : une clé sans adresse ni modèle est refusée', () => {
+    expect(() => loadConfig({ ...valid, GROQ_API_KEY: 'cle-secrete', GROQ_BASE_URL: 'pas-une-url' }))
+      .toThrow(/^(?!.*cle-secrete)(?=.*GROQ_BASE_URL)(?=.*GROQ_MODEL)/);
   });
 
   it('arrête le processus avec un code non nul', () => {
