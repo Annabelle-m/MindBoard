@@ -2,12 +2,15 @@
 // B-05 : cartes à leur position, détail d'une carte, lien vers la page, suppression, état vide.
 // B-06 : glisser-déposer ; position enregistrée au relâchement, carte remise en place si l'API refuse.
 // B-07 : catégories : créer, renommer, recolorer, supprimer, ranger une carte, filtrer le whiteboard.
+// B-09 : dans le détail d'une carte, liste de ses résumés et cours (GET /generations?card_id=).
 import { listCategories } from '../lib/save-card';
 import {
   boardErrorMessage, cardColor, countCards, createCategory, deleteCard, deleteCategory, dragPosition, filterCards,
   isDrag, kindLabel, listCards, moveCard, safeHref, setCardCategory, surfaceSize, uncategorize, updateCategory,
   type Card, type Category, type Filter,
 } from '../lib/board';
+import { formatDate, generationKindLabel, listGenerations, type GenerationSummary } from '../lib/generations';
+import { generationLink } from '../lib/generate';
 import { getToken, onTokenChange } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -22,6 +25,8 @@ let cards: Card[] = [];
 let categories: Category[] = [];
 let selectedId: number | null = null;
 let filter: Filter = 'all';
+/** Carte dont la liste des résumés et cours est affichée (ou en cours de chargement) dans le détail. */
+let generationsFor: number | null = null;
 
 function say(message = '', kind: 'ok' | 'error' = 'error'): void {
   status.textContent = message;
@@ -229,7 +234,10 @@ async function removeCategory(category: Category): Promise<void> {
 function renderDetail(): void {
   const card = cards.find((c) => c.id === selectedId);
   detail.hidden = !card;
-  if (!card) return;
+  if (!card) {
+    generationsFor = null;
+    return;
+  }
   $('detail-title').textContent = card.title;
   $('detail-meta').textContent = `${card.domain} · ${kindLabel(card.kind)}`;
   const link = $<HTMLAnchorElement>('detail-link');
@@ -239,6 +247,37 @@ function renderDetail(): void {
   const select = $<HTMLSelectElement>('detail-category');
   select.replaceChildren(new Option('Non rangée', ''), ...categories.map((c) => new Option(c.name, String(c.id))));
   select.value = card.category_id === null ? '' : String(card.category_id);
+  if (generationsFor !== card.id) void loadGenerations(card.id);
+}
+
+/** Résumés et cours de la carte, les plus récents d'abord ; chacun s'ouvre dans un onglet. */
+async function loadGenerations(cardId: number): Promise<void> {
+  generationsFor = cardId;
+  const list = $('detail-generations');
+  const info = $('detail-generations-status');
+  list.replaceChildren();
+  info.textContent = 'Chargement…';
+  let generations: GenerationSummary[];
+  try {
+    generations = await listGenerations(cardId);
+  } catch (e) {
+    if (generationsFor === cardId) info.textContent = boardErrorMessage(e);
+    return;
+  }
+  if (generationsFor !== cardId) return; // une autre carte a été ouverte entre-temps
+  info.textContent = generations.length ? '' : 'Aucun résumé ni cours pour cette carte.';
+  list.replaceChildren(...generations.map((g) => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = generationLink(g.id);
+    a.target = '_blank';
+    a.textContent = g.title;
+    const meta = document.createElement('span');
+    meta.className = 'muted';
+    meta.textContent = `${generationKindLabel(g.kind)} · ${formatDate(g.created_at)}`;
+    li.append(a, meta);
+    return li;
+  }));
 }
 
 $<HTMLSelectElement>('detail-category').addEventListener('change', async (event) => {

@@ -1,5 +1,5 @@
 // Fausse API conforme à docs/api.md pour /health, /auth/*, /me, /cards, /categories, POST et GET /generations.
-// Génération : réponse factice après 800 ms ; 503 si le contenu d'une carte source contient « LLM indisponible ».
+// Génération : réponse factice après 800 ms, avec une section piégée (HTML et liens dangereux) ; 503 si le contenu d'une carte source contient « LLM indisponible ».
 // Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
 // Usage : npm run fake-api   (écoute http://localhost:3000)
@@ -132,7 +132,11 @@ export function createFakeApi() {
           id: generations.length + 1, user_id: current.id, kind: body.kind, title: `Résumé factice de ${sources[0].title}`,
           provider: 'factice', model: 'factice-1', created_at: new Date().toISOString(),
           sources: sources.map((c, position) => ({ position, card_id: c.id, url: c.url, title: c.title })),
-          sections: [{ position: 0, title: 'Idée principale', content: 'Texte **factice**.' }],
+          sections: [
+            { position: 0, title: 'Idée principale', content: 'Texte **factice**.' },
+            // Réponse hostile : le Markdown doit être assaini (B-09).
+            { position: 1, title: 'Pièges', content: 'Voir la [documentation](https://www.postgresql.org/docs/). <img src="http://localhost:8081/pixel" onerror="document.title=2"> [lien piégé](javascript:document.title=1) <script>document.title="piégé"</script>' },
+          ],
         };
         generations.push(generation);
         const { user_id, ...out } = generation;

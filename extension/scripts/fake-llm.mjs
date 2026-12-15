@@ -23,6 +23,8 @@ createServer(async (req, res) => {
     sections: [
       { title: 'Idée principale', content: 'Un index **B-tree** accélère les recherches.' },
       { title: 'À retenir', content: '- Index partiels\n- Index composites' },
+      // Réponse hostile : l'extension doit assainir le Markdown (B-09).
+      { title: 'Pièges', content: 'Voir la [documentation](https://www.postgresql.org/docs/). <img src="http://localhost:8081/pixel" onerror="document.title=2"> [lien piégé](javascript:document.title=1) <script>document.title="piégé"</script>' },
     ],
   };
   res.writeHead(200, { 'Content-Type': 'application/json' });

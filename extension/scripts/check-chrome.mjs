@@ -7,6 +7,7 @@
 // B-06 : glisser-déposer enregistré et retrouvé après rechargement ; échec de l'API → carte remise en place.
 // B-07 : catégories depuis le whiteboard : créer, ranger, filtrer, renommer, recolorer, nom déjà pris, supprimer.
 // B-08 : « Résumer » et « Cours » depuis le popup : carte créée ou réutilisée, attente, double clic, 503, onglet ouvert.
+// B-09 : vue d'une génération (sources, fournisseur, Markdown assaini) ; résumés et cours d'une carte dans le whiteboard.
 // Avec la vraie API, lancer aussi le faux LLM (scripts/fake-llm.mjs) et l'API avec GEMINI_BASE_URL=http://127.0.0.1:4010.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 // Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
@@ -33,7 +34,9 @@ console.log(realApi ? 'API : vraie API sur http://localhost:3000' : 'API : fauss
 // Email unique : la vraie API garde les comptes d'un essai à l'autre.
 const email = `ana.${Date.now()}@exemple.fr`;
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixtures');
+let pixelHits = 0; // image piégée de la réponse du faux LLM : ne doit jamais être chargée (B-09)
 const pages = createServer((req, res) => {
+  if (req.url.startsWith('/pixel')) pixelHits++;
   if (req.url.startsWith('/llm-indisponible')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end('<html><head><title>Panne simulée</title></head><body><p>LLM indisponible : page de test.</p></body></html>');
@@ -339,7 +342,29 @@ try {
     && (await genPage.$$eval('#sections h2', (els) => els.map((e) => e.textContent))).join('|') === created.sections.map((x) => x.title).join('|'));
   const perCard = (await apiCall(popup, 'GET', `/generations?card_id=${genCard.id}`)).body.generations;
   check('B-08 CA-6 un deuxième clic pendant la génération n\'a rien envoyé', perCard.length === 1);
-  await shot(genPage, 'generation', { width: 900, height: 600 });
+  await shot(genPage, 'generation', { width: 900, height: 900 });
+
+  // B-09 : vue complète. La réponse du faux LLM contient une section piégée (script, image, lien javascript:).
+  const view = await genPage.evaluate(() => ({
+    kind: document.getElementById('generation-kind').textContent,
+    meta: document.getElementById('generation-meta').textContent,
+    sources: [...document.querySelectorAll('#sources li')].map((li) => {
+      const [title, card] = li.querySelectorAll('a');
+      return [title.textContent, title.getAttribute('href'), title.target, card.getAttribute('href')];
+    }),
+    sections: [...document.querySelectorAll('#sections > section h2')].map((h) => h.textContent),
+    strong: document.querySelectorAll('#sections strong').length,
+    dangerous: document.querySelectorAll('#sections img, #sections script, #sections [onerror]').length,
+    links: [...document.querySelectorAll('#sections a')].map((a) => [a.textContent, a.getAttribute('href'), a.target]),
+    title: document.title,
+  }));
+  check('B-09 CA-16 titre, type, fournisseur et modèle, sources cliquables dans l\'ordre, sections dans l\'ordre',
+    view.kind === 'Résumé' && view.meta.includes(`Généré par ${created.provider} (modèle ${created.model})`)
+    && JSON.stringify(view.sources) === JSON.stringify(created.sources.map((x) => [x.title, x.url, '_blank', `whiteboard.html?card=${x.card_id}`]))
+    && view.sections.join('|') === created.sections.map((x) => x.title).join('|') && view.strong > 0);
+  check('B-09 CA-16 Markdown assaini : ni script, ni image, lien javascript: neutralisé, rien n\'a été exécuté ni chargé',
+    view.dangerous === 0 && view.title === `MindBoard · ${created.title}` && pixelHits === 0
+    && JSON.stringify(view.links) === JSON.stringify([['documentation', 'https://www.postgresql.org/docs/', '_blank'], ['lien piégé', null, '_blank']]));
 
   const gen2 = await open(id, 'popup', `?tabId=${tabId}`);
   await gen2.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
@@ -351,6 +376,19 @@ try {
   check('B-08 CA-5 « Cours » sur une page déjà enregistrée : aucune nouvelle carte, la carte existante est la source',
     (await apiCall(popup, 'GET', '/cards')).body.cards.length === cardsBefore + 1 && courseGen.kind === 'course'
     && courseGen.sources[0].card_id === genCard.id);
+
+  // B-09 : depuis la carte du whiteboard, liste de ses résumés et cours, les plus récents d'abord.
+  const wbGen = await open(id, 'whiteboard', `?card=${genCard.id}`);
+  await wbGen.waitForFunction(() => document.querySelectorAll('#detail-generations li').length === 2, null, { timeout: 5000 });
+  const listed = await wbGen.$$eval('#detail-generations li', (lis) => lis.map((li) => [li.querySelector('a').getAttribute('href'), li.querySelector('a').textContent, li.querySelector('.muted').textContent.split(' · ')[0]]));
+  check('B-09 whiteboard : la carte liste son cours puis son résumé, avec un lien vers chacun',
+    JSON.stringify(listed) === JSON.stringify([[`generation.html?id=${courseId}`, courseGen.title, 'Cours'], [`generation.html?id=${genId}`, created.title, 'Résumé']]));
+  const fromBoard = context.waitForEvent('page', { predicate: (p) => p.url().endsWith(`/generation.html?id=${courseId}`), timeout: 10_000 });
+  await wbGen.click('#detail-generations li:first-child a');
+  const courseView = await fromBoard;
+  await courseView.waitForSelector('#generation:not([hidden])', { timeout: 10_000 });
+  check('B-09 whiteboard : le lien ouvre le cours dans un onglet', (await courseView.textContent('#generation-kind')) === 'Cours');
+  await shot(wbGen, 'whiteboard-generations', { width: 1100, height: 650 });
 
   // 503 : page dont le contenu fait échouer le faux LLM.
   const downTab = await context.newPage();
