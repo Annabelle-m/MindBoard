@@ -4,11 +4,16 @@
 // B-07 : catégories : créer, renommer, recolorer, supprimer, ranger une carte, filtrer le whiteboard.
 // B-09 : dans le détail d'une carte, liste de ses résumés et cours (GET /generations?card_id=).
 // B-10 : sélection de plusieurs cartes (Maj+clic) ; l'ordre de sélection devient l'ordre des sources (CA-17).
+import { thumbnail } from '../lib/article-row';
+import { forgetImage, imagesFor } from '../lib/card-images';
+import { nextColor } from '../lib/category-colors';
+import { shownIcon } from '../lib/category-icons';
+import { icon } from '../lib/icons';
 import { listCategories } from '../lib/save-card';
 import {
   boardErrorMessage, cardColor, countCards, createCategory, deleteCard, deleteCategory, dragPosition, filterCards,
-  isDrag, kindLabel, listCards, moveCard, safeHref, setCardCategory, surfaceSize, uncategorize, updateCategory,
-  type Card, type Category, type Filter,
+  isDrag, kindLabel, listCards, moveCard, safeHref, overlaps, setCardCategory, surfaceSize, tidyPositions, uncategorize, updateCategory,
+  type Card, type Category, type Filter, type Position,
 } from '../lib/board';
 import {
   formatDate, generateFromCards, generationKindLabel, generationsErrorMessage, listGenerations, MAX_SOURCES, toggleSelection,
@@ -17,6 +22,7 @@ import {
 import { generationLink, type GenerationKind } from '../lib/generate';
 import { mountShell } from '../lib/shell';
 import { getToken, onTokenChange } from '../lib/storage';
+import { toast } from '../lib/toast';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const loggedOut = $('logged-out');
@@ -34,6 +40,10 @@ let filter: Filter = 'all';
 let generationsFor: number | null = null;
 /** Cartes choisies pour un résumé ou un cours, dans l'ordre de sélection (B-10). */
 let picked: number[] = [];
+/** Image de chaque carte, par identifiant (interface CA-29). */
+let images = new Map<number, string | null>();
+/** Positions d'avant le dernier rangement automatique, pour l'annuler. */
+let beforeTidy: Map<number, Position> | null = null;
 let generating = false;
 
 function say(message = '', kind: 'ok' | 'error' = 'error'): void {
@@ -48,6 +58,7 @@ function cardElement(card: Card): HTMLElement {
   el.style.left = `${card.pos_x}px`;
   el.style.top = `${card.pos_y}px`;
   el.style.borderLeftColor = cardColor(card, categories);
+  el.style.setProperty('--category', cardColor(card, categories));
   el.classList.toggle('selected', card.id === selectedId);
   const order = picked.indexOf(card.id);
   if (order >= 0) {
@@ -65,7 +76,14 @@ function cardElement(card: Card): HTMLElement {
   const meta = document.createElement('p');
   meta.className = 'card-meta';
   meta.textContent = `${card.domain} · ${kindLabel(card.kind)}`;
-  el.append(title, meta);
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  body.append(title, meta);
+  el.prepend(thumbnail({ ...card, image: images.get(card.id) }));
+  const edit = smallButton(icon('pencil'), `${card.id === selectedId ? 'Fermer' : 'Ouvrir'} le détail de « ${card.title} »`, 'card-edit',
+    () => select(card.id === selectedId ? null : card.id)); // un second clic referme
+  edit.addEventListener('pointerdown', (event) => event.stopPropagation()); // ne commence pas un déplacement
+  el.append(body, edit);
   el.addEventListener('pointerdown', (event) => startDrag(event, el, card));
   return el;
 }
@@ -122,6 +140,8 @@ function renderCards(): void {
   surface.replaceChildren(...visible.map(cardElement));
   empty.hidden = cards.length > 0;
   $('filter-empty').hidden = cards.length === 0 || visible.length > 0;
+  $('tidy').hidden = cards.length < 2;
+  $('tidy').classList.toggle('primary', overlaps(cards)); // des cartes se cachent : le bouton attire l'œil
 }
 
 /** Barre latérale : filtres avec le nombre de cartes, et pour chaque catégorie, renommer et supprimer. */
@@ -136,9 +156,11 @@ function renderSidebar(): void {
     button.type = 'button';
     button.className = 'filter';
     button.dataset.filter = String(category.id);
+    const image = shownIcon(category);
     const swatch = document.createElement('span');
-    swatch.className = 'swatch';
-    swatch.style.background = category.color;
+    swatch.className = 'filter-icon';
+    swatch.style.setProperty('--category', category.color);
+    swatch.append(image ? icon(image) : category.name.charAt(0).toUpperCase());
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = category.name;
@@ -146,8 +168,8 @@ function renderSidebar(): void {
     count.className = 'count';
     count.textContent = String(counts.byCategory.get(category.id) ?? 0);
     button.append(swatch, name, count);
-    const edit = smallButton('✎', `Modifier ${category.name}`, 'edit', () => editCategory(li, category));
-    const remove = smallButton('×', `Supprimer ${category.name}`, 'delete', () => removeCategory(category));
+    const edit = smallButton(icon('pencil'), `Modifier ${category.name}`, 'edit', () => editCategory(li, category));
+    const remove = smallButton(icon('trash'), `Supprimer ${category.name}`, 'delete', () => removeCategory(category));
     li.append(button, edit, remove);
     return li;
   }));
@@ -156,11 +178,11 @@ function renderSidebar(): void {
   }
 }
 
-function smallButton(text: string, label: string, className: string, onClick: () => void): HTMLButtonElement {
+function smallButton(content: string | Node, label: string, className: string, onClick: () => void): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = `small ${className}`;
-  b.textContent = text;
+  b.append(content);
   b.title = label;
   b.setAttribute('aria-label', label);
   b.addEventListener('click', onClick);
@@ -192,19 +214,21 @@ function renderSelection(): void {
     $<HTMLButtonElement>(id).disabled = generating || picked.length === 0;
   }
   $('selection-generating').hidden = !generating;
+  $('selection-bar').classList.toggle('busy', generating);
+  for (const id of ['detail-summary', 'detail-course']) $<HTMLButtonElement>(id).disabled = generating;
   const pick = $<HTMLButtonElement>('detail-pick');
   pick.textContent = picked.includes(selectedId ?? NaN) ? 'Retirer de la sélection' : 'Ajouter à la sélection';
 }
 
-/** Résumé ou cours des cartes sélectionnées (CA-15 : attente, boutons désactivés, message en cas de 503). */
-async function generateSelection(kind: GenerationKind): Promise<void> {
-  if (generating || picked.length === 0) return;
+/** Résumé ou cours de plusieurs cartes, ou de la carte ouverte (CA-15 : attente, boutons désactivés, message en cas de 503). */
+async function generate(kind: GenerationKind, cardIds: number[]): Promise<void> {
+  if (generating || cardIds.length === 0) return;
   generating = true;
   say();
   renderSelection();
   try {
-    const id = await generateFromCards(kind, [...picked]);
-    picked = [];
+    const id = await generateFromCards(kind, cardIds);
+    picked = picked.filter((cardId) => !cardIds.includes(cardId));
     generationsFor = null; // la liste du détail sera relue avec la nouvelle génération
     await chrome.tabs.create({ url: chrome.runtime.getURL(generationLink(id)) });
     say(`${generationKindLabel(kind)} prêt : ouvert dans un nouvel onglet.`, 'ok');
@@ -216,8 +240,49 @@ async function generateSelection(kind: GenerationKind): Promise<void> {
   }
 }
 
-$('selection-summary').addEventListener('click', () => void generateSelection('summary'));
-$('selection-course').addEventListener('click', () => void generateSelection('course'));
+$('selection-summary').addEventListener('click', () => void generate('summary', [...picked]));
+$('selection-course').addEventListener('click', () => void generate('course', [...picked]));
+$('detail-summary').addEventListener('click', () => { if (selectedId !== null) void generate('summary', [selectedId]); });
+$('detail-course').addEventListener('click', () => { if (selectedId !== null) void generate('course', [selectedId]); });
+
+/** Enregistre de nouvelles positions ; seules les cartes qui bougent sont envoyées. */
+async function place(positions: Map<number, Position>): Promise<void> {
+  for (const card of cards) {
+    const target = positions.get(card.id);
+    if (!target || (target.pos_x === card.pos_x && target.pos_y === card.pos_y)) continue;
+    const saved = await moveCard(card.id, target);
+    card.pos_x = saved.pos_x;
+    card.pos_y = saved.pos_y;
+  }
+}
+
+/** Range les cartes en colonnes, une par catégorie (CA-10). L'ancienne disposition reste récupérable. */
+async function arrange(positions: Map<number, Position>, done: () => void): Promise<void> {
+  const button = $<HTMLButtonElement>('tidy');
+  button.disabled = true;
+  try {
+    await place(positions);
+    done();
+  } catch (e) {
+    say(`Les cartes n'ont pas toutes été rangées : ${boardErrorMessage(e)}`);
+  } finally {
+    button.disabled = false;
+    renderCards();
+  }
+}
+$('tidy').addEventListener('click', () => {
+  beforeTidy = new Map(cards.map(({ id, pos_x, pos_y }) => [id, { pos_x, pos_y }]));
+  void arrange(tidyPositions(cards, categories), () => {
+    say('Cartes rangées par catégorie. ', 'ok');
+    const undo = smallButton('Annuler', 'Remettre les cartes à leur place', 'undo', () => {
+      const previous = beforeTidy;
+      beforeTidy = null;
+      if (previous) void arrange(previous, () => say('Cartes remises à leur place.', 'ok'));
+    });
+    status.append(undo);
+    $('board-scroll').scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+  });
+});
 $('selection-clear').addEventListener('click', () => {
   picked = [];
   renderAll();
@@ -246,6 +311,7 @@ $<HTMLFormElement>('category-form').addEventListener('submit', async (event) => 
     await createCategory({ name: nameInput.value, color: $<HTMLInputElement>('category-color').value });
     await refreshCategories();
     nameInput.value = '';
+    $<HTMLInputElement>('category-color').value = nextColor(categories);
     say('Catégorie créée.', 'ok');
   } catch (e) {
     say(boardErrorMessage(e));
@@ -267,6 +333,7 @@ function editCategory(li: HTMLElement, category: Category): void {
   color.setAttribute('aria-label', 'Couleur');
   const save = document.createElement('button');
   save.type = 'submit';
+  save.className = 'primary';
   save.textContent = 'OK';
   const cancel = smallButton('Annuler', 'Annuler', 'cancel', () => renderSidebar());
   form.append(name, color, save, cancel);
@@ -307,6 +374,8 @@ function renderDetail(): void {
     generationsFor = null;
     return;
   }
+  $('detail-cover').replaceChildren(thumbnail({ ...card, image: images.get(card.id) }));
+  $('detail-cover').style.setProperty('--category', cardColor(card, categories));
   $('detail-title').textContent = card.title;
   $('detail-meta').textContent = `${card.domain} · ${kindLabel(card.kind)}`;
   const link = $<HTMLAnchorElement>('detail-link');
@@ -357,6 +426,8 @@ $<HTMLSelectElement>('detail-category').addEventListener('change', async (event)
     const saved = await setCardCategory(card.id, value ? Number(value) : null);
     card.category_id = saved.category_id;
     say();
+    const name = categories.find((c) => c.id === saved.category_id)?.name;
+    toast('Modification effectuée', name ? `Article rangé dans «\u00a0${name}\u00a0».` : "L'article n'est plus rangé.");
   } catch (e) {
     say(boardErrorMessage(e));
   }
@@ -375,6 +446,7 @@ $('detail-delete').addEventListener('click', async () => {
   if (!card || !confirm(`Supprimer la carte « ${card.title} » ? Les résumés et cours qui la citent sont conservés.`)) return;
   try {
     await deleteCard(card.id);
+    await forgetImage(card.url);
     cards = cards.filter((c) => c.id !== card.id);
     picked = picked.filter((id) => id !== card.id);
     select(null);
@@ -391,6 +463,9 @@ async function load(): Promise<void> {
     say(boardErrorMessage(e));
     return;
   }
+  const found = await imagesFor(cards.map((card) => card.url));
+  images = new Map(cards.map((card, i) => [card.id, found[i] ?? null]));
+  $<HTMLInputElement>('category-color').value = nextColor(categories);
   picked = picked.filter((id) => cards.some((c) => c.id === id));
   // Lien « Ouvrir la carte » du popup : whiteboard.html?card=42 (B-04).
   const wanted = Number(new URLSearchParams(location.search).get('card'));
@@ -404,6 +479,17 @@ async function render(token: string | null): Promise<void> {
   if (token !== null) await load();
 }
 
-void mountShell();
+// --- Texte d'explication (CA-12) : ouvert à la première visite, puis à la demande ---
+const GUIDE_KEY = 'whiteboard-guide-seen';
+function showGuide(visible: boolean): void {
+  $('guide').hidden = !visible;
+  $('guide-toggle').setAttribute('aria-expanded', String(visible));
+  if (!visible) localStorage.setItem(GUIDE_KEY, '1');
+}
+$('guide-toggle').addEventListener('click', () => showGuide(Boolean($('guide').hidden)));
+$('guide-close').addEventListener('click', () => showGuide(false));
+showGuide(localStorage.getItem(GUIDE_KEY) === null);
+
+void mountShell((user) => { if (user) renderSidebar(); }); // les icônes choisies sont lues avec la session
 onTokenChange((token) => void render(token));
 await render(await getToken());

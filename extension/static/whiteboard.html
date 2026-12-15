@@ -12,58 +12,82 @@
   <nav id="app-nav" aria-label="Navigation principale"></nav>
   <div class="board-shell">
   <header class="topbar">
-    <h1>Whiteboard</h1>
-    <p id="status" role="status"></p>
-    <div id="selection-bar" class="selection-bar" hidden>
-      <span id="selection-count"></span>
-      <button id="selection-summary" type="button" class="primary">Résumer</button>
-      <button id="selection-course" type="button">Cours</button>
-      <button id="selection-clear" type="button">Vider la sélection</button>
-      <span id="selection-generating" class="generating" hidden><span class="spinner"></span>Génération en cours, cela peut prendre une minute…</span>
-    </div>
+    <h1 class="topbar-title">Whiteboard</h1>
+    <form class="search" action="library.html" role="search">
+      <span data-icon="search"></span>
+      <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
+    </form>
+    <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
   </header>
   <p id="logged-out" class="notice" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
 
   <div id="board" hidden>
-    <aside id="sidebar">
+    <aside id="sidebar" aria-label="Catégories">
       <h2>Catégories</h2>
       <ul id="filters" class="filters">
-        <li><button type="button" class="filter" data-filter="all">Toutes <span class="count" id="count-all"></span></button></li>
-        <li><button type="button" class="filter" data-filter="none"><span class="swatch none"></span>Non rangées <span class="count" id="count-none"></span></button></li>
+        <li><button type="button" class="filter" data-filter="all"><span class="filter-icon" data-icon="tiles"></span><span class="name">Toutes</span><span class="count" id="count-all"></span></button></li>
+        <li><button type="button" class="filter" data-filter="none"><span class="filter-icon" data-icon="folder"></span><span class="name">Non rangées</span><span class="count" id="count-none"></span></button></li>
       </ul>
       <ul id="category-list" class="filters"></ul>
-      <form id="category-form" class="stack">
-        <label for="category-name">Nouvelle catégorie</label>
-        <div class="row">
-          <input id="category-name" required maxlength="50" placeholder="Nom">
-          <input id="category-color" type="color" value="#3366cc" aria-label="Couleur">
-        </div>
-        <button type="submit">Ajouter</button>
+      <form id="category-form">
+        <input id="category-color" type="color" aria-label="Couleur de la nouvelle catégorie" title="Couleur">
+        <input id="category-name" required maxlength="50" placeholder="Ajouter…" aria-label="Nom de la nouvelle catégorie" autocomplete="off">
+        <button type="submit" class="primary" aria-label="Ajouter la catégorie" title="Ajouter"><span data-icon="plus"></span></button>
       </form>
-      <p class="muted hint">Pour un résumé ou un cours de plusieurs cartes : Maj+clic (ou Ctrl+clic) sur chaque carte, dans l'ordre voulu, puis « Résumer » ou « Cours » en haut.</p>
     </aside>
 
-    <main id="board-scroll">
-      <div id="surface"></div>
+    <div class="canvas">
+      <div class="canvas-tools">
+        <p id="status" role="status"></p>
+        <button id="guide-toggle" type="button" class="canvas-tip" aria-expanded="false" aria-controls="guide">Comment ça marche ?</button>
+        <button id="tidy" type="button"><span data-icon="sparkles"></span>Ranger les cartes</button>
+      </div>
+      <section id="guide" class="guide" aria-labelledby="guide-title" hidden>
+        <h2 id="guide-title">À quoi sert le whiteboard ?</h2>
+        <p>C'est votre tableau de veille : disposez vos articles comme des post-it, puis créez un résumé ou un cours à partir de plusieurs d'entre eux.</p>
+        <ol>
+          <li><span class="guide-icon" data-icon="board"></span><div><strong>Organisez</strong><p>Glissez les cartes où vous voulez, ou cliquez sur « Ranger les cartes » pour les classer par catégorie.</p></div></li>
+          <li><span class="guide-icon" data-icon="check"></span><div><strong>Choisissez</strong><p><kbd>Maj</kbd> + clic sur plusieurs cartes, dans l'ordre où vous voulez les lire.</p></div></li>
+          <li><span class="guide-icon" data-icon="sparkles"></span><div><strong>Apprenez</strong><p>Cliquez sur « Résumer » ou « Cours » : l'IA réunit tous ces articles en un seul texte.</p></div></li>
+        </ol>
+        <button id="guide-close" type="button" class="primary">J'ai compris</button>
+      </section>
+      <main id="board-scroll">
+        <div id="surface"></div>
+      </main>
       <p id="filter-empty" hidden>Aucune carte dans ce filtre.</p>
       <div id="empty" class="notice board-empty" hidden>
+        <span class="section-icon" data-icon="board"></span>
         <h2>Votre whiteboard est vide</h2>
         <p>Ouvrez une page qui vous intéresse, cliquez sur l'icône MindBoard de la barre d'outils, puis sur « Enregistrer ». La page apparaîtra ici sous forme de carte.</p>
       </div>
-    </main>
+      <div id="selection-bar" class="selection-bar" role="region" aria-label="Cartes sélectionnées" hidden>
+        <span id="selection-count"></span>
+        <button id="selection-summary" type="button"><span data-icon="doc"></span>Résumer</button>
+        <button id="selection-course" type="button"><span data-icon="bolt"></span>Cours</button>
+        <button id="selection-clear" type="button" aria-label="Vider la sélection" title="Vider la sélection"><span data-icon="close"></span></button>
+        <span id="selection-generating" class="generating" hidden><span class="spinner"></span>Génération en cours, cela peut prendre une minute…</span>
+      </div>
+    </div>
 
-    <aside id="detail" hidden>
-      <button id="detail-close" type="button" class="icon" aria-label="Fermer">×</button>
+    <aside id="detail" aria-label="Détail de la carte" hidden>
+      <div id="detail-cover" class="detail-cover"></div>
+      <button id="detail-close" type="button" class="icon" aria-label="Fermer"><span data-icon="close"></span></button>
       <h2 id="detail-title"></h2>
       <p id="detail-meta" class="muted"></p>
-      <p><a id="detail-link" target="_blank" rel="noopener noreferrer">Ouvrir la page</a></p>
+      <a id="detail-link" class="detail-open" target="_blank" rel="noopener noreferrer">Ouvrir la page<span data-icon="arrow"></span></a>
       <label for="detail-category">Catégorie</label>
       <select id="detail-category"></select>
+      <h3>Générer avec l'IA</h3>
+      <div class="ai-actions">
+        <button id="detail-summary" type="button"><span data-icon="doc"></span>Résumé</button>
+        <button id="detail-course" type="button"><span data-icon="bolt"></span>Cours</button>
+      </div>
+      <button id="detail-pick" type="button"></button>
       <h3>Résumés et cours</h3>
       <p id="detail-generations-status" class="muted"></p>
       <ul id="detail-generations" class="generation-list"></ul>
-      <button id="detail-pick" type="button"></button>
-      <button id="detail-delete" type="button" class="danger">Supprimer la carte</button>
+      <button id="detail-delete" type="button" class="danger"><span data-icon="trash"></span>Supprimer la carte</button>
     </aside>
   </div>
   </div>
