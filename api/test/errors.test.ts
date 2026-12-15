@@ -3,8 +3,9 @@ import { buildApp } from '../src/app.ts';
 import { createPool } from '../src/db.ts';
 import { testConfig } from './helpers/db.ts';
 
-const pool = createPool(testConfig().database);
-const app = buildApp({ pool });
+const { database, jwtSecret } = testConfig();
+const pool = createPool(database);
+const app = buildApp({ pool, jwtSecret });
 // Routes propres aux tests
 app.post('/test/echo', async () => ({ ok: true }));
 app.get('/test/sql-error', async () => {

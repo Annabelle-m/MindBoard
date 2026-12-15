@@ -3,12 +3,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.ts';
 
-const valid = { POSTGRES_DB: 'mindboard', API_DB_USER: 'veille_api', API_DB_PASSWORD: 'un-mot-de-passe' };
+const valid = { POSTGRES_DB: 'mindboard', API_DB_USER: 'veille_api', API_DB_PASSWORD: 'un-mot-de-passe', JWT_SECRET: 'x'.repeat(32) };
 
 describe('CA-1 : configuration validée au démarrage', () => {
   it('accepte une configuration complète et applique les valeurs par défaut', () => {
     expect(loadConfig(valid)).toEqual({
       port: 3000,
+      jwtSecret: 'x'.repeat(32),
       database: {
         host: '127.0.0.1', port: 5432, database: 'mindboard', user: 'veille_api', password: 'un-mot-de-passe',
       },
@@ -29,6 +30,10 @@ describe('CA-1 : configuration validée au démarrage', () => {
     }
     expect(message).toContain('API_PORT');
     expect(message).not.toContain(port);
+  });
+
+  it.each([undefined, 'change-me', 'x'.repeat(31)])('auth CA-13 : refuse JWT_SECRET = %s', (secret) => {
+    expect(() => loadConfig({ ...valid, JWT_SECRET: secret })).toThrow(/JWT_SECRET/);
   });
 
   it('arrête le processus avec un code non nul', () => {

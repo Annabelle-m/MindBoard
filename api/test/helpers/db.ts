@@ -3,9 +3,11 @@ import { loadConfig, loadRootEnv, type Config } from '../../src/config.ts';
 
 loadRootEnv();
 
+export const TEST_JWT_SECRET = 'secret-reserve-aux-tests-automatises';
+
 /** Configuration de l'API (compte veille_api), dirigée vers la base de test. */
 export function testConfig(): Config {
-  return loadConfig({ ...process.env, POSTGRES_DB: process.env.POSTGRES_TEST_DB });
+  return loadConfig({ ...process.env, POSTGRES_DB: process.env.POSTGRES_TEST_DB, JWT_SECRET: TEST_JWT_SECRET });
 }
 
 /** Exécute une fonction avec le rôle propriétaire, sur la base de test. */

@@ -11,8 +11,9 @@ const logStream = new Writable({
     done();
   },
 });
-const pool = createPool(testConfig().database);
-const app = buildApp({ pool, logStream });
+const { database, jwtSecret } = testConfig();
+const pool = createPool(database);
+const app = buildApp({ pool, jwtSecret, logStream });
 app.post('/test/sql-error', async (request) => {
   const { content } = request.body as { content: string };
   // Prénom vide : refusé par users_first_name_len. PostgreSQL recopie la ligne entière dans « detail ».
