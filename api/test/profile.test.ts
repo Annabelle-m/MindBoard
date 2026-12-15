@@ -65,7 +65,7 @@ describe('PATCH /me : informations', () => {
   it.each<[string, object, number, string]>([
     ['mot de passe faux', { current_password: 'faux-mot-de-passe' }, 403, 'WRONG_PASSWORD'],
     ['mot de passe absent', {}, 400, 'VALIDATION_ERROR'],
-  ])('CA-16 : changer l’email avec un %s → %i, rien ne change', async (_name, extra, status, code) => {
+  ])('CA-16 : changer l’email avec un %s → refusé, rien ne change', async (_name, extra, status, code) => {
     const res = await expectRefused(() => patch({ email: 'autre@exemple.fr', ...extra }), status, code);
     if (status === 400) expect(res.json().error.details).toEqual([{ field: 'current_password', issue: 'required' }]);
   });
@@ -99,7 +99,7 @@ describe('PATCH /me : mot de passe', () => {
   it.each<[string, object, number, string]>([
     ['mot de passe faux', { current_password: 'faux-mot-de-passe' }, 403, 'WRONG_PASSWORD'],
     ['mot de passe absent', {}, 400, 'VALIDATION_ERROR'],
-  ])('CA-16 : nouveau mot de passe avec un %s → %i, l’ancien reste valable', async (_name, extra, status, code) => {
+  ])('CA-16 : nouveau mot de passe avec un %s → refusé, l’ancien reste valable', async (_name, extra, status, code) => {
     await expectRefused(() => patch({ new_password: NEW_PASSWORD, ...extra }), status, code);
     expect((await login('ana@exemple.fr', PASSWORD)).statusCode).toBe(200);
   });
@@ -199,7 +199,7 @@ describe('DELETE /me', () => {
     ['mot de passe absent', {}, 400, 'VALIDATION_ERROR'],
     ['aucun corps', undefined, 400, 'VALIDATION_ERROR'],
     ['champ inconnu', { password: PASSWORD, user_id: 1 }, 400, 'VALIDATION_ERROR'],
-  ])('CA-22 : %s → %i, rien n’est supprimé', async (_name, payload, status, code) => {
+  ])('CA-22 : %s → refusé, rien n’est supprimé', async (_name, payload, status, code) => {
     await fill(ana, 'a');
     const before = await counts();
     const res = await ana.request('DELETE', '/me', payload);

@@ -32,6 +32,8 @@ erDiagram
 | `password_hash` | `text` | `NOT NULL`, non vide (hash argon2id, jamais renvoyé par l'API) |
 | `created_at` | `timestamptz` | `NOT NULL`, `now()` par défaut |
 
+Supprimer un utilisateur supprime en cascade ses catégories, cartes, générations (avec leurs sources et sections) et sa clé LLM.
+
 L'API met l'email en minuscules avant d'écrire : `Ana@x.fr` et `ana@x.fr` donnent le même compte, et la deuxième inscription est refusée par `users_email_key` (409).
 
 ### `user_llm_keys`
@@ -137,7 +139,7 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 
 | Table | Droits de `veille_api` |
 | --- | --- |
-| `users` | `SELECT`, `INSERT` |
+| `users` | `SELECT`, `INSERT`, `DELETE`, et `UPDATE` limité à `first_name`, `last_name`, `email` et `password_hash` (`id` et `created_at` ne se modifient pas) |
 | `user_llm_keys`, `categories`, `cards` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
 | `blocked_domains` | `SELECT` |
 | `generations` | `SELECT`, `INSERT`, `DELETE` |
