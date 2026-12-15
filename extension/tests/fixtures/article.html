@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- Page simplifiée reconstituée pour les tests : blog technique avec menu, article et pied de page. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Comprendre les index PostgreSQL | Le blog des données</title>
+  <meta property="og:title" content="Comprendre les index PostgreSQL">
+  <style>.menu { color: red; } body { font-family: serif; }</style>
+  <script>window.analytics = { track() {} }; console.log("script de suivi");</script>
+</head>
+<body>
+  <header>
+    <nav class="menu"><ul><li><a href="/">Accueil du blog</a></li><li><a href="/tags">Tous les tags</a></li><li><a href="/contact">Nous contacter</a></li></ul></nav>
+  </header>
+  <main>
+    <article>
+      <h1>Comprendre les index PostgreSQL</h1>
+      <p class="byline">Par Ana Martin, le 12 décembre 2026</p>
+      <p>Un index B-tree accélère les recherches d'égalité et d'intervalle en évitant de parcourir toute la table, au prix d'un coût supplémentaire à chaque écriture.</p>
+      <p>PostgreSQL choisit d'utiliser un index ou non selon ses statistiques. La commande <code>EXPLAIN ANALYZE</code> montre le plan retenu et le temps réellement passé dans chaque nœud.</p>
+      <h2>Index partiels</h2>
+      <p>Un index partiel ne couvre que les lignes qui vérifient une condition, par exemple les commandes non livrées. Il est plus petit et plus rapide à maintenir qu'un index complet.</p>
+      <p>Les index composites suivent l'ordre de leurs colonnes : un index sur (user_id, created_at) sert aux requêtes filtrées par utilisateur et triées par date, mais pas à celles qui filtrent seulement par date.</p>
+      <script>document.write("<p>publicité injectée</p>");</script>
+    </article>
+  </main>
+  <footer><p>© 2026 Le blog des données — Mentions légales — Plan du site</p></footer>
+</body>
+</html>

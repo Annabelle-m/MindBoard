@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Page simplifiée reconstituée pour les tests : page de documentation (URL docs.exemple.org). -->
+<html lang="en">
+<head><meta charset="utf-8"><title>CREATE INDEX — Reference manual</title></head>
+<body>
+  <nav class="sidebar"><a href="/docs/select">SELECT</a><a href="/docs/insert">INSERT</a><a href="/docs/update">UPDATE</a></nav>
+  <main>
+    <article>
+      <h1>CREATE INDEX</h1>
+      <p>CREATE INDEX constructs an index on the specified column(s) of the specified relation, which can be a table or a materialized view. Indexes are primarily used to enhance database performance.</p>
+      <p>The key field(s) for the index are specified as column names, or alternatively as expressions written in parentheses. Multiple fields can be specified if the index method supports multicolumn indexes.</p>
+      <pre>CREATE INDEX title_idx ON films (title);</pre>
+      <p>When the WHERE clause is present, a partial index is created. A partial index is an index that contains entries for only a portion of a table, usually a portion that is more useful for indexing than the rest of the table.</p>
+    </article>
+  </main>
+</body>
+</html>

@@ -1,8 +1,10 @@
 // Vérifie l'extension dans un vrai Chromium, contre la fausse API (scripts/fake-api.mjs) sur http://localhost:3000.
 // B-01 : service worker démarré, pages sans erreur, GET /health sans CORS.
 // B-02 : inscription, déconnexion, mauvais mot de passe, email déjà pris, connexion, jeton refusé → formulaires.
+// B-03 : injection du script d'extraction dans une vraie page (tests/fixtures/article.html servie sur le port 8081).
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +14,12 @@ import { createFakeApi } from './fake-api.mjs';
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const server = createFakeApi();
 await new Promise((ok) => server.listen(3000, '127.0.0.1', ok));
+const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixtures');
+const pages = createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(readFileSync(join(fixtures, 'article.html')));
+});
+await new Promise((ok) => pages.listen(8081, '127.0.0.1', ok));
 
 const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'mindboard-')), {
   channel: 'chromium', // nouveau mode headless : seul à charger les extensions
@@ -94,9 +102,27 @@ try {
   const token = await reopened.evaluate(() => chrome.storage.local.get('token'));
   check('B-02 CA-10 401 sur /me → jeton effacé, formulaires', (await reopened.isVisible('#login-form')) && !('token' in token));
 
+  // B-03 : mêmes appels que src/lib/extract-tab.ts, depuis une page de l'extension.
+  const article = await context.newPage();
+  await article.goto('http://localhost:8081/2026/index-postgresql');
+  const before = await article.evaluate(() => document.documentElement.outerHTML);
+  const extracted = await options.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'http://localhost/*' });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['extract-page.js'] });
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => globalThis.__mindboardExtract() });
+    return r.result;
+  });
+  check('B-03 injection : article extrait dans une vraie page',
+    extracted?.ok && extracted.page.kind === 'article' && extracted.page.title === 'Comprendre les index PostgreSQL'
+    && extracted.page.content.includes('Un index B-tree accélère') && !extracted.page.content.includes('Accueil du blog'));
+  check('B-03 injection : la page n\'est pas modifiée', before === (await article.evaluate(() => document.documentElement.outerHTML)));
+  const globals = await article.evaluate(() => typeof window.__mindboardExtract);
+  check('B-03 injection : rien n\'est exposé au script de la page (monde isolé)', globals === 'undefined');
+
   check(`aucune erreur dans les pages${errors.length ? ` : ${errors.join(' | ')}` : ''}`, errors.length === 0);
 } finally {
   await context.close();
   server.close();
+  pages.close();
 }
 process.exit(failed ? 1 : 0);
