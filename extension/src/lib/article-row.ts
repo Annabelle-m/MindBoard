@@ -76,13 +76,8 @@ function badges(article: Article): HTMLElement {
   return box;
 }
 
-/** Menu « ⋮ ». <details> s'ouvre au clavier et au toucher sans code supplémentaire. */
-export function actionMenu(label: string, ...items: HTMLElement[]): HTMLElement {
-  const summary = el('summary', '', '⋮');
-  summary.setAttribute('aria-label', label);
-  const list = el('div', 'menu-items', ...items);
-  const menu = el('details', 'menu', summary, list);
-  // Près du bas de la fenêtre, le menu s'ouvre vers le haut ; sans place non plus, la page défile pour le montrer
+/** Près du bas de la fenêtre, le menu s'ouvre vers le haut ; sans place non plus, la page défile pour le montrer. */
+export function keepMenuVisible(menu: HTMLDetailsElement, summary: HTMLElement, list: HTMLElement): void {
   menu.addEventListener('toggle', () => {
     menu.classList.remove('up');
     if (!menu.open) for (const group of list.querySelectorAll('details')) group.open = false; // replié à la prochaine ouverture
@@ -90,6 +85,15 @@ export function actionMenu(label: string, ...items: HTMLElement[]): HTMLElement 
     if (summary.getBoundingClientRect().top - list.offsetHeight > 70) menu.classList.add('up');
     else list.scrollIntoView({ block: 'nearest' });
   });
+}
+
+/** Menu « ⋮ ». <details> s'ouvre au clavier et au toucher sans code supplémentaire. */
+export function actionMenu(label: string, ...items: HTMLElement[]): HTMLElement {
+  const summary = el('summary', '', '⋮');
+  summary.setAttribute('aria-label', label);
+  const list = el('div', 'menu-items', ...items);
+  const menu = el('details', 'menu', summary, list);
+  keepMenuVisible(menu, summary, list);
   return menu;
 }
 

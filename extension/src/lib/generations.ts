@@ -1,7 +1,7 @@
 // Lecture des résumés et cours (B-09) et génération à partir de plusieurs cartes du whiteboard (B-10).
 // Routes : GET /generations?card_id=, GET /generations/:id, POST /generations (docs/api.md).
 import { api, ApiError } from './api';
-import type { CourseLevel } from './course-level';
+import type { Level } from './level';
 import { generateErrorMessage, type GenerationKind } from './generate';
 
 export interface GenerationSummary {
@@ -36,7 +36,7 @@ export async function listGenerations(cardId: number): Promise<GenerationSummary
 }
 
 /** L'ordre de cardIds devient l'ordre des sources (CA-17). */
-export async function generateFromCards(kind: GenerationKind, cardIds: number[], level?: CourseLevel): Promise<number> {
+export async function generateFromCards(kind: GenerationKind, cardIds: number[], level?: Level): Promise<number> {
   const { generation } = await api<{ generation: { id: number } }>('/generations', {
     method: 'POST',
     body: { kind, ...(level && { level }), card_ids: cardIds },

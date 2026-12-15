@@ -180,7 +180,7 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 ```
 
 - `kind` : `summary` ou `course`. `card_ids` : 1 à 10 identifiants distincts ; leur ordre devient l'ordre des sources (position 0, 1, 2…).
-- `level` : facultatif, pour un cours seulement : `beginner`, `experienced` ou `expert`. Il est rappelé à la fin du titre du cours.
+- `level` : facultatif : `beginner`, `experienced` ou `expert`. Il est rappelé à la fin du titre.
 - Peut prendre plusieurs dizaines de secondes (appel au LLM, relais entre fournisseurs).
 - **201** `{ "generation": Generation }` · **400** · **404** (une carte absente, d'un autre utilisateur, ou supprimée pendant la génération) · **503** `LLM_UNAVAILABLE`
 

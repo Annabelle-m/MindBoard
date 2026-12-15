@@ -414,6 +414,7 @@ try {
   const opened = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id='), timeout: 120_000 });
   await gen.click('#page-details summary');
   await gen.click('#summarize');
+  await gen.click('.level-choice[value=beginner]');
   // Pendant l'attente : indicateur, boutons désactivés ; un clic forcé de plus n'envoie rien.
   const waiting = (await gen.isVisible('#generating')) && (await gen.isDisabled('#summarize')) && (await gen.isDisabled('#course')) && (await gen.isDisabled('#save'));
   await gen.evaluate(() => { document.getElementById('summarize').disabled = false; document.getElementById('summarize').click(); });
@@ -501,6 +502,7 @@ try {
   await down.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
   await down.click('#page-details summary');
   await down.click('#summarize');
+  await down.click('.level-choice[value=beginner]');
   check('B-08 CA-7 503 : message dédié, boutons réactivés',
     await statusIs(down, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000).then(async (ok) => ok && !(await down.isDisabled('#summarize')) && !(await down.isVisible('#generating'))));
 
@@ -545,6 +547,7 @@ try {
   const pickedFromDetail = JSON.stringify(await badges()) === JSON.stringify([[cDown.id, '1'], [c2.id, '2']])
     && (await multi.textContent('#detail-pick')) === 'Retirer de la sélection';
   await multi.click('#selection-summary');
+  await multi.click('.level-choice[value=beginner]');
   check('B-10 « Ajouter à la sélection » depuis le détail ; 503 : message dédié, sélection gardée, boutons réactivés',
     pickedFromDetail && await statusIs(multi, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000).then(async (ok) => ok
       && (await badges()).length === 2 && !(await multi.isDisabled('#selection-summary')) && (await multi.isHidden('#selection-generating'))));
@@ -661,10 +664,21 @@ try {
     && (await home.textContent('#queue-count')) === '5' && (await home.getAttribute('#queue-all', 'href')) === 'library.html?status=pending');
 
   const row = (cid) => `#queue .article-row[data-id="${cid}"]`;
+  const blockedFirst = (await home.isDisabled(`${row(own[4].id)} button[data-kind=summary]`)) && (await home.isDisabled(`${row(own[4].id)} button[data-kind=course]`));
+  const categoryInDb = async (n) => (await apiCall(popup, 'GET', `/cards/${own[n].id}`)).body.card.category_id;
+  for (const n of [4, 3]) {
+    await home.click(`${row(own[n].id)} .category-picker > summary`);
+    await home.click(`${row(own[n].id)} .category-option:has-text("Gamma")`);
+    await home.waitForSelector(`${row(own[n].id)} button[data-kind=summary]:not([disabled])`, { timeout: 5000 });
+  }
+  const notSavedYet = (await categoryInDb(4)) === null;
   await home.click(`${row(own[4].id)} button[data-kind=summary]`);
+  await home.click('.level-choice[value=beginner]');
   check('B-12 CA-4 échec (503) : message, la carte reste et ses boutons sont réactivés',
     await statusIs(home, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000)
     && (await queue()).includes(own[4].id) && !(await home.isDisabled(`${row(own[4].id)} button[data-kind=summary]`)));
+  check('B-12 CA-31 fil d\'attente : sans catégorie, rien à générer ; la choisir active les boutons, et seul le clic range l\'article',
+    blockedFirst && notSavedYet && (await categoryInDb(4)) === cats[2].id && (await categoryInDb(3)) === null);
   await home.click(`${row(own[3].id)} button[data-kind=course]`);
   await home.click('.level-choice[value=beginner]');
   const rowBusy = (await home.isDisabled(`${row(own[3].id)} button[data-kind=course]`)) && (await home.isDisabled(`${row(own[3].id)} button[data-kind=summary]`))
@@ -675,6 +689,7 @@ try {
     rowBusy && made.length === 1 && made[0].kind === 'course' && (await home.getAttribute('#status a', 'href')) === `generation.html?id=${made[0].id}`
     && JSON.stringify(await queue()) === JSON.stringify([own[4].id, own[2].id, own[1].id]));
 
+  for (const n of [4, 3]) await apiCall(popup, 'PATCH', `/cards/${own[n].id}`, { category_id: null }); // de nouveau sans catégorie, pour la suite
   const favorites = () => home.$$eval('#favorites .library-panel h3', (els) => els.map((el) => el.textContent).join('|'));
   const byDefault = await favorites();
   await home.click('#choose-favorites');

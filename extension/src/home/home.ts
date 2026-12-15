@@ -2,9 +2,10 @@
 import { articleMenu, articleRow, closeMenusOnOutsideClick, GENERATION_ICONS } from '../lib/article-row';
 import { filterArticles, listArticles, pendingArticles, pickFavorites, type Article } from '../lib/articles';
 import type { User } from '../lib/auth';
-import { boardErrorMessage, type Category } from '../lib/board';
+import { boardErrorMessage, setCardCategory, type Category } from '../lib/board';
 import { categoryPanel } from '../lib/category-panel';
-import { askCourseLevel } from '../lib/course-level';
+import { categoryPicker } from '../lib/category-picker';
+import { askLevel } from '../lib/level';
 import { $, el, link, say } from '../lib/dom';
 import { generationLink, type GenerationKind } from '../lib/generate';
 import { generateFromCards, generationKindLabel, generationsErrorMessage } from '../lib/generations';
@@ -22,6 +23,8 @@ let categories: Category[] = [];
 let favoriteIds: number[] = [];
 /** Cartes dont la génération est en cours. */
 const generating = new Set<number>();
+/** Catégorie choisie dans le fil, pas encore enregistrée : identifiant de carte → identifiant de catégorie. */
+const chosen = new Map<number, number>();
 
 const categoryOf = (article: Article) => categories.find((c) => c.id === article.category_id);
 
@@ -60,23 +63,47 @@ function generateActions(article: Article): HTMLElement[] {
     const button = el('button', `soft ${kind}`, icon(GENERATION_ICONS[kind]), generationKindLabel(kind));
     button.type = 'button';
     button.dataset.kind = kind;
-    button.disabled = busy;
+    const unsorted = article.category_id === null && !chosen.has(article.id);
+    button.disabled = busy || unsorted;
+    if (unsorted) button.title = 'Choisissez d\'abord une catégorie';
     button.setAttribute('aria-label', `${generationKindLabel(kind)} de « ${article.title} »`);
     button.addEventListener('click', () => void generate(article, kind));
     return button;
   });
+  if (article.category_id === null && !busy) return [picker(article), ...buttons];
   return busy ? [el('span', 'generating', el('span', 'spinner'), 'Traitement en cours…'), ...buttons] : buttons;
+}
+
+/** Article sans catégorie : il faut en choisir une avant de générer. Elle n'est enregistrée qu'au clic sur « Cours » ou « Résumé » (CA-31). */
+function picker(article: Article): HTMLElement {
+  return categoryPicker({
+    label: `Catégorie de « ${article.title} », nécessaire pour générer`,
+    categories,
+    chosen: chosen.get(article.id),
+    onChoose: (category) => {
+      chosen.set(article.id, category.id);
+      renderQueue();
+      $('queue').querySelector<HTMLElement>(`[data-id="${article.id}"] .category-picker > summary`)?.focus(); // la ligne vient d'être recréée
+    },
+    onCreated: async (category) => {
+      chosen.set(article.id, category.id);
+      await onRenamed();
+    },
+  });
 }
 
 /** Succès : la carte quitte le fil. Échec : elle y reste, prête à un nouvel essai (CA-4). */
 async function generate(article: Article, kind: GenerationKind): Promise<void> {
-  if (generating.has(article.id)) return;
-  const level = kind === 'course' ? await askCourseLevel() : undefined;
+  const category = article.category_id ?? chosen.get(article.id);
+  if (generating.has(article.id) || category === undefined) return;
+  const level = await askLevel(kind);
   if (level === null) return; // fenêtre fermée sans choisir
   generating.add(article.id);
   say();
   renderQueue();
   try {
+    if (article.category_id === null) article.category_id = (await setCardCategory(article.id, category)).category_id;
+    chosen.delete(article.id);
     const id = await generateFromCards(kind, [article.id], level);
     article.generations[kind] = id;
     say(`${generationKindLabel(kind)} prêt. `, 'ok', link(generationLink(id), '', 'Ouvrir'));

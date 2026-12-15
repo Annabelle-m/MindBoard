@@ -229,4 +229,16 @@ describe('cours avec un niveau', () => {
     expect((await run({ level: 'expert' })).provider).toBe('openrouter');
     expect(JSON.stringify(logs)).toContain('phase absente');
   });
+
+  it('CA-27 : un résumé a aussi ses consignes par niveau, sans exercices', async () => {
+    const prompts = [];
+    for (const level of ['beginner', 'experienced', 'expert'] as const) {
+      llm.requests.length = 0;
+      llm.replies.groq = good;
+      expect((await run({ kind: 'summary', level })).provider).toBe('groq');
+      prompts.push(prompt('system'));
+    }
+    expect(new Set(prompts).size).toBe(3);
+    expect(prompts.join()).not.toContain('Exercices');
+  });
 });

@@ -19,7 +19,7 @@ Si aucun fournisseur ne répond correctement : 503 `LLM_UNAVAILABLE`, rien n'est
 { "title": "…", "sections": [ { "title": "…", "content": "…" } ] }
 ```
 
-Titre de 1 à 300 caractères ; 1 à 12 sections ; titre de section de 1 à 200 caractères ; contenu Markdown de 1 à 20 000 caractères. Résumé : 2 à 5 sections.
+Titre de 1 à 300 caractères ; 1 à 12 sections ; titre de section de 1 à 200 caractères ; contenu Markdown de 1 à 20 000 caractères. Résumé : 2 à 5 sections, adaptées au niveau choisi (voir ci-dessous).
 
 ### Contenu d'un cours
 
@@ -55,11 +55,11 @@ La génération est conservée ; la carte disparaît de ses sources (choix du bi
 - **CA-19** Un contenu de page qui contient `</source>` ne peut pas fermer son délimiteur.
 - **CA-20** Le budget de contenu du fournisseur appelé (40 000 caractères, 20 000 pour Groq) est partagé à parts égales entre les cartes. Au relais, le prompt est reconstruit avec le budget du fournisseur suivant.
 - **CA-21** Chaque échec est journalisé avec le fournisseur et la raison, sans clé API ni contenu de page.
-- **CA-26** `level` est facultatif et n'accepte que `beginner`, `experienced` ou `expert`, pour un cours seulement : toute autre valeur, ou un niveau avec un résumé → 400, sans appel au LLM.
-- **CA-27** Chaque niveau donne des consignes différentes ; le prompt demande l'explication, la mise en situation, les exercices et leurs corrigés.
+- **CA-26** `level` est facultatif et n'accepte que `beginner`, `experienced` ou `expert`, pour un cours comme pour un résumé : toute autre valeur → 400, sans appel au LLM.
+- **CA-27** Chaque niveau donne des consignes différentes, pour un cours et pour un résumé ; pour un cours, le prompt demande l'explication, la mise en situation, les exercices et leurs corrigés.
 - **CA-28** Cours demandé avec un niveau : une réponse sans mise en situation, sans exercices ou sans corrigés est non conforme → passage au suivant.
-- **CA-29** Le titre enregistré d'un cours avec un niveau se termine par « (niveau débutant) », « (niveau expérimenté) » ou « (niveau expert) », sans dépasser 300 caractères.
-- **CA-30** (extension) « Cours » demande d'abord le niveau, partout où il est proposé ; le dernier choix est mis en avant, et fermer la fenêtre n'envoie rien.
+- **CA-29** Le titre enregistré d'un cours ou d'un résumé avec un niveau se termine par « (niveau débutant) », « (niveau expérimenté) » ou « (niveau expert) », sans dépasser 300 caractères.
+- **CA-30** (extension) « Cours » et « Résumé » demandent d'abord le niveau, partout où ils sont proposés ; le dernier choix est mis en avant, et fermer la fenêtre n'envoie rien.
 - **CA-31** (extension) La lecture d'un cours montre ses étapes (Comprendre, Appliquer, S'exercer) ; les corrigés sont repliés, pour chercher d'abord.
 - **CA-10** `GET /generations?card_id=` ne renvoie que les générations de l'utilisateur qui citent cette carte, les plus récentes d'abord.
 - **CA-11** `GET /generations/:id` renvoie sources et sections triées ; génération d'un autre utilisateur → 404.

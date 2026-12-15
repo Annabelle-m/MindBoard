@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { isViolation } from './db.ts';
 import { ApiError } from './errors.ts';
 import { loadUserProvider } from './llm-keys.ts';
-import { COURSE_LEVELS, generate, type CourseLevel, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
+import { LEVELS, generate, type Level, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
 import { id, idParams, parse, pathId } from './validation.ts';
 
 /** Génération telle que l'API la renvoie dans une liste. */
@@ -20,18 +20,16 @@ const GENERATION_COLUMNS = 'id, kind, title, provider, model, created_at';
 
 const createBody = z.strictObject({
   kind: z.enum(['summary', 'course']),
-  level: z.enum(COURSE_LEVELS).optional(),
+  level: z.enum(LEVELS).optional(),
   card_ids: z.array(id).min(1).max(10).superRefine((ids, context) => {
     if (new Set(ids).size !== ids.length) context.addIssue({ code: 'custom', params: { issue: 'invalid_value' } });
   }),
-}).superRefine(({ kind, level }, context) => {
-  if (level && kind !== 'course') context.addIssue({ code: 'custom', path: ['level'], params: { issue: 'invalid_value' } });
 });
 
-const LEVEL_LABELS: Record<CourseLevel, string> = { beginner: 'débutant', experienced: 'expérimenté', expert: 'expert' };
+const LEVEL_LABELS: Record<Level, string> = { beginner: 'débutant', experienced: 'expérimenté', expert: 'expert' };
 
-/** Le niveau est rappelé dans le titre, pour distinguer deux cours sur les mêmes cartes (CA-29). */
-function titleWithLevel(title: string, level: CourseLevel): string {
+/** Le niveau est rappelé dans le titre, pour distinguer deux textes sur les mêmes cartes (CA-29). */
+function titleWithLevel(title: string, level: Level): string {
   const suffix = ` (niveau ${LEVEL_LABELS[level]})`;
   const max = 300 - suffix.length; // limite de generations.title
   return (title.length > max ? `${title.slice(0, max - 1).toWellFormed().trimEnd()}…` : title) + suffix;

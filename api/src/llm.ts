@@ -17,8 +17,8 @@ export interface LlmProvider {
 }
 
 export type GenerationKind = 'summary' | 'course';
-export const COURSE_LEVELS = ['beginner', 'experienced', 'expert'] as const;
-export type CourseLevel = (typeof COURSE_LEVELS)[number];
+export const LEVELS = ['beginner', 'experienced', 'expert'] as const;
+export type Level = (typeof LEVELS)[number];
 
 interface Source {
   url: string;
@@ -28,8 +28,8 @@ interface Source {
 
 interface GenerateOptions {
   kind: GenerationKind;
-  /** Pour un cours : à qui il s'adresse. Les trois phases du cours sont alors exigées (CA-28). */
-  level?: CourseLevel;
+  /** À qui le texte s'adresse. Pour un cours, les trois phases sont alors exigées (CA-28). */
+  level?: Level;
   /** Cartes, dans l'ordre choisi par l'utilisateur. */
   sources: Source[];
   /** Fournisseurs, dans l'ordre d'essai. */
@@ -64,7 +64,7 @@ export async function generate(options: GenerateOptions): Promise<Generated> {
     try {
       const messages = buildMessages(kind, level, sources, provider.contentBudget);
       const answer = await askProvider(provider, messages, timeoutMs);
-      if (level) checkPhases(answer.sections);
+      if (kind === 'course' && level) checkPhases(answer.sections);
       return { ...answer, provider: provider.name, model: provider.model };
     } catch (error) {
       log.warn({ provider: provider.name, model: provider.model, reason: failureReason(error) }, 'échec du fournisseur LLM');
@@ -150,15 +150,21 @@ Le cours a exactement ces phases, dans cet ordre. Utilise ces titres de section 
 Mise en page : dans chaque section, sépare les parties par des titres ###. Chaque exercice, chaque corrigé, chaque étape et chaque élément de liste commence une nouvelle ligne (\\n dans le JSON) ; n'écris jamais « 1. … 2. … » à la suite sur la même ligne. Mets les mots importants en **gras**. Écris des phrases complètes et évite les généralités.
 Les faits viennent d'abord des sources. Si elles sont trop courtes pour expliquer une notion, complète avec des connaissances bien établies du domaine et commence ce passage par « Complément : ». N'attribue jamais aux sources ce qu'elles ne disent pas. La mise en situation et les exercices sont à inventer.`;
 
-const LEVEL_INSTRUCTIONS: Record<CourseLevel, string> = {
+const SUMMARY_LEVELS: Record<Level, string> = {
+  beginner: `Niveau : débutant. La personne découvre le sujet. Emploie des mots simples, définis chaque terme technique en quelques mots et commence par dire à quoi sert ce dont parle la source.`,
+  experienced: `Niveau : expérimenté. La personne connaît les bases. Va à l'essentiel sans redéfinir les termes courants : ce qui est utile en pratique, les choix proposés, les limites.`,
+  expert: `Niveau : expert. La personne maîtrise le sujet. Sois dense et précis : mécanismes, chiffres, compromis, points discutables et ce que la source apporte de nouveau.`,
+};
+
+const COURSE_LEVEL_INSTRUCTIONS: Record<Level, string> = {
   beginner: `Niveau : débutant. La personne découvre le sujet. Définis chaque terme technique à sa première apparition, pars d'une comparaison avec la vie courante, avance par petites étapes et ne suppose aucun prérequis. Les exercices se font avec le seul contenu du cours.`,
   experienced: `Niveau : expérimenté. La personne connaît les bases et pratique déjà. Ne redéfinis pas les termes courants. Insiste sur les choix à faire, les bonnes pratiques, les cas particuliers et les comparaisons entre solutions. Les exercices ressemblent à des tâches de travail réelles.`,
   expert: `Niveau : expert. La personne maîtrise le sujet. Va droit aux mécanismes internes, aux limites, aux compromis, aux performances et aux points débattus. La mise en situation comporte des contraintes contradictoires, et les exercices demandent d'argumenter un choix ou de diagnostiquer un problème difficile.`,
 };
 
-function buildMessages(kind: GenerationKind, level: CourseLevel | undefined, sources: Source[], contentBudget: number): Message[] {
-  const instructions = kind === 'summary' ? SUMMARY_INSTRUCTIONS
-    : `${COURSE_INSTRUCTIONS}${level ? `\n\n${LEVEL_INSTRUCTIONS[level]}` : ''}`;
+function buildMessages(kind: GenerationKind, level: Level | undefined, sources: Source[], contentBudget: number): Message[] {
+  const [base, levels] = kind === 'summary' ? [SUMMARY_INSTRUCTIONS, SUMMARY_LEVELS] : [COURSE_INSTRUCTIONS, COURSE_LEVEL_INSTRUCTIONS];
+  const instructions = level ? `${base}\n\n${levels[level]}` : base;
   const system = `Tu aides une personne à faire sa veille. ${instructions}
 
 Écris en français. Écris les lettres accentuées directement (é, è, à, ç), jamais en entités HTML.

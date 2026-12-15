@@ -169,6 +169,29 @@ a.badge:hover { text-decoration: underline; }
 /* « Cours » et « Résumé » : deux pastilles pêche de même taille, « Résumé » en orange. */
 .queue button.soft { min-width: 118px; min-height: 46px; background: #fdeade; border-radius: 16px; font-size: 1.02rem; }
 .queue button.soft:hover { background: #fbd9c4; }
+.queue button.soft:disabled { cursor: not-allowed; }
+/* Choix de la catégorie dans le fil d'attente. */
+.menu.category-picker > summary { display: flex; align-items: center; gap: 0.6rem; width: 256px; height: 46px; padding: 0 0.9rem 0 0.6rem; border: 1.5px dashed #d99a78; border-radius: 16px; background: var(--surface); color: var(--accent-text); font-size: 1rem; font-weight: 600; }
+.menu.category-picker.chosen > summary { border: 1px solid var(--border); color: var(--text); box-shadow: 0 2px 8px rgb(150 80 45 / 8%); }
+.menu.category-picker > summary:hover, .menu.category-picker[open] > summary { border-color: var(--accent); background: var(--accent-soft); }
+.menu.category-picker > summary > .icon { width: 19px; height: 19px; margin-left: 0.3rem; }
+.menu.category-picker > summary > .icon:last-child { width: 14px; height: 14px; stroke-width: 2.6; transform: rotate(90deg); transition: transform 0.15s; }
+.menu.category-picker[open] > summary > .icon:last-child { transform: rotate(-90deg); }
+.menu.category-picker .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.menu.category-picker .menu-items { width: 290px; margin-top: 0.4rem; padding: 0.5rem; border-radius: 18px; }
+.menu.category-picker.up .menu-items { margin: 0 0 0.4rem; }
+.menu.category-picker .menu-items > div, .menu.category-picker .menu-items > form { padding: 0; }
+.menu.category-picker .menu-items > div:hover, .menu.category-picker .menu-items > form:hover { background: none; }
+.category-options { max-height: 264px; overflow-y: auto; }
+.category-option { width: 100%; min-height: 46px; justify-content: flex-start; gap: 0.75rem; padding: 0.3rem 0.8rem 0.3rem 0.5rem; border: none; border-radius: 12px; background: none; font-weight: 550; }
+.category-option:hover { background: var(--surface-alt); }
+.category-option[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.category-option > .icon { width: 17px; height: 17px; stroke-width: 2.6; }
+.menu.category-picker .menu-items > .category-option-new { display: flex; gap: 0.4rem; margin-top: 0.4rem; padding-top: 0.5rem; border-top: 1px solid var(--border); border-radius: 0; }
+.category-option-new input { flex: 1; min-width: 0; border-color: transparent; background: var(--surface-alt); }
+.category-option-new button { width: 42px; padding: 0; flex: none; }
+.menu.category-picker .menu-items > .error { padding: 0.4rem 0.5rem 0; font-size: 0.87rem; }
+.menu.category-picker .menu-items > .error:empty { display: none; }
 .queue .tags, .queue .badges { display: none; }
 
 .menu { position: relative; }

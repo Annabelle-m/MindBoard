@@ -179,7 +179,7 @@ export function createFakeApi() {
       const ids = Array.isArray(body?.card_ids) ? body.card_ids : [];
       if (!['summary', 'course'].includes(body?.kind) || ids.length < 1 || ids.length > 10 || new Set(ids).size !== ids.length)
         return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'card_ids', issue: 'invalid_value' }]);
-      if (body.level !== undefined && (body.kind !== 'course' || !['beginner', 'experienced', 'expert'].includes(body.level)))
+      if (body.level !== undefined && !['beginner', 'experienced', 'expert'].includes(body.level))
         return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'level', issue: 'invalid_value' }]);
       const sources = ids.map((id) => cards.find((c) => c.id === id && c.user_id === current.id));
       if (sources.some((c) => !c)) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
@@ -194,7 +194,7 @@ export function createFakeApi() {
             { position: 0, title: 'Idée principale', content: 'Texte **factice**.' },
             // Réponse hostile : le Markdown doit être assaini (B-09).
             { position: 1, title: 'Pièges', content: 'Voir la [documentation](https://www.postgresql.org/docs/). <img src="http://localhost:8081/pixel" onerror="document.title=2"> [lien piégé](javascript:document.title=1) <script>document.title="piégé"</script>' },
-            ...(body.level ? ['Mise en situation : un cas', 'Exercices', 'Corrigés'].map((title, i) => ({ position: i + 2, title, content: `Contenu : ${title}.` })) : []),
+            ...(body.kind === 'course' && body.level ? ['Mise en situation : un cas', 'Exercices', 'Corrigés'].map((title, i) => ({ position: i + 2, title, content: `Contenu : ${title}.` })) : []),
           ],
         };
         generations.push(generation);

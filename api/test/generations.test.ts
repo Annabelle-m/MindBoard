@@ -242,7 +242,7 @@ describe('consultation et suppression', () => {
   });
 });
 
-describe('niveau d’un cours', () => {
+describe('niveau d’un cours ou d’un résumé', () => {
   const full = ['Objectifs', 'Explication', 'Mise en situation', 'Exercices', 'Corrigés'].map((title) => ({ title, content: 'x' }));
 
   it.each([['beginner', 'débutant'], ['experienced', 'expérimenté'], ['expert', 'expert']])('CA-29 : %s est rappelé dans le titre', async (level, label) => {
@@ -251,6 +251,14 @@ describe('niveau d’un cours', () => {
     const res = await ana.request('POST', '/generations', { kind: 'course', level, card_ids: [id] });
     expect(res.statusCode).toBe(201);
     expect(res.json().generation.title).toBe(`Les index (niveau ${label})`);
+  });
+
+  it('CA-29 : le niveau d’un résumé est aussi rappelé, sans exiger les phases d’un cours', async () => {
+    llm.replies.gemini = { text: JSON.stringify({ title: 'Les index', sections: [{ title: 'L’essentiel', content: 'x' }] }) };
+    const { id } = await createCard(ana, 'resume');
+    const res = await ana.request('POST', '/generations', { kind: 'summary', level: 'beginner', card_ids: [id] });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().generation).toMatchObject({ kind: 'summary', title: 'Les index (niveau débutant)' });
   });
 
   it('CA-29 : un titre très long reste dans la limite de la base', async () => {
@@ -262,7 +270,7 @@ describe('niveau d’un cours', () => {
     expect(res.json().generation.title.length).toBeLessThanOrEqual(300);
   });
 
-  it.each([{ kind: 'course', level: 'genius' }, { kind: 'summary', level: 'expert' }])('CA-26 : %o → 400, sans appel au LLM', async (body) => {
+  it.each([{ kind: 'course', level: 'genius' }, { kind: 'summary', level: 'genius' }])('CA-26 : %o → 400, sans appel au LLM', async (body) => {
     const { id } = await createCard(ana, 'refus');
     const res = await ana.request('POST', '/generations', { ...body, card_ids: [id] });
     expect(res.statusCode).toBe(400);
