@@ -1,11 +1,12 @@
 // Accueil (B-12, spec docs/specs/interface.md) : fil d'attente et catégories favorites.
-import { articleRow } from '../lib/article-row';
+import { articleMenu, articleRow, closeMenusOnOutsideClick, GENERATION_ICONS } from '../lib/article-row';
 import { listArticles, pendingArticles, pickFavorites, recentArticles, type Article } from '../lib/articles';
 import type { User } from '../lib/auth';
 import { boardErrorMessage, type Category } from '../lib/board';
 import { $, el, link, say } from '../lib/dom';
 import { generationLink, type GenerationKind } from '../lib/generate';
 import { generateFromCards, generationKindLabel, generationsErrorMessage } from '../lib/generations';
+import { categoryIcon, icon } from '../lib/icons';
 import { listCategories } from '../lib/save-card';
 import { mountShell } from '../lib/shell';
 import { getFavoriteIds, setFavoriteIds } from '../lib/storage';
@@ -28,13 +29,20 @@ function renderQueue(): void {
   $('queue-empty').hidden = pending.length > 0;
   $('queue-all').hidden = pending.length <= QUEUE_SIZE;
   $('queue').replaceChildren(...pending.slice(0, QUEUE_SIZE).map((article) =>
-    articleRow(article, categoryOf(article), ...generateActions(article))));
+    articleRow(article, categoryOf(article), ...generateActions(article), articleMenu(article, () => removed(article), (e) => say(boardErrorMessage(e))))));
+}
+
+function removed(article: Article): void {
+  articles = articles.filter((a) => a !== article);
+  say('Article supprimé.', 'ok');
+  renderQueue();
+  renderFavorites();
 }
 
 function generateActions(article: Article): HTMLElement[] {
   const busy = generating.has(article.id);
-  const buttons = (['summary', 'course'] satisfies GenerationKind[]).map((kind) => {
-    const button = el('button', kind === 'summary' ? 'primary' : '', generationKindLabel(kind));
+  const buttons = (['course', 'summary'] satisfies GenerationKind[]).map((kind) => {
+    const button = el('button', `soft ${kind}`, icon(GENERATION_ICONS[kind]), generationKindLabel(kind));
     button.type = 'button';
     button.dataset.kind = kind;
     button.disabled = busy;
@@ -71,11 +79,12 @@ function renderFavorites(): void {
 
 function categoryCard(category: Category): HTMLElement {
   const total = articles.filter((article) => article.category_id === category.id).length;
-  const recent = recentArticles(articles, category.id).map((article) => articleRow(article));
+  const recent = recentArticles(articles, category.id).map((article) => articleRow(article, category));
   const card = el('article', 'category-card',
-    el('h3', '', category.name), el('p', 'muted', `${total} article${total > 1 ? 's' : ''}`),
+    el('header', '', el('span', 'category-icon', icon(categoryIcon(category.name))),
+      el('div', '', el('h3', '', category.name), el('p', 'muted', `${total} article${total > 1 ? 's' : ''}`))),
     el('ul', 'article-list compact', ...recent),
-    link(`library.html?category=${category.id}`, 'see-all', 'Voir tous les articles'));
+    link(`library.html?category=${category.id}`, 'see-all', 'Voir tous les articles', icon('arrow')));
   card.style.setProperty('--category', category.color);
   return card;
 }
@@ -94,6 +103,7 @@ function openFavorites(): void {
   dialog.showModal();
 }
 
+closeMenusOnOutsideClick();
 $('choose-favorites').addEventListener('click', openFavorites);
 $('favorites-cancel').addEventListener('click', () => dialog.close());
 $('favorites-form').addEventListener('submit', async (event) => {

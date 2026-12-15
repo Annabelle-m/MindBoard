@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindBoard · Mon profil</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="app">
+  <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <main class="page">
+    <div class="top">
+      <form class="search" action="library.html" role="search">
+        <span data-icon="search"></span>
+        <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
+      </form>
+      <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
+    </div>
+    <header class="hero">
+      <h1>Mon profil</h1>
+      <p>Consultez les informations de votre compte.</p>
+    </header>
+    <p id="logged-out" class="notice" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
+    <section id="content" class="panel profile" hidden>
+      <span id="profile-avatar" class="profile-avatar" aria-hidden="true"></span>
+      <dl>
+        <dt>Prénom</dt><dd id="profile-first-name"></dd>
+        <dt>Nom</dt><dd id="profile-last-name"></dd>
+        <dt>Adresse e-mail</dt><dd id="profile-email"></dd>
+        <dt>Inscription</dt><dd id="profile-since"></dd>
+      </dl>
+    </section>
+    <p id="status" role="status"></p>
+  </main>
+  <script type="module" src="profile.js"></script>
+</body>
+</html>

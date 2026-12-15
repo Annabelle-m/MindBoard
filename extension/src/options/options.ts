@@ -5,7 +5,9 @@
 import { api, ApiError } from '../lib/api';
 import { formatDate } from '../lib/generations';
 import { deleteLlmKey, getLlmKey, llmKeyErrorMessage, maskedKey, saveLlmKey, type LlmKey } from '../lib/llm-key';
+import { closeMenusOnOutsideClick } from '../lib/article-row';
 import { mountShell } from '../lib/shell';
+import { showCategories } from './categories';
 import { getApiUrl, getToken, normalizeApiUrl, onTokenChange, originPattern, setApiUrl, InvalidApiUrlError } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -123,7 +125,8 @@ llmDelete.addEventListener('click', async () => {
   }
 });
 
-void mountShell();
+closeMenusOnOutsideClick();
+void mountShell((user) => void showCategories(user !== null));
 onTokenChange((token) => void renderLlm(token));
 input.value = await getApiUrl();
 await renderLlm(await getToken());

@@ -33,7 +33,7 @@ const newestFirst = (a: Article, b: Article) => b.created_at.localeCompare(a.cre
 export const pendingArticles = (articles: Article[]) => articles.filter(isPending).sort(newestFirst);
 
 export const recentArticles = (articles: Article[], categoryId: number) =>
-  articles.filter((article) => article.category_id === categoryId).sort(newestFirst).slice(0, 3);
+  articles.filter((article) => article.category_id === categoryId).sort(newestFirst).slice(0, 2);
 
 export const MAX_FAVORITES = 3;
 

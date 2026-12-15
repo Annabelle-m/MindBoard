@@ -1,43 +1,38 @@
 // Navigation latérale commune à toutes les pages sauf le popup (B-12, spec docs/specs/interface.md, CA-1).
+import { mountAddArticle } from './add-article';
 import { api, ApiError } from './api';
 import { logout, type User } from './auth';
 import { boardErrorMessage } from './board';
 import { $, el, link, say } from './dom';
+import { fillIcons, icon, type IconName } from './icons';
 import { getToken, onTokenChange } from './storage';
 
-/** Dessins des icônes : tracés SVG sur une grille de 24 × 24. */
-const PAGES = [
-  { href: 'home.html', label: 'Accueil', icon: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' },
-  { href: 'library.html', label: 'Bibliothèque', icon: 'M5 4v16M10 4v16M14 5l5 15' },
-  { href: 'whiteboard.html', label: 'Whiteboard', icon: 'M4 5h7v6H4zM14 9h6v5h-6zM6 15h6v5H6z' },
-  { href: 'options.html', label: 'Paramètres', icon: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4' },
+const PAGES: { href: string; label: string; icon: IconName }[] = [
+  { href: 'home.html', label: 'Accueil', icon: 'home' },
+  { href: 'library.html', label: 'Bibliothèque', icon: 'bookmark' },
+  { href: 'whiteboard.html', label: 'Whiteboard', icon: 'board' },
+  { href: 'options.html', label: 'Paramètres', icon: 'settings' },
 ];
-const LOGOUT_ICON = 'M14 4H5v16h9M10 12h10M17 9l3 3-3 3';
 
-function icon(path: string): SVGSVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  shape.setAttribute('d', path);
-  svg.append(shape);
-  return svg;
-}
+const isCurrent = (href: string) => location.pathname.endsWith(`/${href}`);
+export const initials = (user: User) => (user.first_name.charAt(0) + user.last_name.charAt(0)).toUpperCase();
 
-function navLink({ href, label, icon: path }: (typeof PAGES)[number]): HTMLElement {
-  const a = link(href, 'nav-item', icon(path), el('span', 'label', label));
+function navLink({ href, label, icon: name }: (typeof PAGES)[number]): HTMLElement {
+  const a = link(href, 'nav-item', icon(name), el('span', 'label', label));
   a.title = label; // seul repère visible quand la navigation est réduite à ses icônes
-  if (location.pathname.endsWith(`/${href}`)) a.setAttribute('aria-current', 'page');
+  if (isCurrent(href)) a.setAttribute('aria-current', 'page');
   return el('li', '', a);
 }
 
 function accountBlock(user: User): HTMLElement[] {
   const name = `${user.first_name} ${user.last_name}`;
-  const avatar = el('span', 'avatar', (user.first_name.charAt(0) + user.last_name.charAt(0)).toUpperCase());
+  const avatar = el('span', 'avatar', initials(user));
   avatar.setAttribute('aria-hidden', 'true');
-  const account = el('div', 'account', avatar, el('div', 'label', el('strong', '', name), el('span', 'muted', user.email)));
-  account.title = `${name} (${user.email})`;
-  const button = el('button', 'nav-item logout', icon(LOGOUT_ICON), el('span', 'label', 'Déconnexion'));
+  const account = link('profile.html', 'account', avatar,
+    el('div', 'label', el('strong', '', name), el('span', 'muted', user.email)), icon('chevron'));
+  account.title = `Mon profil : ${name} (${user.email})`;
+  if (isCurrent('profile.html')) account.setAttribute('aria-current', 'page');
+  const button = el('button', 'logout', icon('logout'), el('span', 'label', 'Déconnexion'));
   button.type = 'button';
   button.title = 'Déconnexion';
   button.addEventListener('click', () => void logout());
@@ -49,9 +44,11 @@ function accountBlock(user: User): HTMLElement[] {
  * `onSession` reçoit l'utilisateur, ou null sans jeton valide.
  */
 export async function mountShell(onSession: (user: User | null) => void = () => {}): Promise<void> {
+  fillIcons();
+  mountAddArticle();
   const account = el('div', 'nav-account');
   $('app-nav').replaceChildren(
-    link('home.html', 'brand', el('span', 'brand-mark', 'M'), el('span', 'label', 'MindBoard')),
+    link('home.html', 'brand', icon('logo'), el('span', 'label', 'MindBoard')),
     el('ul', 'nav-list', ...PAGES.map(navLink)), account);
 
   const render = async (token: string | null) => {

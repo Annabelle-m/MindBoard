@@ -16,6 +16,8 @@ Ce fichier contient les règles communes. Chaque page a son propre fichier :
 - [Mon profil](profil.md)
 - [Paramètres](parametres.md)
 
+Maquettes, qui priment sur le texte pour l'apparence : [accueil](maquettes/accueil.png), [bibliothèque](maquettes/bibliotheque.png), [profil](maquettes/profil.png), [paramètres](maquettes/parametres.png). Ce que l'extension ne reprend pas, et pourquoi : [spec interface](../specs/interface.md).
+
 ------------------------------------------------------------------------
 
 ## 1. Vision produit

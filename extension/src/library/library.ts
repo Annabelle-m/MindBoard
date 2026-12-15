@@ -1,16 +1,16 @@
 // Bibliothèque (B-12, spec docs/specs/interface.md) : toutes les cartes en liste, avec recherche, filtres et tri.
 // Adresses acceptées : library.html?q=…, ?category=12 et ?status=pending (liens de l'accueil).
-import { articleRow } from '../lib/article-row';
+import { articleMenu, articleRow, closeMenusOnOutsideClick } from '../lib/article-row';
 import { filterArticles, listArticles, type Article, type LibraryFilter } from '../lib/articles';
 import type { User } from '../lib/auth';
-import { boardErrorMessage, deleteCard, type Category } from '../lib/board';
-import { $, el, link, say } from '../lib/dom';
-import { cardLink, listCategories } from '../lib/save-card';
+import { boardErrorMessage, type Category } from '../lib/board';
+import { $, say } from '../lib/dom';
+import { listCategories } from '../lib/save-card';
 import { mountShell } from '../lib/shell';
 
 const search = $<HTMLInputElement>('search');
 const categorySelect = $<HTMLSelectElement>('filter-category');
-const statusSelect = $<HTMLSelectElement>('filter-status');
+const statusInputs = [...$('filter-status').querySelectorAll('input')];
 const sortSelect = $<HTMLSelectElement>('sort');
 
 let user: User | null = null;
@@ -22,7 +22,7 @@ function currentFilter(): LibraryFilter {
   return {
     search: search.value,
     category: category === 'all' || category === 'none' ? category : Number(category),
-    status: statusSelect.value as LibraryFilter['status'],
+    status: statusInputs.find((input) => input.checked)!.value as LibraryFilter['status'],
     sort: sortSelect.value as LibraryFilter['sort'],
   };
 }
@@ -33,41 +33,19 @@ function render(): void {
   $('empty').hidden = articles.length > 0;
   $('no-result').hidden = articles.length === 0 || found.length > 0;
   $('articles').replaceChildren(...found.map((article) =>
-    articleRow(article, categories.find((c) => c.id === article.category_id), menu(article))));
+    articleRow(article, categories.find((c) => c.id === article.category_id), 
+      articleMenu(article, () => removed(article), (e) => say(boardErrorMessage(e))))));
 }
 
-/** <details> s'ouvre au clavier et au toucher sans code supplémentaire. */
-function menu(article: Article): HTMLElement {
-  const summary = el('summary', '', '⋮');
-  summary.setAttribute('aria-label', `Actions pour « ${article.title} »`);
-  const remove = el('button', 'danger delete', 'Supprimer');
-  remove.type = 'button';
-  remove.addEventListener('click', () => void removeArticle(article));
-  return el('details', 'menu', summary,
-    el('div', 'menu-items', link(cardLink(article.id), '', 'Voir sur le whiteboard'), remove));
-}
-
-async function removeArticle(article: Article): Promise<void> {
-  if (!confirm(`Supprimer « ${article.title} » ? Les résumés et cours qui le citent sont conservés.`)) return;
-  try {
-    await deleteCard(article.id);
-    articles = articles.filter((a) => a !== article);
-    say('Article supprimé.', 'ok');
-  } catch (e) {
-    say(boardErrorMessage(e));
-  }
+function removed(article: Article): void {
+  articles = articles.filter((a) => a !== article);
+  say('Article supprimé.', 'ok');
   render();
 }
 
-// Un seul menu ouvert à la fois ; un clic ailleurs ou Échap le referme.
-const closeMenus = (except?: Element | null) => {
-  for (const open of document.querySelectorAll<HTMLDetailsElement>('.menu[open]')) if (open !== except) open.open = false;
-};
-document.addEventListener('click', (event) => closeMenus((event.target as Element).closest('.menu')));
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenus(); });
-
+closeMenusOnOutsideClick();
 search.addEventListener('input', render);
-for (const select of [categorySelect, statusSelect, sortSelect]) select.addEventListener('change', render);
+for (const select of [categorySelect, $('filter-status'), sortSelect]) select.addEventListener('change', render);
 $('search-form').addEventListener('submit', (event) => event.preventDefault());
 
 /** Garde « Toutes » et « Non rangées », puis ajoute les catégories du compte. Une valeur inconnue revient à « Toutes ». */
@@ -80,8 +58,17 @@ function fillCategories(wanted: string): void {
 
 const params = new URLSearchParams(location.search);
 search.value = params.get('q') ?? '';
-statusSelect.value = params.get('status') ?? 'all';
-if (statusSelect.selectedIndex < 0) statusSelect.value = 'all';
+const wantedStatus = statusInputs.find((input) => input.value === params.get('status'));
+if (wantedStatus) wantedStatus.checked = true;
+
+/** Liste ou grille : simple préférence d'affichage, gardée par le navigateur (CA-13). */
+function setView(view: string): void {
+  localStorage.setItem('library-view', view);
+  $('articles').classList.toggle('grid', view === 'grid');
+  for (const name of ['list', 'grid']) $(`view-${name}`).setAttribute('aria-pressed', String(name === view));
+}
+for (const name of ['list', 'grid']) $(`view-${name}`).addEventListener('click', () => setView(name));
+setView(localStorage.getItem('library-view') === 'grid' ? 'grid' : 'list');
 
 await mountShell(async (current) => {
   user = current;

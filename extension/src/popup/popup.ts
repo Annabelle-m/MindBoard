@@ -5,6 +5,7 @@ import { authErrorMessage, login, logout, register, type User } from '../lib/aut
 import type { Extracted, Kind } from '../lib/page-support';
 import { extractTab } from '../lib/extract-tab';
 import type { GenerateRequest, GenerateResponse, GenerationKind } from '../lib/generate';
+import { fillIcons } from '../lib/icons';
 import { cardLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
 import { getToken, onTokenChange } from '../lib/storage';
 
@@ -208,5 +209,6 @@ for (const link of document.querySelectorAll('.open-options')) {
   link.addEventListener('click', (e) => { e.preventDefault(); void chrome.runtime.openOptionsPage(); });
 }
 
+fillIcons();
 onTokenChange((token) => void render(token));
 await render(await getToken());

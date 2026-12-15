@@ -16,6 +16,7 @@ await build({
     popup: join(root, 'src/popup/popup.ts'),
     home: join(root, 'src/home/home.ts'),
     library: join(root, 'src/library/library.ts'),
+    profile: join(root, 'src/profile/profile.ts'),
     whiteboard: join(root, 'src/whiteboard/whiteboard.ts'),
     options: join(root, 'src/options/options.ts'),
     generation: join(root, 'src/generation/generation.ts'),

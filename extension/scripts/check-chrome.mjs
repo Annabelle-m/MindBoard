@@ -604,6 +604,8 @@ try {
   check('B-12 CA-13 vue en grille conservée après rechargement, puis retour à la liste',
     gridKept && !(await home.$eval('#articles', (el) => el.classList.contains('grid'))));
 
+  await home.goto(`chrome-extension://${id}/library.html`); // sans la recherche « ete », qui cacherait le nouvel article
+  await home.waitForSelector('#articles .article-row', { timeout: 5000 });
   // Ajout par adresse : localhost est déjà autorisé, donc sans question du navigateur.
   const tabsBefore = context.pages().length;
   await home.click('.add-article');

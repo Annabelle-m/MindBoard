@@ -11,6 +11,7 @@ export function createFakeApi() {
   const cards = [];
   const categories = [];
   const generations = [];
+  let nextId = 1; // jamais réutilisé après une suppression, comme dans PostgreSQL
   const blocked = ['linkedin.com', 'facebook.com'];
   const KINDS = ['article', 'documentation', 'video', 'post'];
   const error = (status, code, message, details) => [status, { error: { code, message, ...(details && { details }) } }];
@@ -86,7 +87,7 @@ export function createFakeApi() {
       if (!name || name.length > 50) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'name', issue: 'too_small' }]);
       if (categories.some((c) => c.user_id === current.id && c.name.toLowerCase() === name.toLowerCase()))
         return error(409, 'CATEGORY_EXISTS', 'Cette catégorie existe déjà.');
-      const category = { id: categories.length + 1, user_id: current.id, name, color: (body.color ?? '#6b7280').toLowerCase(), created_at: new Date().toISOString() };
+      const category = { id: nextId++, user_id: current.id, name, color: (body.color ?? '#6b7280').toLowerCase(), created_at: new Date().toISOString() };
       categories.push(category);
       const { user_id, ...out } = category;
       return [201, { category: { ...out, card_count: 0 } }];
@@ -112,7 +113,7 @@ export function createFakeApi() {
       const existing = cards.find((c) => c.user_id === current.id && c.url === url.href);
       if (existing) return error(409, 'CARD_EXISTS', 'Cette page est déjà enregistrée.', { card_id: existing.id });
       const card = {
-        id: cards.length + 1, user_id: current.id, url: url.href, domain, title: body.title, kind: body.kind,
+        id: nextId++, user_id: current.id, url: url.href, domain, title: body.title, kind: body.kind,
         category_id: categoryId, pos_x: body.pos_x ?? 0, pos_y: body.pos_y ?? 0, created_at: new Date().toISOString(), content: body.content,
       };
       cards.push(card);
