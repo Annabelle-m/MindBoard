@@ -63,13 +63,13 @@ Charger l'extension : Chrome → `chrome://extensions`, mode développeur, « Ch
 - **URL d'API configurable et permissions** : `host_permissions` ne peut pas suivre un réglage. Le manifest autorise seulement `http://localhost/*` (le port n'entre pas dans les motifs) et déclare `http://*/*` et `https://*/*` en `optional_host_permissions`. Enregistrer une URL dans les options demande l'accès à cet hôte précis ; rien n'est accordé d'avance.
 - **401** : le module `api.ts` supprime le jeton ; les pages écoutent `chrome.storage.onChanged` et basculent d'elles-mêmes. Pas de redirection codée dans chaque appel.
 - **Firefox** : `strict_min_version` 128 (ESR actuelle), version à partir de laquelle les `host_permissions` d'un MV3 sont accordées à l'installation. `gecko.id` = `mindboard@mindboard.local`, valeur provisoire à changer si besoin.
+- **`data_collection_permissions`** : non déclarée. Cette clé n'est exigée que pour publier sur addons.mozilla.org, et la publication n'est pas prévue (décision de Tom, 15 déc.). L'avertissement de `web-ext lint` est donc attendu.
 - **Écrans provisoires** : le popup affiche « Connexion : à venir (B-02) » ; le whiteboard, « Les cartes s'afficheront ici (B-05) ».
 
 ## Reste à faire / validations à reprendre
 
 - [ ] Charger `extension/dist` dans Firefox (`about:debugging`) : aucune erreur, popup et options s'ouvrent, « Tester la connexion » sur une API démarrée.
 - [ ] Charger `extension/dist` dans Chrome sous Windows : mêmes contrôles.
-- [ ] Décider pour `data_collection_permissions` (avertissement de `web-ext lint`, exigé seulement pour publier sur addons.mozilla.org).
 - [ ] Relecture par la piste A.
 
 ## Preuves de recette
@@ -78,4 +78,4 @@ Contrôle du 15 décembre 2026, environnement Linux de l'agent (Node 22.23, Chro
 
 - `npm test` : 27 tests passent (3 fichiers). `npm run typecheck` : aucune erreur.
 - `npm run check:chrome` : service worker démarré, popup et whiteboard en état « non connecté », options avec `http://localhost:3000` par défaut, `GET /health` joint un faux serveur sans en-têtes CORS, aucune erreur dans les pages.
-- `npm run lint:firefox` : 0 erreur, 2 avertissements. `BACKGROUND_SERVICE_WORKER_IGNORED` est attendu (clé destinée à Chrome) ; `MISSING_DATA_COLLECTION_PERMISSIONS` est à décider (voir plus haut).
+- `npm run lint:firefox` : 0 erreur, 2 avertissements. `BACKGROUND_SERVICE_WORKER_IGNORED` est attendu (clé destinée à Chrome) ; `MISSING_DATA_COLLECTION_PERMISSIONS` est attendu (pas de publication prévue).
