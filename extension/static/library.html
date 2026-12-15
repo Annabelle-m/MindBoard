@@ -28,8 +28,10 @@
         <button id="new-category" type="button" class="category-chip add"><span data-icon="plus"></span>Nouvelle catégorie</button>
         <form id="new-category-form" class="new-category-form" hidden>
           <input id="new-category-name" required maxlength="50" placeholder="Nom de la catégorie" aria-label="Nom de la nouvelle catégorie" autocomplete="off">
-          <button type="submit" class="primary">Créer</button>
-          <button id="new-category-cancel" type="button">Annuler</button>
+          <div class="pair">
+            <button type="submit" class="primary">Créer</button>
+            <button id="new-category-cancel" type="button">Annuler</button>
+          </div>
         </form>
       </div>
       <form id="filter-form" class="library-toolbar" aria-label="Filtres et tri">

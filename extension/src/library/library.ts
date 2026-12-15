@@ -1,5 +1,5 @@
 // Bibliothèque (B-12, spec docs/specs/interface.md) : toutes les cartes, par catégorie ou en liste, avec recherche, filtres et tri.
-// Adresses acceptées : library.html?q=…, ?category=12 et ?status=pending (liens de l'accueil).
+// Adresses acceptées : library.html?q=…, ?category=12 et ?status=pending (liens de l'accueil), ?card=42 (lien du popup).
 import { articleMenu, articleRow, closeMenusOnOutsideClick } from '../lib/article-row';
 import { filterArticles, groupByCategory, listArticles, type Article, type CategoryGroup, type LibraryFilter } from '../lib/articles';
 import type { User } from '../lib/auth';
@@ -95,6 +95,14 @@ async function refreshCategories(): Promise<void> {
   render();
 }
 
+/** Lien du popup (popup CA-10) : montre l'article et le met un instant en évidence. */
+function showArticle(cardId: string): void {
+  const line = [...$('articles').querySelectorAll<HTMLElement>('.article-row')].find((r) => r.dataset.id === cardId);
+  if (!line) return say("Cet article n'est plus dans votre bibliothèque.");
+  line.classList.add('found');
+  line.scrollIntoView({ block: 'center' });
+}
+
 function removed(article: Article): void {
   articles = articles.filter((a) => a !== article);
   say('Article supprimé.', 'ok');
@@ -179,6 +187,8 @@ await mountShell(async (current) => {
     chosen = wanted === 'none' ? 'none' : categories.find((c) => String(c.id) === wanted)?.id ?? 'all';
     render();
     $('content').hidden = false;
+    const card = params.get('card');
+    if (card) showArticle(card);
   } catch (e) {
     say(boardErrorMessage(e));
   } finally {

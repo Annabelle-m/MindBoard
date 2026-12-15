@@ -232,8 +232,14 @@ try {
   const quickCard = (await apiCall(popup, 'GET', `/cards/${quickId}`)).body.card;
   check('popup CA-9 : un clic enregistre le lien, type détecté et sans catégorie',
     quickCard.url === 'http://localhost:8081/2026/index-postgresql' && quickCard.kind === 'article' && quickCard.category_id === null);
-  check('popup CA-10 : après l\'enregistrement, confirmation à la place du bouton, « Résumer » et « Cours » toujours proposés',
-    !(await quick.isVisible('#save')) && (await quick.isVisible('#open-card')) && (await quick.isVisible('#summarize')) && (await quick.isVisible('#course')) && !(await quick.isVisible('#page-kind')) && (await quick.isEnabled('#summarize')) && (await quick.isEnabled('#course')));
+  check('popup CA-10 : après l\'enregistrement, confirmation et lien vers la bibliothèque ; type, catégorie et génération disparaissent',
+    (await quick.isVisible('#open-card')) && (await Promise.all(['#save', '#page-details', '#page-kind', '#summarize', '#course'].map((s) => quick.isVisible(s)))).every((v) => !v));
+  const [found] = await Promise.all([context.waitForEvent('page'), quick.click('#open-card')]);
+  await found.waitForSelector('#articles .article-row.found', { timeout: 5000 });
+  check('popup CA-10 : le lien ouvre la bibliothèque sur l\'article, visible et mis en évidence', found.url().endsWith(`library.html?card=${quickId}`)
+    && (await found.getAttribute('.article-row.found', 'data-id')) === String(quickId)
+    && (await found.$eval('.article-row.found', (r) => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })));
+  await found.close();
   await apiCall(popup, 'DELETE', `/cards/${quickId}`);
   await save.click('#page-details summary');
   check('popup CA-9 : le panneau déplié montre type, catégorie, « Résumer » et « Cours »',
@@ -864,6 +870,11 @@ try {
   await settings.press('#quick-category-name', 'Enter');
   await settings.waitForSelector('#settings-categories li:has-text("Zeta")', { timeout: 5000 });
   await settings.click('#settings-categories li:has-text("Zeta") .edit');
+  check('CA-32 fenêtre de catégorie : « Enregistrer » à gauche, « Annuler » à droite, même taille, texte non coupé', await settings.$$eval('#category-dialog .pair button', (buttons) => {
+    const [a, b] = buttons.map((button) => button.getBoundingClientRect());
+    return buttons.map((button) => button.textContent).join() === 'Enregistrer,Annuler' && a.right <= b.left && Math.abs(a.width - b.width) < 1 && a.height === b.height
+      && buttons.every((button) => button.scrollWidth <= button.clientWidth);
+  }));
   await settings.fill('#category-dialog-name', 'Alpha');
   await settings.click('#category-dialog button[type=submit]');
   const nameTaken = await settings.waitForFunction(() => document.getElementById('category-dialog-error').textContent === 'Une catégorie porte déjà ce nom.', null, { timeout: 5000 }).then(() => true, () => false);

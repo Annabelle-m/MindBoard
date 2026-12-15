@@ -337,9 +337,12 @@ function editCategory(li: HTMLElement, category: Category): void {
   const save = document.createElement('button');
   save.type = 'submit';
   save.className = 'primary';
-  save.textContent = 'OK';
+  save.textContent = 'Enregistrer';
   const cancel = smallButton('Annuler', 'Annuler', 'cancel', () => renderSidebar());
-  form.append(name, color, save, cancel);
+  const buttons = document.createElement('div');
+  buttons.className = 'pair';
+  buttons.append(save, cancel);
+  form.append(name, color, buttons);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     try {

@@ -73,16 +73,16 @@
                 <input id="password-confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
               </div>
             </div>
-            <div class="actions">
-              <button id="password-cancel" type="button">Annuler</button>
+            <div class="pair">
               <button type="submit" class="primary">Changer le mot de passe</button>
+              <button id="password-cancel" type="button">Annuler</button>
             </div>
           </form>
           <p id="password-status" role="status"></p>
 
-          <div class="actions">
-            <button id="profile-cancel" type="button" form="profile-form">Annuler</button>
+          <div class="pair">
             <button id="profile-save" type="submit" form="profile-form" class="primary">Enregistrer les modifications</button>
+            <button id="profile-cancel" type="button" form="profile-form">Annuler</button>
           </div>
           <p id="profile-status" role="status"></p>
         </div>
@@ -101,9 +101,9 @@
         <label for="delete-password">Votre mot de passe, pour confirmer que c'est bien vous</label>
         <input id="delete-password" type="password" required maxlength="128" autocomplete="current-password">
         <p id="delete-status" role="status"></p>
-        <div class="actions">
+        <div class="pair dialog-actions">
+          <button type="submit" class="danger-confirm">Oui, supprimer</button>
           <button id="delete-cancel" type="button">Non</button>
-          <button type="submit" class="danger-confirm">Oui, supprimer mon compte</button>
         </div>
       </form>
     </dialog>

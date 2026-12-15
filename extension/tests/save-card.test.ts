@@ -2,7 +2,7 @@
 // Specs : docs/specs/popup.md (CA-2 à CA-4, CA-8) et docs/specs/cartes.md (CA-12).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
-import { cardLink, listCategories, saveCard, saveErrorMessage } from '../src/lib/save-card';
+import { cardLink, libraryLink, listCategories, saveCard, saveErrorMessage } from '../src/lib/save-card';
 import { ApiError, NetworkError } from '../src/lib/api';
 import { UnsupportedPageError } from '../src/lib/extract';
 
@@ -82,6 +82,10 @@ describe('Catégories et lien', () => {
 
   it('CA-2, CA-3 : lien vers la carte dans le whiteboard', () => {
     expect(cardLink(42)).toBe('whiteboard.html?card=42');
+  });
+
+  it('CA-10 : lien vers l’article dans la bibliothèque', () => {
+    expect(libraryLink(42)).toBe('library.html?card=42');
   });
 });
 

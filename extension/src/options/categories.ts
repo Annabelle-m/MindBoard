@@ -147,7 +147,7 @@ $('quick-category').addEventListener('submit', async (event) => {
   }
 });
 $('category-dialog-cancel').addEventListener('click', () => dialog.close());
-$('category-form').addEventListener('submit', async (event) => {
+$('category-dialog-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!edited) return;
   const fields = { name: nameInput.value, color: colorInput.value };

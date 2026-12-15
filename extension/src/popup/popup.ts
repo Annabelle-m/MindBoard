@@ -12,7 +12,7 @@ import { askLevel } from '../lib/level';
 import { fillIcons, icon } from '../lib/icons';
 import { KIND_ICONS } from '../lib/article-row';
 import { mountPasswordToggles } from '../lib/password-field';
-import { cardLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
+import { libraryLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
 import { getToken, onTokenChange } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -109,8 +109,8 @@ async function loadPage(): Promise<void> {
   pageForm.hidden = true;
   saveResult.hidden = true;
   saveBlock.hidden = false;
+  details.hidden = false;
   details.open = false;
-  details.classList.remove('saved');
   unsupportedHelp.hidden = true;
   loading.hidden = false;
   try {
@@ -199,9 +199,7 @@ function showResult(result: SaveResult): void {
   $('save-message').textContent = result.status === 'saved' ? 'Enregistré' : 'Déjà enregistrée';
   $<HTMLAnchorElement>('open-card').dataset.card = String(result.cardId);
   saveBlock.hidden = true;
-  // Type et catégorie ne servent plus : le panneau ne montre que « Résumer » et « Cours » (popup CA-10).
-  details.classList.add('saved');
-  details.open = true;
+  details.hidden = true; // le lien est enregistré : la suite se passe dans la bibliothèque (popup CA-10)
   saveResult.hidden = false;
 }
 
@@ -222,7 +220,7 @@ pageForm.addEventListener('submit', async (event) => {
 $('open-card').addEventListener('click', async (event) => {
   event.preventDefault();
   const id = Number((event.currentTarget as HTMLElement).dataset.card);
-  await chrome.tabs.create({ url: chrome.runtime.getURL(cardLink(id)) });
+  await chrome.tabs.create({ url: chrome.runtime.getURL(libraryLink(id)) });
   window.close();
 });
 

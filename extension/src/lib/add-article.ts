@@ -87,7 +87,7 @@ export function mountAddArticle(): void {
   close.type = 'button';
   const form = el('form', 'stack', el('h2', '', 'Ajouter un article'), label, input,
     el('p', 'muted', "Votre navigateur peut demander l'accès à ce site, le temps de lire la page."),
-    status, el('div', 'actions', submit, close));
+    status, el('div', 'pair dialog-actions', submit, close));
   form.id = 'add-form';
   const dialog = el('dialog', '', form);
   dialog.setAttribute('aria-label', 'Ajouter un article');

@@ -47,6 +47,11 @@ export function cardLink(cardId: number): string {
   return `whiteboard.html?card=${cardId}`;
 }
 
+/** Bibliothèque ouverte sur un article, mis en évidence (popup CA-10). */
+export function libraryLink(cardId: number): string {
+  return `library.html?card=${cardId}`;
+}
+
 export function saveErrorMessage(error: unknown): string {
   if (error instanceof UnsupportedPageError) return "Page non prise en charge : impossible d'en lire le contenu.";
   if (error instanceof NetworkError) return error.message;

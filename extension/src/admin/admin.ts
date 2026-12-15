@@ -39,10 +39,10 @@ function userActions(user: AdminUser): HTMLElement {
     cell.append(el('span', 'badge', 'Admin'));
     return cell;
   }
-  const ask = () => cell.replaceChildren(
+  const ask = () => cell.replaceChildren(el('div', 'pair',
     button('Confirmer la suppression', 'danger-confirm', () => void remove()),
     button('Annuler', '', reset),
-  );
+  ));
   const reset = () => cell.replaceChildren(button('Supprimer', 'danger', ask));
   const remove = async () => {
     cell.querySelectorAll('button').forEach((b) => (b.disabled = true));
