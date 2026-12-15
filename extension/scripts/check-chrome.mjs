@@ -10,6 +10,7 @@
 // B-09 : vue d'une génération (sources, fournisseur, Markdown assaini) ; résumés et cours d'une carte dans le whiteboard.
 // B-10 : whiteboard : plusieurs cartes sélectionnées (Maj+clic), l'ordre de sélection devient l'ordre des sources ; 503.
 // B-11 : options : clé LLM enregistrée (••••1234), refusée, remplacée, supprimée ; champ vidé, rien dans chrome.storage.
+// B-12 : navigation commune, accueil (fil d'attente, favorites) et bibliothèque (recherche, filtres, suppression).
 // Avec la vraie API, lancer aussi le faux LLM (scripts/fake-llm.mjs) et l'API avec GEMINI_BASE_URL=http://127.0.0.1:4010.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 // Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
@@ -492,6 +493,108 @@ try {
   check('B-11 CA-7 supprimer : annulation sans effet, puis clé supprimée',
     keptAfterCancel && await llmStatusIs('Clé supprimée.') && (await current()).startsWith('Aucune clé enregistrée')
     && (await apiCall(popup, 'GET', '/me/llm-key')).status === 404 && (await options.isHidden('#llm-delete')));
+
+  // B-12 : navigation, accueil et bibliothèque. Compte neuf, pour partir d'un état connu.
+  const navLabels = (tab) => tab.$$eval('#app-nav a .label', (els) => els.map((el) => el.textContent).join('|'));
+  const currentPage = (tab) => tab.$eval('#app-nav [aria-current=page] .label', (el) => el.textContent);
+  const NAV = 'Accueil|Bibliothèque|Whiteboard|Paramètres';
+  check('B-12 CA-1 navigation identique sur le whiteboard, les paramètres et la vue d\'une génération',
+    (await navLabels(multi)) === NAV && (await navLabels(options)) === NAV && (await navLabels(multiPage)) === NAV
+    && (await currentPage(multi)) === 'Whiteboard' && (await currentPage(options)) === 'Paramètres');
+  await options.click('#app-nav .logout');
+  await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
+  const home = await open(id, 'home');
+  const library = await open(id, 'library');
+  check('B-12 CA-2 sans jeton : accueil et bibliothèque invitent à se connecter', (await home.isVisible('#logged-out'))
+    && (await library.isVisible('#logged-out')) && (await home.isHidden('#content')) && (await library.isHidden('#content')));
+  await popup.click('#show-register');
+  await popup.fill('#register-first-name', 'Zoé');
+  await popup.fill('#register-last-name', 'Petit');
+  await popup.fill('#register-email', `zoe.${Date.now()}@exemple.fr`);
+  await popup.fill('#register-password', 'au-moins-8');
+  await popup.click('#register-form button[type=submit]');
+  await home.waitForSelector('#content:not([hidden])', { timeout: 5000 });
+  await home.waitForSelector('#queue-empty:not([hidden])', { timeout: 5000 });
+  check('B-12 CA-1, CA-10 accueil connecté : prénom, compte dans la navigation, fil vide expliqué',
+    (await home.textContent('#greeting')).startsWith('Bonjour Zoé') && (await home.textContent('#app-nav .account')).includes('Zoé Petit')
+    && (await home.textContent('#queue-empty')).includes('icône MindBoard'));
+
+  const cats = [];
+  for (const name of ['Alpha', 'Bêta', 'Gamma', 'Delta']) cats.push((await apiCall(popup, 'POST', '/categories', { name })).body.category);
+  const own = [];
+  for (const n of [1, 2, 3, 4, 5]) {
+    own.push((await apiCall(popup, 'POST', '/cards', {
+      url: `https://exemple.fr/b12-${n}`, title: n === 4 ? '<b>Été</b> en base' : `Article n° ${n}`, kind: 'article',
+      content: n === 5 ? 'LLM indisponible : page de test.' : 'Contenu de test.', category_id: n <= 3 ? cats[2].id : null,
+    })).body.card);
+  }
+  await home.reload();
+  const queue = () => home.$$eval('#queue .article-row', (els) => els.map((el) => Number(el.dataset.id)));
+  await home.waitForFunction(() => document.querySelectorAll('#queue .article-row').length === 3, null, { timeout: 5000 });
+  check('B-12 CA-3 fil d\'attente : 3 plus récentes sur 5, puis « Voir tout »', JSON.stringify(await queue()) === JSON.stringify([own[4].id, own[3].id, own[2].id])
+    && (await home.textContent('#queue-count')) === '5' && (await home.getAttribute('#queue-all', 'href')) === 'library.html?status=pending');
+
+  const row = (cid) => `#queue .article-row[data-id="${cid}"]`;
+  await home.click(`${row(own[4].id)} button[data-kind=summary]`);
+  check('B-12 CA-4 échec (503) : message, la carte reste et ses boutons sont réactivés',
+    await statusIs(home, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000)
+    && (await queue()).includes(own[4].id) && !(await home.isDisabled(`${row(own[4].id)} button[data-kind=summary]`)));
+  await home.click(`${row(own[3].id)} button[data-kind=course]`);
+  const rowBusy = (await home.isDisabled(`${row(own[3].id)} button[data-kind=course]`)) && (await home.isDisabled(`${row(own[3].id)} button[data-kind=summary]`))
+    && (await home.isVisible(`${row(own[3].id)} .spinner`)) && !(await home.isDisabled(`${row(own[2].id)} button[data-kind=course]`));
+  await home.waitForSelector(row(own[3].id), { state: 'detached', timeout: 120_000 });
+  const made = (await apiCall(popup, 'GET', `/generations?card_id=${own[3].id}`)).body.generations;
+  check('B-12 CA-4 succès : attente sur sa ligne seulement, un seul cours, la carte quitte le fil, lien vers le résultat',
+    rowBusy && made.length === 1 && made[0].kind === 'course' && (await home.getAttribute('#status a', 'href')) === `generation.html?id=${made[0].id}`
+    && JSON.stringify(await queue()) === JSON.stringify([own[4].id, own[2].id, own[1].id]));
+
+  const favorites = () => home.$$eval('#favorites .category-card h3', (els) => els.map((el) => el.textContent).join('|'));
+  const byDefault = await favorites();
+  await home.click('#choose-favorites');
+  await home.selectOption('#favorite-1', String(cats[2].id));
+  await home.selectOption('#favorite-2', String(cats[2].id));
+  await home.click('#favorites-form button[type=submit]');
+  const duplicateRefused = await home.isVisible('#favorites-dialog[open] #favorites-error');
+  await home.selectOption('#favorite-2', String(cats[0].id));
+  await home.selectOption('#favorite-3', String(cats[3].id));
+  await home.click('#favorites-form button[type=submit]');
+  await home.reload();
+  await home.waitForSelector('#favorites .category-card', { timeout: 5000 });
+  check('B-12 CA-5 favorites : trois premières par défaut, doublon refusé, choix et ordre retrouvés après rechargement',
+    byDefault === 'Alpha|Bêta|Delta' && duplicateRefused && (await favorites()) === 'Gamma|Alpha|Delta');
+  const gamma = home.locator('#favorites .category-card').first();
+  check('B-12 CA-6 carte de catégorie : nombre, trois récentes, lien vers la bibliothèque filtrée',
+    (await gamma.textContent()).includes('3 articles') && (await gamma.locator('li').count()) === 3
+    && (await gamma.locator('.see-all').getAttribute('href')) === `library.html?category=${cats[2].id}`);
+
+  // La recherche de l'accueil mène à la bibliothèque.
+  await home.fill('#search', 'ete');
+  await home.press('#search', 'Enter');
+  await home.waitForURL(/library\.html\?q=ete/);
+  const listedRows = (tab) => tab.$$eval('#articles .article-row', (els) => els.map((el) => Number(el.dataset.id)));
+  await home.waitForSelector('#articles .article-row', { timeout: 5000 });
+  check('B-12 CA-7, CA-11 recherche depuis l\'accueil, sans accent ; titre HTML affiché en texte', JSON.stringify(await listedRows(home)) === JSON.stringify([own[3].id])
+    && (await home.textContent('#articles .article-title')) === '<b>Été</b> en base' && (await home.inputValue('#search')) === 'ete');
+  await home.fill('#search', '');
+  await home.selectOption('#filter-category', String(cats[2].id));
+  await home.selectOption('#sort', 'oldest');
+  const oldest = JSON.stringify(await listedRows(home)) === JSON.stringify([own[0].id, own[1].id, own[2].id]);
+  await home.selectOption('#filter-status', 'course');
+  check('B-12 CA-7, CA-10 filtres combinés, tri, puis « aucun résultat »', oldest && (await listedRows(home)).length === 0 && (await home.isVisible('#no-result')));
+  await home.selectOption('#filter-category', 'all');
+  check('B-12 CA-8 état « Cours » : lien vers la génération', (await home.getAttribute('#articles a.badge', 'href')) === `generation.html?id=${made[0].id}`);
+
+  await home.selectOption('#filter-status', 'all');
+  const target = `#articles .article-row[data-id="${own[0].id}"]`;
+  await home.click(`${target} summary`);
+  home.once('dialog', (d) => d.dismiss());
+  await home.click(`${target} .delete`);
+  const keptRow = await home.isVisible(target);
+  home.once('dialog', (d) => d.accept());
+  await home.click(`${target} .delete`);
+  await home.waitForSelector(target, { state: 'detached', timeout: 5000 });
+  check('B-12 CA-9 suppression : annulée sans effet, puis confirmée sans rechargement', keptRow
+    && (await apiCall(popup, 'GET', `/cards/${own[0].id}`)).status === 404 && (await home.textContent('#result-count')) === '4 articles');
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
   await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));
