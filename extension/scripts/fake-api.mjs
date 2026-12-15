@@ -1,4 +1,5 @@
-// Fausse API conforme à docs/api.md pour /health et /auth/* (réponses factices tant que A-02 n'est pas prête).
+// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, /cards et /categories.
+// Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
 // Usage : npm run fake-api   (écoute http://localhost:3000)
 import { createServer } from 'node:http';
@@ -6,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 export function createFakeApi() {
   const users = [];
+  const cards = [];
+  const categories = [];
+  const blocked = ['linkedin.com', 'facebook.com'];
+  const KINDS = ['article', 'documentation', 'video', 'post'];
   const error = (status, code, message, details) => [status, { error: { code, message, ...(details && { details }) } }];
 
   function route(method, path, headers, body) {
@@ -48,6 +53,98 @@ export function createFakeApi() {
       const { password, ...user } = current;
       return [200, { user }];
     }
+
+    if (method === 'GET' && path === '/categories') {
+      const own = categories.filter((c) => c.user_id === current.id).sort((a, b) => a.name.localeCompare(b.name));
+      return [200, { categories: own.map(({ user_id, ...c }) => ({ ...c, card_count: cards.filter((k) => k.category_id === c.id).length })) }];
+    }
+    if (method === 'POST' && path === '/categories') {
+      const name = typeof body?.name === 'string' ? body.name.trim() : '';
+      if (!name || name.length > 50) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'name', issue: 'too_small' }]);
+      if (categories.some((c) => c.user_id === current.id && c.name.toLowerCase() === name.toLowerCase()))
+        return error(409, 'CATEGORY_EXISTS', 'Cette catégorie existe déjà.');
+      const category = { id: categories.length + 1, user_id: current.id, name, color: (body.color ?? '#6b7280').toLowerCase(), created_at: new Date().toISOString() };
+      categories.push(category);
+      const { user_id, ...out } = category;
+      return [201, { category: { ...out, card_count: 0 } }];
+    }
+
+    if (method === 'POST' && path === '/cards') {
+      let url;
+      try { url = new URL(body?.url); } catch { url = null; }
+      const details = [];
+      if (!url || !['http:', 'https:'].includes(url.protocol)) details.push({ field: 'url', issue: 'invalid_format' });
+      if (typeof body?.title !== 'string' || !body.title.trim() || body.title.length > 300) details.push({ field: 'title', issue: 'too_small' });
+      if (!KINDS.includes(body?.kind)) details.push({ field: 'kind', issue: 'invalid_value' });
+      if (typeof body?.content !== 'string' || !body.content) details.push({ field: 'content', issue: 'too_small' });
+      if (details.length) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', details);
+      if (body.content.length > 100_000) return error(413, 'PAYLOAD_TOO_LARGE', 'Le contenu de la page dépasse 100 000 caractères.');
+      url.hash = '';
+      const domain = url.hostname.toLowerCase();
+      if (blocked.some((b) => domain === b || domain.endsWith(`.${b}`)))
+        return error(422, 'DOMAIN_BLOCKED', 'Ce site n’autorise pas la réutilisation de son contenu.');
+      const categoryId = body.category_id ?? null;
+      if (categoryId !== null && !categories.some((c) => c.id === categoryId && c.user_id === current.id))
+        return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      const existing = cards.find((c) => c.user_id === current.id && c.url === url.href);
+      if (existing) return error(409, 'CARD_EXISTS', 'Cette page est déjà enregistrée.', { card_id: existing.id });
+      const card = {
+        id: cards.length + 1, user_id: current.id, url: url.href, domain, title: body.title, kind: body.kind,
+        category_id: categoryId, pos_x: body.pos_x ?? 0, pos_y: body.pos_y ?? 0, created_at: new Date().toISOString(), content: body.content,
+      };
+      cards.push(card);
+      const { user_id, ...out } = card;
+      return [201, { card: out }];
+    }
+    const catMatch = /^\/categories\/(\d+)$/.exec(path);
+    const category = catMatch && categories.find((c) => c.id === Number(catMatch[1]) && c.user_id === current.id);
+    if (catMatch && !category) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+    if (method === 'PATCH' && category) {
+      const name = body?.name === undefined ? category.name : String(body.name).trim();
+      if (!name || name.length > 50) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'name', issue: 'too_small' }]);
+      if (body?.color !== undefined && !/^#[0-9a-f]{6}$/i.test(body.color))
+        return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'color', issue: 'invalid_format' }]);
+      if (categories.some((c) => c !== category && c.user_id === current.id && c.name.toLowerCase() === name.toLowerCase()))
+        return error(409, 'CATEGORY_EXISTS', 'Cette catégorie existe déjà.');
+      category.name = name;
+      if (body?.color !== undefined) category.color = body.color.toLowerCase();
+      const { user_id, ...out } = category;
+      return [200, { category: { ...out, card_count: cards.filter((k) => k.category_id === category.id).length } }];
+    }
+    if (method === 'DELETE' && category) {
+      categories.splice(categories.indexOf(category), 1);
+      for (const k of cards) if (k.category_id === category.id) k.category_id = null;
+      return [204, null];
+    }
+
+    if (method === 'GET' && path === '/cards') {
+      return [200, { cards: cards.filter((c) => c.user_id === current.id).map(({ user_id, content, ...c }) => c) }];
+    }
+    const cardMatch = /^\/cards\/(\d+)$/.exec(path);
+    const card = cardMatch && cards.find((c) => c.id === Number(cardMatch[1]) && c.user_id === current.id);
+    if (cardMatch && !card) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+    if (method === 'GET' && card) {
+      const { user_id, ...out } = card;
+      return [200, { card: out }];
+    }
+    if (method === 'PATCH' && card) {
+      const allowed = ['title', 'kind', 'category_id', 'pos_x', 'pos_y'];
+      const keys = Object.keys(body ?? {});
+      const bad = keys.filter((k) => !allowed.includes(k)).map((field) => ({ field, issue: 'unknown' }));
+      for (const k of ['pos_x', 'pos_y']) {
+        if (k in body && !(Number.isInteger(body[k]) && body[k] >= 0 && body[k] <= 100_000)) bad.push({ field: k, issue: 'too_big' });
+      }
+      if (!keys.length || bad.length) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', bad);
+      if (body.category_id != null && !categories.some((c) => c.id === body.category_id && c.user_id === current.id))
+        return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      for (const k of keys) card[k] = body[k];
+      const { user_id, content, ...out } = card;
+      return [200, { card: out }];
+    }
+    if (method === 'DELETE' && card) {
+      cards.splice(cards.indexOf(card), 1);
+      return [204, null];
+    }
     return error(404, 'NOT_FOUND', 'Route inconnue.');
   }
 
@@ -57,6 +154,7 @@ export function createFakeApi() {
     let body;
     try { body = raw ? JSON.parse(raw) : undefined; } catch { body = undefined; }
     const [status, payload] = route(req.method, new URL(req.url, 'http://x').pathname, req.headers, body);
+    if (status === 204) return res.writeHead(204).end();
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(payload));
   });
