@@ -43,7 +43,7 @@ Obtenir un résumé ou un cours au format attendu, même si un fournisseur gratu
 ## Reste à faire / validations à reprendre
 
 - [ ] Relecture par l'autre membre.
-- [ ] Chacun met `GEMINI_MODEL=gemini-flash-lite-latest` dans son `.env` (déjà fait chez Annabelle).
+- [ ] Chacun met `GEMINI_MODEL=gemini-3.1-flash-lite` dans son `.env` (déjà fait chez Annabelle).
 - [ ] **E-03, Mistral** : activer l'offre gratuite « Experiment » sur console.mistral.ai, puis relancer `node scripts/test-llm-keys.mjs`.
 
 ## Preuves de recette
