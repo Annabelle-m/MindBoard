@@ -30,7 +30,7 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide |
 | 500 | `INTERNAL_ERROR` | erreur inattendue (journalisée côté serveur, message générique) |
 
-Pour un 400 `VALIDATION_ERROR` sur le corps, `details` contient une entrée par champ en cause : `{ "field", "issue" }`. Valeurs d'`issue` : `required` (champ absent), `unknown` (champ non prévu), `too_small`, `too_big`, `invalid_format`, `invalid_type`. `details` est absent si le corps n'est pas du JSON lisible.
+Pour un 400 `VALIDATION_ERROR` sur le corps, un paramètre ou un filtre, `details` contient une entrée par champ en cause : `{ "field", "issue" }`. Valeurs d'`issue` : `required` (champ absent), `unknown` (champ non prévu), `too_small`, `too_big`, `invalid_format`, `invalid_type`, `invalid_value` (valeur hors de la liste permise). `details` est absent si le corps n'est pas du JSON lisible.
 
 ## Santé
 
@@ -84,9 +84,9 @@ Toutes les cartes de l'utilisateur, sans leur contenu, triées par `created_at` 
 { "url": "https://exemple.fr/article#intro", "title": "…", "kind": "article", "content": "…", "category_id": 12, "pos_x": 40, "pos_y": 80 }
 ```
 
-- `url` : `http` ou `https`, 2 048 caractères au plus. L'API retire le fragment (`#intro`), met le domaine en minuscules et calcule `domain`.
+- `url` : `http` ou `https`, 2 048 caractères au plus. L'API retire le fragment (`#intro`), met le domaine en minuscules, retire son éventuel point final (`linkedin.com.`) et calcule `domain`. Un hôte hors du format `a-z 0-9 . -` (adresse IPv6, par exemple) est refusé (400).
 - `title` : 1 à 300 caractères. `kind` : `article`, `documentation`, `video` ou `post`. `content` : 1 à 100 000 caractères.
-- `category_id`, `pos_x`, `pos_y` : facultatifs (sans catégorie, position 0, 0). Positions entières de 0 à 100 000.
+- `category_id`, `pos_x`, `pos_y` : facultatifs (par défaut : `null`, donc sans catégorie, et position 0, 0). Positions entières de 0 à 100 000.
 - **201** `{ "card": CardDetail }` · **400** · **404** (catégorie d'un autre) · **409** `CARD_EXISTS` · **413** · **422** `DOMAIN_BLOCKED`
 
 ### `GET /cards/:id`
