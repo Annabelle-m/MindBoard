@@ -44,7 +44,6 @@ Obtenir un résumé ou un cours au format attendu, même si un fournisseur gratu
 
 - [ ] Relecture par l'autre membre.
 - [ ] Chacun met `GEMINI_MODEL=gemini-flash-lite-latest` dans son `.env` (déjà fait chez Annabelle).
-- [ ] Le binôme reporte le nouvel ordre dans `docs/BACKLOG.md` (A-05) et `docs/CURRENTS.md` (ligne LLM), qui citent encore Groq en premier.
 - [ ] **E-03, Mistral** : activer l'offre gratuite « Experiment » sur console.mistral.ai, puis relancer `node scripts/test-llm-keys.mjs`.
 
 ## Preuves de recette

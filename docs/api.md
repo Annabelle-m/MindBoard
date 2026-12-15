@@ -147,7 +147,7 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 
 - `kind` : `summary` ou `course`. `card_ids` : 1 à 10 identifiants distincts ; leur ordre devient l'ordre des sources (position 0, 1, 2…).
 - Peut prendre plusieurs dizaines de secondes (appel au LLM, relais entre fournisseurs).
-- **201** `{ "generation": Generation }` · **400** · **404** (une carte absente ou d'un autre utilisateur) · **503** `LLM_UNAVAILABLE`
+- **201** `{ "generation": Generation }` · **400** · **404** (une carte absente, d'un autre utilisateur, ou supprimée pendant la génération) · **503** `LLM_UNAVAILABLE`
 
 ### `GET /generations`
 

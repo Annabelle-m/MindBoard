@@ -80,6 +80,21 @@ describe('relais entre fournisseurs', () => {
     expect((await run()).provider).toBe('mistral');
   });
 
+  const withContent = (content: string): Reply => ({ text: JSON.stringify({ title: 'T', sections: [{ title: 'T', content }] }) });
+
+  it('CA-24 : accents en entités HTML → passage au suivant', async () => {
+    // Réponse réellement reçue de Gemini le 15 décembre
+    llm.replies.groq = withContent('Une base de donn&eacutees g&eacutee par un Syst&egrave;me de Gestion');
+    llm.replies.mistral = good;
+    expect((await run()).provider).toBe('mistral');
+    expect(JSON.stringify(logs)).toContain('accents illisibles');
+  });
+
+  it('CA-24 : une entité isolée ou du code HTML sont acceptés', async () => {
+    llm.replies.groq = withContent('En HTML, « é » s’écrit `&eacute;`. Échapper `&lt;`, `&gt;`, `&amp;` et `&quot;`.');
+    expect((await run()).provider).toBe('groq');
+  });
+
   it('accepte un JSON entouré d’un bloc de code Markdown', async () => {
     llm.replies.groq = { text: `\`\`\`json\n${JSON.stringify(course)}\n\`\`\`` };
     expect((await run()).provider).toBe('groq');

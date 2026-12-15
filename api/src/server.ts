@@ -14,7 +14,7 @@ function readConfig(): Config {
 
 const config = readConfig();
 const pool = createPool(config.database);
-const app = buildApp({ pool, jwtSecret: config.jwtSecret, logStream: process.stdout });
+const app = buildApp({ pool, jwtSecret: config.jwtSecret, llmProviders: config.llmProviders, logStream: process.stdout });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, async () => {

@@ -16,8 +16,8 @@ Deux pistes parallèles, reliées par le contrat d'API (E-02).
 
 | Piste | Périmètre | Responsable |
 | --- | --- | --- |
-| **A — API et base** | Node/TypeScript, PostgreSQL, LLM, sécurité, tests d'intégration | _à compléter_ |
-| **B — Extension** | Manifest V3, extraction de contenu, popup, whiteboard, options, Chrome et Firefox | _à compléter_ |
+| **A — API et base** | Node/TypeScript, PostgreSQL, LLM, sécurité, tests d'intégration | Annabelle |
+| **B — Extension** | Manifest V3, extraction de contenu, popup, whiteboard, options, Chrome et Firefox | Tom |
 
 - Chaque membre relit les tâches de l'autre piste : c'est ce qui permet à chacun de tout expliquer à l'oral.
 - Tant qu'une route n'est pas prête, la piste B travaille avec des réponses factices conformes au contrat d'API.
@@ -171,8 +171,8 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 
 ### A-05 · Client LLM avec relais (M, dépend de A-01, D-06, E-03)
 
-- Un seul client au format d'API d'OpenAI. Ordre : clé de l'utilisateur si elle existe (A-07), puis Groq, Mistral et Gemini.
-- Passage au fournisseur suivant sur 429, erreur 5xx, délai dépassé ou JSON non conforme. Si tous échouent, erreur dédiée (→ 503).
+- Un seul client au format d'API d'OpenAI. Ordre : clé de l'utilisateur si elle existe (A-07), puis Gemini, Mistral et Groq (ordre revu le 15 décembre après essais, voir [config/llm.md](config/llm.md)). Budget de contenu propre à chaque fournisseur : 40 000 caractères, 20 000 pour Groq.
+- Passage au fournisseur suivant sur toute erreur HTTP, panne réseau, délai dépassé ou JSON non conforme. Si tous échouent, erreur dédiée (→ 503).
 - Le contenu des pages est délimité dans le prompt et présenté comme une donnée.
 - Tests avec un faux serveur LLM local, jamais de vrai appel.
 
