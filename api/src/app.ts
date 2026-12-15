@@ -6,7 +6,7 @@ import { cardRoutes } from './cards.ts';
 import { categoryRoutes } from './categories.ts';
 import { ApiError, handleError, serializeError } from './errors.ts';
 
-const BODY_LIMIT = 256 * 1024;
+const BODY_LIMIT = 512 * 1024;
 
 interface AppOptions {
   pool: Pool;

@@ -7,7 +7,7 @@
 - **URL de base** : configurable dans l'extension (page d'options) ; `http://localhost:3000` en développement.
 - **Format** : JSON en entrée et en sortie (`Content-Type: application/json`), UTF-8. Dates au format ISO 8601 (`2026-12-15T09:00:00.000Z`). Identifiants : nombres entiers.
 - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register` et `POST /auth/login`. Jeton JWT HS256 valable 2 heures ([D-03](tasks/lot-0-cadrage.md)).
-- **Taille des corps** : 256 Ko au plus (au-delà : 413). Les champs inconnus sont refusés (400).
+- **Taille des corps** : 512 Ko au plus (au-delà : 413). Les champs inconnus sont refusés (400).
 - **Propriété** : chaque route ne voit que les données de l'utilisateur du jeton. Une ressource qui n'existe pas **ou** qui appartient à un autre utilisateur renvoie la même réponse 404, pour ne rien révéler.
 - **CORS** : non activé. L'extension appelle l'API depuis ses propres pages grâce à `host_permissions` (Chrome et Firefox ne lui appliquent pas CORS) ; un site web ne peut donc pas lire les réponses de l'API.
 
@@ -25,7 +25,7 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 401 | `UNAUTHORIZED` | jeton absent, invalide ou expiré ; identifiants incorrects |
 | 404 | `NOT_FOUND` | ressource absente ou appartenant à un autre utilisateur ; route inconnue |
 | 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
-| 413 | `PAYLOAD_TOO_LARGE` | corps de plus de 256 Ko, ou `content` de plus de 100 000 caractères |
+| 413 | `PAYLOAD_TOO_LARGE` | corps de plus de 512 Ko, ou `content` de plus de 100 000 caractères |
 | 422 | `DOMAIN_BLOCKED` | URL d'un domaine interdit ou d'un de ses sous-domaines |
 | 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide |
 | 500 | `INTERNAL_ERROR` | erreur inattendue (journalisée côté serveur, message générique) |

@@ -34,13 +34,13 @@ Enregistrer un lien, retrouver ses cartes, les déplacer, les ranger et les supp
 - **Hôtes refusés (400)** : adresse IPv6 ou nom avec un souligné, car `cards_domain_format` ne les accepte pas.
 - **Longueur de l'URL mesurée après normalisation**, car l'encodage des accents l'allonge.
 - **`PATCH` en une seule requête SQL fixe** : `COALESCE` garde les champs absents. `category_id` a son propre indicateur, car `null` y veut dire « déclasser ».
+- **Corps limité à 512 Ko au lieu de 256** (décision du binôme, 15 décembre) : 100 000 caractères japonais font environ 300 Ko et étaient refusés à tort (413), contrairement à CA-4. Les tests ont été modifiés à la suite de cette décision (branche `A-03-limite-512ko`).
 - **Contrat précisé** dans [api.md](../api.md) : `issue: "invalid_value"`, `category_id: null` accepté à la création, hôtes refusés.
 
 ## Reste à faire / validations à reprendre
 
 - [ ] Fusionner A-01, puis A-02, puis cette branche.
 - [ ] Relecture par l'autre membre.
-- [ ] **À décider par le binôme : limite de 256 Ko par corps.** Problème observé : 100 000 caractères japonais (environ 300 Ko) donnent un 413. Résultat attendu selon CA-4 : accepté. 100 000 lettres accentuées passent. Proposition : 512 Ko dans `api.md`, `socle-api.md`, `src/app.ts` et `errors.test.ts`, puis refaire l'essai.
 - [ ] À la fusion, avec l'accord du binôme : mettre à jour `docs/CURRENTS.md`.
 
 ## Preuves de recette

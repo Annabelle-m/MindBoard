@@ -19,7 +19,7 @@ afterAll(async () => {
 
 const error = (code: string) => ({ error: { code, message: expect.any(String) } });
 const json = { 'content-type': 'application/json' };
-const LIMIT = 256 * 1024;
+const LIMIT = 512 * 1024;
 /** Corps JSON valide d'exactement `size` octets. */
 const bodyOf = (size: number) => JSON.stringify({ a: 'x'.repeat(size - '{"a":""}'.length) });
 
@@ -36,7 +36,7 @@ describe('format unique des erreurs', () => {
     expect(res.json()).toEqual(error('VALIDATION_ERROR'));
   });
 
-  it('CA-5 : un corps de 256 Ko passe, un octet de plus → 413', async () => {
+  it('CA-5 : un corps de 512 Ko passe, un octet de plus → 413', async () => {
     const accepted = await app.inject({ method: 'POST', url: '/test/echo', headers: json, payload: bodyOf(LIMIT) });
     expect(accepted.statusCode).toBe(200);
     const refused = await app.inject({ method: 'POST', url: '/test/echo', headers: json, payload: bodyOf(LIMIT + 1) });

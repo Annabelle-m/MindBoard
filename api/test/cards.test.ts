@@ -93,6 +93,8 @@ describe('POST /cards', () => {
 
   it('CA-4 : 100 000 caractères passent, un de plus → 413', async () => {
     await createCard(ana, { content: 'é'.repeat(100_000) });
+    // 3 octets par caractère : environ 300 Ko
+    await createCard(ana, { url: 'https://exemple.fr/japonais', content: '日'.repeat(100_000) });
     await expectRefused(
       () => ana.request('POST', '/cards', { ...article, url: 'https://exemple.fr/long', content: 'x'.repeat(100_001) }),
       413, 'PAYLOAD_TOO_LARGE');
