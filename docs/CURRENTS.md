@@ -2,9 +2,9 @@
 
 <!-- Vue d'ensemble, mise à jour par le binôme à la fin d'une tâche, dans la branche de la tâche, juste avant la fusion. Un agent ne modifie ce fichier que sur demande explicite. Le détail de chaque tâche vit dans docs/tasks/. -->
 
-Projet au démarrage : rien n'est encore utilisable côté utilisateur. Objectif : une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL.
+Le socle (lot 1) est en place : l'API et l'extension démarrent, et on peut créer un compte et se connecter. Objectif : une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL.
 
-Le projet a été redémarré le 15 décembre : la base du 14 décembre n'existe plus. Elle est recréée par la tâche [A-00](tasks/A-00-base-de-donnees.md) (en cours de relecture) : PostgreSQL démarre avec Docker Compose, crée le rôle `veille_api` et les 8 tables du [schéma relationnel](schema.md). Le lot 0 est bouclé ([lot-0-cadrage.md](tasks/lot-0-cadrage.md)) : décisions D-01 à D-06 retenues, specs dans [specs/](specs/), contrat d'API dans [api.md](api.md). Reste à créer les clés LLM (E-03).
+Le projet a été redémarré le 15 décembre : la base du 14 décembre n'existe plus. Elle est recréée par la tâche [A-00](tasks/A-00-base-de-donnees.md) (fusionnée) : PostgreSQL démarre avec Docker Compose, crée le rôle `veille_api` et les 8 tables du [schéma relationnel](schema.md). Le lot 0 est bouclé ([lot-0-cadrage.md](tasks/lot-0-cadrage.md)) : décisions D-01 à D-06 retenues, specs dans [specs/](specs/), contrat d'API dans [api.md](api.md). Reste à créer les clés LLM (E-03).
 
 Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), [backlog](BACKLOG.md), tâches dans [docs/tasks/](tasks/), README à écrire (E-04).
 
@@ -24,6 +24,15 @@ Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), 
 
 - **Contrôle du 15 décembre 2026 (PostgreSQL 17, environnement Linux de l'agent)** : recette A-00 passée (contraintes, droits de `veille_api`, transaction annulée, persistance). Détails et preuves dans [A-00](tasks/A-00-base-de-donnees.md).
 
+- **Lot 1 (socle), code fusionné dans `main` le 15 décembre** :
+  - API : configuration validée au démarrage, `GET /health`, erreurs et journaux sans donnée privée, inscription, connexion et routes protégées par JWT. Lancement et tests : [A-01](tasks/A-01-squelette-api.md).
+  - Extension : manifest unique pour Chrome et Firefox, module d'appel à l'API, formulaires de connexion et d'inscription, extraction du contenu des pages. Lancement et tests : [B-01](tasks/B-01-squelette-extension.md).
+  - Le `.env` doit contenir un `JWT_SECRET` d'au moins 32 caractères, sinon l'API refuse de démarrer.
+
+- **Contrôle du lot 1, 15 décembre 2026 (macOS, Node 26, PostgreSQL 17)** : les suites de tests de l'API et de l'extension passent. L'API, restée lancée pendant que le conteneur PostgreSQL était supprimé puis recréé, répond de nouveau sans redémarrage.
+
+- **Lot 1, reste à contrôler à la main** : charger l'extension dans Firefox et dans Chrome (B-01), refaire le parcours de connexion contre la vraie API (B-02), essayer l'extraction sur de vraies pages une fois B-04 faite (B-03), relire chacun les tâches de l'autre piste.
+
 - **Imprévus** : noter ici chaque événement aléatoire annoncé et la réponse choisie (E-07).
 
 ## Tâches
@@ -32,10 +41,19 @@ Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), 
 
 | Piste | Responsable |
 | --- | --- |
-| A — API et base | _à compléter_ |
-| B — Extension | _à compléter_ |
+| A — API et base | Annabelle |
+| B — Extension | Tom |
 
-Prochaines tâches : clés LLM (E-03), puis en parallèle A-01 (squelette de l'API) et B-01 (squelette de l'extension).
+Lot 1 — Socle :
+
+- [x] [A-00](tasks/A-00-base-de-donnees.md) · Base de données
+- [x] [A-01](tasks/A-01-squelette-api.md) · Squelette de l'API
+- [x] [A-02](tasks/A-02-authentification.md) · Authentification
+- [x] [B-01](tasks/B-01-squelette-extension.md) · Squelette de l'extension
+- [x] [B-02](tasks/B-02-connexion.md) · Connexion et inscription
+- [x] [B-03](tasks/B-03-extraction.md) · Extraction du contenu
+
+Prochaines tâches : lot 2 du backlog et clés LLM (E-03).
 
 ## TODO
 
