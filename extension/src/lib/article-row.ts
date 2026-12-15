@@ -8,7 +8,7 @@ import { icon, type IconName } from './icons';
 import type { Kind } from './page-support';
 import { cardLink } from './save-card';
 
-const KIND_ICONS: Record<Kind, IconName> = { article: 'doc', documentation: 'book', video: 'play', post: 'chat' };
+export const KIND_ICONS: Record<Kind, IconName> = { article: 'doc', documentation: 'book', video: 'play', post: 'chat' };
 export const GENERATION_ICONS: Record<GenerationKind, IconName> = { summary: 'doc', course: 'bolt' };
 
 const relative = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });

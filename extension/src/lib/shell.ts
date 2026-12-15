@@ -54,9 +54,12 @@ function accountBlock(user: User): HTMLElement[] {
 export async function mountShell(onSession: (user: User | null) => void = () => {}): Promise<void> {
   fillIcons();
   mountAddArticle();
+  const logo = el('img', 'logo');
+  logo.src = 'icons/icon-128.png';
+  logo.alt = ''; // décoratif : le nom est écrit à côté
   const session = el('div', 'nav-session'); // compte et déconnexion, seulement avec une session
   $('app-nav').replaceChildren(
-    link('home.html', 'brand', icon('logo'), el('span', 'label', 'MindBoard')),
+    link('home.html', 'brand', logo, el('span', 'label', 'MindBoard')),
     el('ul', 'nav-list', ...PAGES.map(navLink)),
     el('div', 'nav-account', el('ul', 'nav-list nav-settings', navLink(SETTINGS)), session));
   window.addEventListener(USER_UPDATED, (event) => session.replaceChildren(...accountBlock((event as CustomEvent<User>).detail)));

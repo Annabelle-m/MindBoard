@@ -16,6 +16,6 @@
 
 | Fichier | Usage |
 | --- | --- |
-| [docs/assets/logo-mindboard.png](docs/assets/logo-mindboard.png) | Logo sur fond transparent (README, documents) |
-| [docs/assets/icon-mindboard.png](docs/assets/icon-mindboard.png) | Icône d'application 512 px, source des icônes de l'extension |
-| `extension/static/icons/icon-{16,32,48,128}.png` | Icônes déclarées dans le manifest et favicon des pages de l'extension |
+| [docs/assets/logo-mindboard.png](docs/assets/logo-mindboard.png) | Logo sur fond transparent (README, documents), source des icônes de l'extension |
+| [docs/assets/icon-mindboard.png](docs/assets/icon-mindboard.png) | Variante sur fond orange, 512 px |
+| `extension/static/icons/icon-{16,32,48,128}.png` | Icônes déclarées dans le manifest, favicon et logo affiché dans le popup et les pages de l'extension |

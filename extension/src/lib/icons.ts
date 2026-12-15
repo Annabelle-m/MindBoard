@@ -1,6 +1,5 @@
 // Icônes de l'interface : tracés SVG sur une grille de 24 × 24, dessinés au trait.
 const ICONS = {
-  logo: 'M12 2.5l9.5 5-9.5 5-9.5-5zM2.5 12l9.5 5 9.5-5M2.5 16.5l9.5 5 9.5-5',
   home: 'M3.5 11L12 3.5l8.5 7.5V20.5h-6v-6h-5v6h-6z',
   bookmark: 'M6 3.5h12v17l-6-5-6 5z',
   board: 'M3.5 4.5h8v7h-8zM14.5 8.5h6v6h-6zM6.5 14.5h6v5h-6z',
@@ -27,6 +26,7 @@ const ICONS = {
   chat: 'M3.5 4.5h17v12h-9l-5 4v-4h-3z',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   eyeOff: 'M3 3l18 18M10.6 5.1A9.7 9.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.6 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.5 5-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  sparkles: 'M10 4l1.9 5.1L17 11l-5.1 1.9L10 18l-1.9-5.1L3 11l5.1-1.9zM18.5 2.5v4M16.5 4.5h4M18.5 17v4M16.5 19h4',
   plug: 'M9 3v5M15 3v5M6 8h12v3.5a6 6 0 0 1-12 0zM12 17.5V21',
 } as const;
 export type IconName = keyof typeof ICONS;

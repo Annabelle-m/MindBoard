@@ -2,10 +2,12 @@
 // avec jeton, enregistrement de la page courante (B-04), « Résumer » et « Cours » (B-08).
 import { api } from '../lib/api';
 import { authErrorMessage, login, logout, register, type User } from '../lib/auth';
-import type { Extracted, Kind } from '../lib/page-support';
+import { UnsupportedPageError, type Extracted, type Kind } from '../lib/page-support';
 import { extractTab } from '../lib/extract-tab';
 import type { GenerateRequest, GenerateResponse, GenerationKind } from '../lib/generate';
-import { fillIcons } from '../lib/icons';
+import { kindLabel } from '../lib/board';
+import { fillIcons, icon } from '../lib/icons';
+import { KIND_ICONS } from '../lib/article-row';
 import { mountPasswordToggles } from '../lib/password-field';
 import { cardLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
 import { getToken, onTokenChange } from '../lib/storage';
@@ -18,16 +20,22 @@ const loginForm = $<HTMLFormElement>('login-form');
 const registerForm = $<HTMLFormElement>('register-form');
 const welcome = $('welcome');
 const status = $('status');
+const unsupportedHelp = $('unsupported-help');
 const pageForm = $<HTMLFormElement>('page-form');
 const kindSelect = $<HTMLSelectElement>('page-kind');
 const categorySelect = $<HTMLSelectElement>('page-category');
 const saveButton = $<HTMLButtonElement>('save');
+const saveBlock = $('save-block');
+const details = $<HTMLDetailsElement>('page-details');
+const help = $('help');
+const helpToggle = $('help-toggle');
 const saveResult = $('save-result');
+const loading = $('loading');
 const generateButtons = [$<HTMLButtonElement>('summarize'), $<HTMLButtonElement>('course')];
 const generating = $('generating');
 let currentPage: Extracted | null = null;
 
-function say(message = '', kind: 'ok' | 'error' = 'error'): void {
+function say(message = '', kind: 'ok' | 'error' | 'muted' = 'error'): void {
   status.textContent = message; // textContent : jamais de HTML venant de l'API (popup CA-8)
   status.className = kind;
 }
@@ -46,6 +54,7 @@ async function render(token: string | null): Promise<void> {
     welcome.textContent = '';
     pageForm.hidden = true;
     saveResult.hidden = true;
+    unsupportedHelp.hidden = true;
     return;
   }
   // Vérifie le jeton : un 401 l'efface et onTokenChange ramène aux formulaires (auth CA-10).
@@ -65,10 +74,43 @@ async function targetTab(): Promise<chrome.tabs.Tab | undefined> {
   return (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
 }
 
+/** Icône et nom du type affichés sous le titre : ceux détectés, puis ceux choisis. */
+function showKind(): void {
+  const kind = kindSelect.value as Kind;
+  $('page-icon').replaceChildren(icon(KIND_ICONS[kind]));
+  $('page-kind-label').textContent = kindLabel(kind);
+}
+kindSelect.addEventListener('change', showKind);
+
+// Aide « ? » (popup CA-11) : ouverte au survol ; un clic la garde ouverte, un second la ferme.
+let helpPinned = false;
+let helpTimer: ReturnType<typeof setTimeout> | undefined;
+function showHelp(visible: boolean): void {
+  clearTimeout(helpTimer);
+  help.hidden = !visible;
+  helpToggle.setAttribute('aria-expanded', String(visible));
+}
+helpToggle.addEventListener('click', () => {
+  helpPinned = !helpPinned;
+  showHelp(helpPinned);
+});
+for (const element of [helpToggle, help]) {
+  element.addEventListener('pointerenter', () => showHelp(true));
+  // Court délai : le temps de passer du « ? » au texte de l'aide.
+  element.addEventListener('pointerleave', () => {
+    if (!helpPinned) helpTimer = setTimeout(() => showHelp(false), 200);
+  });
+}
+
 /** Extrait la page et charge les catégories ; en cas d'échec, seul le message s'affiche (CA-4). */
 async function loadPage(): Promise<void> {
   pageForm.hidden = true;
   saveResult.hidden = true;
+  saveBlock.hidden = false;
+  details.open = false;
+  details.classList.remove('saved');
+  unsupportedHelp.hidden = true;
+  loading.hidden = false;
   try {
     const tab = await targetTab();
     const [page, categories] = await Promise.all([extractTab(tab ?? {}), listCategories()]);
@@ -76,13 +118,19 @@ async function loadPage(): Promise<void> {
     $('page-title').textContent = page.title; // textContent : la page n'est pas fiable (popup CA-8)
     $('page-domain').textContent = new URL(page.url).hostname;
     kindSelect.value = page.kind;
+    showKind();
     categorySelect.length = 1; // garde « Sans catégorie »
     for (const c of categories) categorySelect.add(new Option(c.name, String(c.id)));
     saveButton.disabled = false;
     pageForm.hidden = false;
     await showPendingGeneration(page.url);
   } catch (e) {
-    say(saveErrorMessage(e));
+    // Page non prise en charge : rien n'est cassé, on l'annonce comme une information, avec la marche à suivre.
+    const unsupported = e instanceof UnsupportedPageError;
+    say(saveErrorMessage(e), unsupported ? 'muted' : 'error');
+    unsupportedHelp.hidden = !unsupported;
+  } finally {
+    loading.hidden = true;
   }
 }
 
@@ -132,6 +180,10 @@ for (const button of generateButtons) {
 function showResult(result: SaveResult): void {
   $('save-message').textContent = result.status === 'saved' ? 'Enregistré' : 'Déjà enregistrée';
   $<HTMLAnchorElement>('open-card').dataset.card = String(result.cardId);
+  saveBlock.hidden = true;
+  // Type et catégorie ne servent plus : le panneau ne montre que « Résumer » et « Cours » (popup CA-10).
+  details.classList.add('saved');
+  details.open = true;
   saveResult.hidden = false;
 }
 
@@ -143,7 +195,6 @@ pageForm.addEventListener('submit', async (event) => {
   try {
     const categoryId = categorySelect.value ? Number(categorySelect.value) : null;
     showResult(await saveCard(currentPage, { kind: kindSelect.value as Kind, categoryId }));
-    pageForm.hidden = true;
   } catch (e) {
     say(saveErrorMessage(e));
     saveButton.disabled = false;
@@ -201,7 +252,7 @@ $('show-login').addEventListener('click', (e) => { e.preventDefault(); toggleFor
 
 $('logout').addEventListener('click', () => void logout());
 
-for (const [button, page] of [['open-home', 'home.html'], ['open-whiteboard', 'whiteboard.html']]) {
+for (const [button, page] of [['open-home', 'home.html'], ['open-library', 'library.html'], ['open-whiteboard', 'whiteboard.html']]) {
   $(button).addEventListener('click', async () => {
     await chrome.tabs.create({ url: chrome.runtime.getURL(page) });
     window.close();

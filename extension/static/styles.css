@@ -88,7 +88,7 @@ dialog::backdrop { background: rgb(60 30 15 / 35%); }
 .app { display: grid; grid-template-columns: var(--nav-width) minmax(0, 1fr); }
 #app-nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2rem; padding: 2.25rem 1rem 1.5rem; border-right: 1px solid var(--border); background: url("waves.svg") bottom / 100% 150px no-repeat; }
 .brand { display: flex; align-items: center; gap: 0.85rem; padding: 0 0.9rem; font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text); text-decoration: none; }
-.brand .icon { width: 38px; height: 38px; color: #dd5307; stroke-width: 2; }
+.brand .logo { display: block; width: 38px; height: 38px; flex: none; }
 .nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .nav-item { display: flex; align-items: center; gap: 1.35rem; min-height: 54px; padding: 0.5rem 1.15rem; border-radius: 16px; color: var(--text); font-size: 1.05rem; font-weight: 500; text-decoration: none; }
 .nav-item .icon { width: 24px; height: 24px; }
@@ -242,16 +242,73 @@ button.danger-confirm:hover { background: #8f2e28; }
 .toggle-password .icon { width: 20px; height: 20px; }
 
 /* --- Popup --- */
-body.popup { width: 370px; min-height: 0; padding: 1.25rem; }
-.popup .brand { padding: 0; margin-bottom: 1.1rem; font-size: 1.35rem; }
-.popup .brand .icon { width: 32px; height: 32px; }
+/* La fenêtre du popup est dessinée par le navigateur, une extension ne peut pas l'arrondir :
+   c'est son contenu qui est arrondi, sur un fond teinté qui dégage les coins. */
+html:has(> body.popup) { background: #f8d9c9; }
+body.popup { width: 370px; min-height: 0; margin: 6px; padding: 1rem 1.1rem; border-radius: 20px; }
+.popup p { margin: 0; }
+.popup-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; }
+.popup .brand { padding: 0; gap: 0.6rem; font-size: 1.2rem; }
+.popup .brand .logo { width: 28px; height: 28px; }
 .popup h2 { font-size: 1.15rem; }
-.popup p { margin: 0.5rem 0; }
-.popup .page-title { font-weight: 600; margin: 0; overflow-wrap: anywhere; }
-.popup button { padding-inline: 0.95rem; }
-#page-domain { margin: 0; }
-#save-result { font-weight: 600; }
-.popup-footer { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.popup .stack > button { align-self: stretch; min-height: 46px; }
+.icon-link { display: grid; place-items: center; width: 38px; height: 38px; border-radius: var(--radius-control); color: var(--muted); font-size: 1.05rem; }
+.icon-link:hover { background: var(--accent-soft); color: var(--accent-text); }
+.page-card { display: flex; align-items: center; gap: 0.85rem; padding: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
+.page-card > div { min-width: 0; }
+.page-card .section-icon { width: 46px; height: 46px; border-radius: 14px; font-size: 1.25rem; }
+.popup .page-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.page-meta { display: flex; margin-top: 0.2rem; font-size: 0.87rem; }
+#page-domain { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#page-kind-label { flex: none; }
+#page-kind-label::before { content: "·"; margin: 0 0.4rem; }
+#save-block { position: relative; }
+.save-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.85rem; }
+#save { flex: 1; min-height: 50px; border-radius: 14px; font-size: 1.05rem; }
+#help-toggle { flex: none; width: 26px; min-height: 26px; padding: 0; border-color: #dccfc8; border-radius: 50%; color: var(--muted); font-size: 0.87rem; line-height: 1; }
+#help-toggle:is(:hover, [aria-expanded="true"]) { background: var(--accent-pale); border-color: var(--accent); color: var(--accent-text); }
+/* Posée par-dessus la suite : rien ne bouge quand elle s'ouvre au survol. */
+#help { position: absolute; z-index: 2; inset: calc(100% + 0.4rem) 0 auto; display: grid; gap: 0.5rem; padding: 0.8rem 0.9rem; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 32px rgb(80 40 20 / 22%); font-size: 0.87rem; line-height: 1.45; }
+/* Panneau IA replié à l'ouverture : type, catégorie et génération. */
+#page-details { margin-top: 0.75rem; background: linear-gradient(135deg, var(--accent-soft), var(--surface) 70%); border: 1px solid #f6cdb5; border-radius: 18px; box-shadow: var(--shadow); }
+#page-details > :not(summary) { margin-inline: 0.85rem; }
+#page-details summary { display: flex; align-items: center; gap: 0.8rem; padding: 0.75rem 0.85rem; border-radius: 17px; font-weight: 650; line-height: 1.3; cursor: pointer; list-style: none; }
+#page-details summary::-webkit-details-marker { display: none; }
+#page-details summary:hover { background: var(--accent-soft); }
+#page-details summary small { display: block; margin-top: 0.1rem; color: var(--muted); font-size: 0.82rem; font-weight: 400; }
+.ai-icon { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #f0813f, var(--accent)); color: #fff; font-size: 1.1rem; }
+#page-details summary [data-icon="chevron"] { margin-left: auto; color: var(--accent-text); }
+#page-details summary [data-icon="chevron"] .icon { width: 16px; height: 16px; stroke-width: 2.4; transform: rotate(90deg); }
+#page-details[open] summary [data-icon="chevron"] .icon { transform: rotate(-90deg); }
+/* Page enregistrée : il ne reste que « Résumer » et « Cours », sans cadre. */
+#page-details.saved { border: none; background: none; box-shadow: none; }
+#page-details.saved > :not(summary) { margin-inline: 0; }
+#page-details.saved > :is(summary, .choices-title, .page-choices) { display: none; }
+.page-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin-top: 0.4rem; }
+.page-choices > div { min-width: 0; }
+.page-choices label { font-size: 0.87rem; }
+.page-choices select { padding-inline: 0.6rem; border-color: #dccfc8; text-overflow: ellipsis; }
+.popup #save-result { display: flex; align-items: center; gap: 0.6rem; min-height: 50px; margin-top: 0.85rem; border-color: transparent; border-radius: 14px; background: var(--success-pale); color: var(--success); font-weight: 600; }
+#open-card { margin-left: auto; color: inherit; }
+#page-form h2 { margin-block: 0.9rem 0.5rem; font-size: 0.87rem; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.ai-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin-bottom: 0.85rem; }
+.ai-actions .icon { color: var(--accent-text); }
+.popup #generating { margin-top: 0.75rem; align-items: flex-start; font-size: 0.9rem; }
+.popup #generating .spinner { margin-top: 0.25rem; }
+#page-form .choices-title { margin-top: 0.35rem; }
+.popup #loading { justify-content: center; padding: 2rem 0; background: none; border: none; }
+.popup #status:not(:empty) { margin-bottom: 0.85rem; }
+/* Information, pas erreur : la page ne peut pas être lue, la consigne suit. */
+.popup #status.muted:not(:empty) { margin: 0; padding: 0; border: none; background: none; color: var(--text); font-weight: 600; }
+#unsupported-help { margin-top: 0.4rem; font-size: 0.93rem; color: var(--muted); }
+#popup-footer { margin-top: 0.75rem; padding-top: 0.4rem; border-top: 1px solid var(--border); }
+.popup-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+.popup-nav button { flex-direction: column; gap: 0.25rem; padding: 0.55rem 0.2rem; border: none; background: none; font-size: 0.85rem; font-weight: 500; }
+.popup-nav button:hover { background: var(--accent-soft); color: var(--accent-text); }
+.popup-account { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.1rem; font-size: 0.82rem; }
+#welcome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.popup #logout { flex: none; min-height: 32px; padding: 0.2rem 0.5rem; border: none; background: none; color: var(--muted); font-size: inherit; }
+.popup #logout:hover { background: var(--accent-soft); color: var(--accent-text); }
 
 /* --- Paramètres --- */
 .settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; align-items: stretch; }

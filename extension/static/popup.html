@@ -8,7 +8,13 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="popup">
-  <h1 class="brand"><span data-icon="logo"></span>MindBoard</h1>
+  <header class="popup-header">
+    <h1 class="brand"><img class="logo" src="icons/icon-128.png" alt="">MindBoard</h1>
+    <a href="#" class="open-options icon-link" aria-label="Options" title="Options"><span data-icon="settings"></span></a>
+  </header>
+
+  <p id="status" role="status"></p>
+  <p id="unsupported-help" hidden>Pour enregistrer un lien, ouvrez un article, une vidéo ou un post dans un onglet, puis rouvrez MindBoard. Les pages internes du navigateur et les PDF ne sont pas pris en charge.</p>
 
   <section id="login-view" hidden>
     <form id="login-form" class="stack">
@@ -37,36 +43,67 @@
   </section>
 
   <section id="main-view" hidden>
-    <p id="welcome" class="muted"></p>
-    <form id="page-form" class="stack" hidden>
-      <p id="page-title" class="page-title"></p>
-      <p id="page-domain" class="muted"></p>
-      <label for="page-kind">Type</label>
-      <select id="page-kind">
-        <option value="article">Article</option>
-        <option value="documentation">Documentation</option>
-        <option value="video">Vidéo</option>
-        <option value="post">Post</option>
-      </select>
-      <label for="page-category">Catégorie</label>
-      <select id="page-category"><option value="">Sans catégorie</option></select>
-      <div class="actions">
-        <button id="save" type="submit" class="primary">Enregistrer</button>
-        <button id="summarize" type="button" data-kind="summary">Résumer</button>
-        <button id="course" type="button" data-kind="course">Cours</button>
+    <p id="loading" class="generating" role="status" hidden><span class="spinner" aria-hidden="true"></span>Lecture de la page…</p>
+    <form id="page-form" hidden>
+      <div class="page-card">
+        <span id="page-icon" class="section-icon" data-icon="doc"></span>
+        <div>
+          <p id="page-title" class="page-title"></p>
+          <p class="page-meta muted"><span id="page-domain"></span><span id="page-kind-label"></span></p>
+        </div>
       </div>
+      <div id="save-block">
+        <div class="save-row">
+          <button id="save" type="submit" class="primary"><span data-icon="bookmark"></span>Enregistrer le lien</button>
+          <button id="help-toggle" type="button" aria-label="Aide" aria-expanded="false" aria-controls="help">?</button>
+        </div>
+        <div id="help" hidden>
+          <p><strong>Enregistrer le lien</strong> ajoute la page au whiteboard en un clic, avec le type détecté et sans catégorie.</p>
+          <p><strong>Type et catégorie</strong> : choisissez-les dans « Générer un résumé ou un cours » avant d'enregistrer. Les catégories se créent dans le whiteboard.</p>
+          <p><strong>Résumer</strong> et <strong>Cours</strong> enregistrent aussi la page, puis ouvrent le texte rédigé par l'IA.</p>
+        </div>
+      </div>
+      <p id="save-result" role="status" hidden><span data-icon="check"></span><span id="save-message"></span><a href="#" id="open-card">Ouvrir la carte</a></p>
+      <details id="page-details">
+        <summary><span class="ai-icon" data-icon="sparkles"></span><span>Générer un résumé ou un cours<small>Type et catégorie au choix</small></span><span data-icon="chevron"></span></summary>
+        <h2 class="choices-title">Choisir le type et la catégorie</h2>
+        <div class="page-choices">
+          <div>
+            <label for="page-kind">Type</label>
+            <select id="page-kind">
+              <option value="article">Article</option>
+              <option value="documentation">Documentation</option>
+              <option value="video">Vidéo</option>
+              <option value="post">Post</option>
+            </select>
+          </div>
+          <div>
+            <label for="page-category">Catégorie</label>
+            <select id="page-category"><option value="">Sans catégorie</option></select>
+          </div>
+        </div>
+        <h2>Générer avec l'IA</h2>
+        <div class="ai-actions">
+          <button id="summarize" type="button" data-kind="summary"><span data-icon="doc"></span>Résumer</button>
+          <button id="course" type="button" data-kind="course"><span data-icon="book"></span>Cours</button>
+        </div>
+      </details>
       <p id="generating" class="generating" hidden><span class="spinner" aria-hidden="true"></span><span id="generating-text"></span></p>
     </form>
-    <p id="save-result" hidden><span id="save-message"></span> <a href="#" id="open-card">Ouvrir la carte</a></p>
-    <div class="actions popup-footer">
-      <button id="open-home" type="button">Accueil</button>
-      <button id="open-whiteboard" type="button">Ouvrir le whiteboard</button>
-      <button id="logout" type="button">Déconnexion</button>
-    </div>
+
+    <footer id="popup-footer">
+      <nav class="popup-nav" aria-label="MindBoard">
+        <button id="open-home" type="button"><span data-icon="home"></span>Accueil</button>
+        <button id="open-library" type="button"><span data-icon="bookmark"></span>Bibliothèque</button>
+        <button id="open-whiteboard" type="button"><span data-icon="board"></span>Whiteboard</button>
+      </nav>
+      <div class="popup-account">
+        <p id="welcome" class="muted"></p>
+        <button id="logout" type="button">Déconnexion</button>
+      </div>
+    </footer>
   </section>
 
-  <p id="status" role="status"></p>
-  <p><a href="#" class="open-options">Options</a></p>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

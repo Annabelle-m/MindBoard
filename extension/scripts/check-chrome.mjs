@@ -192,6 +192,48 @@ try {
     && (await save.inputValue('#page-kind')) === 'article' && (await save.textContent('#page-domain')) === 'localhost');
   check('B-04 popup : catégories proposées', (await save.locator('#page-category option').allTextContents()).includes(category.name));
   await shot(save, 'popup-enregistrer');
+  const logoLoaded = (tab) => tab.$eval('.brand img', (img) => img.complete && img.naturalWidth === 128);
+  await whiteboard.waitForSelector('#app-nav .brand img', { state: 'attached', timeout: 5000 });
+  check('logo MindBoard chargé dans le popup et dans la navigation des pages', (await logoLoaded(save)) && (await logoLoaded(whiteboard)));
+  // popup CA-9 : un seul clic, sans rien choisir. La carte est ensuite supprimée pour la suite du parcours.
+  check('popup CA-9 : type et catégorie repliés à l\'ouverture', !(await save.isVisible('#page-kind')) && !(await save.isVisible('#page-category')));
+  check('popup CA-9 : « Résumer » et « Cours » repliés dans le même panneau', !(await save.isVisible('#summarize')) && !(await save.isVisible('#course')));
+  const helpState = async () => [await save.isVisible('#help'), await save.getAttribute('#help-toggle', 'aria-expanded')].join();
+  const helpStates = [await helpState()];
+  await save.click('#help-toggle', { timeout: 5000 });
+  helpStates.push(await helpState());
+  await shot(save, 'popup-aide');
+  await save.click('#help-toggle');
+  helpStates.push(await helpState());
+  check('popup CA-11 : « ? » affiche puis masque l\'aide au clic', helpStates.join(' ') === 'false,false true,true false,false');
+  await save.hover('#page-title');
+  await save.hover('#help-toggle');
+  const hovered = await helpState();
+  // Le popup prend la hauteur de son contenu : l'aide, posée par-dessus, ne doit pas en sortir.
+  check('popup CA-11 : l\'aide tient dans la hauteur du popup', await save.evaluate(() =>
+    document.getElementById('help').getBoundingClientRect().bottom <= document.querySelector('.popup-account').getBoundingClientRect().bottom));
+  await save.hover('#help');
+  await save.waitForTimeout(400);
+  const overHelp = await helpState();
+  await save.hover('#page-title');
+  await save.waitForTimeout(400);
+  check('popup CA-11 : l\'aide s\'ouvre au survol, reste lisible, puis se referme quand la souris s\'éloigne',
+    [hovered, overHelp, await helpState()].join(' ') === 'true,true true,true false,false');
+  const quick = await open(id, 'popup', `?tabId=${tabId}`);
+  await quick.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
+  await quick.click('#save');
+  await quick.waitForSelector('#save-result:not([hidden])', { timeout: 5000 });
+  const quickId = Number(await quick.getAttribute('#open-card', 'data-card'));
+  const quickCard = (await apiCall(popup, 'GET', `/cards/${quickId}`)).body.card;
+  check('popup CA-9 : un clic enregistre le lien, type détecté et sans catégorie',
+    quickCard.url === 'http://localhost:8081/2026/index-postgresql' && quickCard.kind === 'article' && quickCard.category_id === null);
+  check('popup CA-10 : après l\'enregistrement, confirmation à la place du bouton, « Résumer » et « Cours » toujours proposés',
+    !(await quick.isVisible('#save')) && (await quick.isVisible('#open-card')) && (await quick.isVisible('#summarize')) && (await quick.isVisible('#course')) && !(await quick.isVisible('#page-kind')) && (await quick.isEnabled('#summarize')) && (await quick.isEnabled('#course')));
+  await apiCall(popup, 'DELETE', `/cards/${quickId}`);
+  await save.click('#page-details summary');
+  check('popup CA-9 : le panneau déplié montre type, catégorie, « Résumer » et « Cours »',
+    (await Promise.all(['#page-kind', '#page-category', '#summarize', '#course'].map((s) => save.isVisible(s)))).every(Boolean));
+  await shot(save, 'popup-choix');
   await save.selectOption('#page-kind', 'documentation');
   await save.selectOption('#page-category', String(category.id));
   await save.click('#save');
@@ -221,6 +263,10 @@ try {
   const unsupported = await open(id, 'popup', `?tabId=${blankId}`);
   check('B-04 popup CA-4 : page non prise en charge', await statusIs(unsupported, "Page non prise en charge : impossible d'en lire le contenu.")
     && !(await unsupported.isVisible('#page-form')));
+  check('B-04 popup CA-4 : page non prise en charge → consigne affichée, message neutre et non en erreur',
+    (await unsupported.isVisible('#unsupported-help')) && (await unsupported.getAttribute('#status', 'class')) === 'muted');
+  await shot(unsupported, 'popup-non-pris-en-charge');
+  check('B-04 popup CA-4 : pas de consigne sur une page prise en charge', !(await again.isVisible('#unsupported-help')));
 
   // B-05 : whiteboard.
   const second = (await apiCall(popup, 'POST', '/cards', {
@@ -341,6 +387,7 @@ try {
   const gen = await open(id, 'popup', `?tabId=${tabId}`);
   await gen.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
   const opened = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id='), timeout: 120_000 });
+  await gen.click('#page-details summary');
   await gen.click('#summarize');
   // Pendant l'attente : indicateur, boutons désactivés ; un clic forcé de plus n'envoie rien.
   const waiting = (await gen.isVisible('#generating')) && (await gen.isDisabled('#summarize')) && (await gen.isDisabled('#course')) && (await gen.isDisabled('#save'));
@@ -348,6 +395,7 @@ try {
   const again2 = await open(id, 'popup', `?tabId=${tabId}`);
   await again2.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
   const stillBusy = (await again2.isVisible('#generating')) && (await again2.isDisabled('#course'));
+  await shot(again2, 'popup-generation');
   check('B-08 CA-6 pendant la génération : indicateur et boutons désactivés, aussi dans un popup rouvert', waiting && stillBusy);
   const genPage = await opened;
   await genPage.waitForSelector('#generation:not([hidden])', { timeout: 10_000 });
@@ -388,6 +436,7 @@ try {
   const gen2 = await open(id, 'popup', `?tabId=${tabId}`);
   await gen2.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
   const opened2 = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id=') && p !== genPage, timeout: 120_000 });
+  await gen2.click('#page-details summary');
   await gen2.click('#course');
   const course = await opened2;
   const courseId = Number(new URL(course.url()).searchParams.get('id'));
@@ -415,6 +464,7 @@ try {
   const downId = await popup.evaluate(async () => (await chrome.tabs.query({ url: 'http://localhost/*' })).find((t) => t.url.includes('llm-indisponible'))?.id);
   const down = await open(id, 'popup', `?tabId=${downId}`);
   await down.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
+  await down.click('#page-details summary');
   await down.click('#summarize');
   check('B-08 CA-7 503 : message dédié, boutons réactivés',
     await statusIs(down, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000).then(async (ok) => ok && !(await down.isDisabled('#summarize')) && !(await down.isVisible('#generating'))));
