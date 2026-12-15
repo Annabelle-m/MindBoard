@@ -226,7 +226,7 @@ a.badge:hover { text-decoration: underline; }
 .profile-avatar { display: grid; place-items: center; width: 200px; height: 200px; flex: none; border-radius: 50%; background: linear-gradient(135deg, #ffc5a3, #fdeae0); color: var(--accent-text); font-size: 5rem; font-weight: 700; letter-spacing: -0.02em; }
 .profile-fields { flex: 1; min-width: 0; max-width: 560px; padding-left: 2.5rem; border-left: 1px solid #e8dcd6; }
 .profile-fields h2, .panel.stack h2 { margin-bottom: 0.35rem; }
-.panel.stack { max-width: 760px; }
+#content > .panel { max-width: 960px; }
 .panel .stack, .panel.stack { gap: 0.35rem; }
 .panel.stack > p, .panel.stack .stack > p { margin: 0 0 0.35rem; }
 .panel.stack .actions { margin-top: 0.5rem; }
