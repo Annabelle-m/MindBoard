@@ -4,6 +4,7 @@ import { filterArticles, listArticles, pendingArticles, pickFavorites, type Arti
 import type { User } from '../lib/auth';
 import { boardErrorMessage, type Category } from '../lib/board';
 import { categoryPanel } from '../lib/category-panel';
+import { askCourseLevel } from '../lib/course-level';
 import { $, el, link, say } from '../lib/dom';
 import { generationLink, type GenerationKind } from '../lib/generate';
 import { generateFromCards, generationKindLabel, generationsErrorMessage } from '../lib/generations';
@@ -70,11 +71,13 @@ function generateActions(article: Article): HTMLElement[] {
 /** Succès : la carte quitte le fil. Échec : elle y reste, prête à un nouvel essai (CA-4). */
 async function generate(article: Article, kind: GenerationKind): Promise<void> {
   if (generating.has(article.id)) return;
+  const level = kind === 'course' ? await askCourseLevel() : undefined;
+  if (level === null) return; // fenêtre fermée sans choisir
   generating.add(article.id);
   say();
   renderQueue();
   try {
-    const id = await generateFromCards(kind, [article.id]);
+    const id = await generateFromCards(kind, [article.id], level);
     article.generations[kind] = id;
     say(`${generationKindLabel(kind)} prêt. `, 'ok', link(generationLink(id), '', 'Ouvrir'));
   } catch (e) {

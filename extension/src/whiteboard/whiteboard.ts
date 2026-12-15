@@ -8,6 +8,7 @@ import { thumbnail } from '../lib/article-row';
 import { forgetImage, imagesFor } from '../lib/card-images';
 import { nextColor } from '../lib/category-colors';
 import { shownIcon } from '../lib/category-icons';
+import { askCourseLevel } from '../lib/course-level';
 import { icon } from '../lib/icons';
 import { listCategories } from '../lib/save-card';
 import {
@@ -223,11 +224,13 @@ function renderSelection(): void {
 /** Résumé ou cours de plusieurs cartes, ou de la carte ouverte (CA-15 : attente, boutons désactivés, message en cas de 503). */
 async function generate(kind: GenerationKind, cardIds: number[]): Promise<void> {
   if (generating || cardIds.length === 0) return;
+  const level = kind === 'course' ? await askCourseLevel() : undefined;
+  if (level === null) return; // fenêtre fermée sans choisir
   generating = true;
   say();
   renderSelection();
   try {
-    const id = await generateFromCards(kind, cardIds);
+    const id = await generateFromCards(kind, cardIds, level);
     picked = picked.filter((cardId) => !cardIds.includes(cardId));
     generationsFor = null; // la liste du détail sera relue avec la nouvelle génération
     await chrome.tabs.create({ url: chrome.runtime.getURL(generationLink(id)) });

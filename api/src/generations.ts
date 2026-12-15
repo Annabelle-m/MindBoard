@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { isViolation } from './db.ts';
 import { ApiError } from './errors.ts';
 import { loadUserProvider } from './llm-keys.ts';
-import { generate, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
+import { COURSE_LEVELS, generate, type CourseLevel, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
 import { id, idParams, parse, pathId } from './validation.ts';
 
 /** Génération telle que l'API la renvoie dans une liste. */
@@ -20,10 +20,22 @@ const GENERATION_COLUMNS = 'id, kind, title, provider, model, created_at';
 
 const createBody = z.strictObject({
   kind: z.enum(['summary', 'course']),
+  level: z.enum(COURSE_LEVELS).optional(),
   card_ids: z.array(id).min(1).max(10).superRefine((ids, context) => {
     if (new Set(ids).size !== ids.length) context.addIssue({ code: 'custom', params: { issue: 'invalid_value' } });
   }),
+}).superRefine(({ kind, level }, context) => {
+  if (level && kind !== 'course') context.addIssue({ code: 'custom', path: ['level'], params: { issue: 'invalid_value' } });
 });
+
+const LEVEL_LABELS: Record<CourseLevel, string> = { beginner: 'débutant', experienced: 'expérimenté', expert: 'expert' };
+
+/** Le niveau est rappelé dans le titre, pour distinguer deux cours sur les mêmes cartes (CA-29). */
+function titleWithLevel(title: string, level: CourseLevel): string {
+  const suffix = ` (niveau ${LEVEL_LABELS[level]})`;
+  const max = 300 - suffix.length; // limite de generations.title
+  return (title.length > max ? `${title.slice(0, max - 1).toWellFormed().trimEnd()}…` : title) + suffix;
+}
 const listQuery = z.strictObject({ card_id: pathId.optional() });
 
 const generationNotFound = () => new ApiError(404, 'NOT_FOUND', 'Résumé ou cours introuvable.');
@@ -40,14 +52,16 @@ interface GenerationOptions {
 /** Routes des résumés et des cours, à déclarer dans le bloc protégé. Chaque requête SQL est filtrée par user_id. */
 export function generationRoutes(app: FastifyInstance, { pool, encryptionKey, llmProviders }: GenerationOptions) {
   app.post('/generations', async (request, reply) => {
-    const { kind, card_ids: cardIds } = parse(createBody, request.body);
+    const { kind, level, card_ids: cardIds } = parse(createBody, request.body);
     const userId = request.user.id;
     const sources = await loadCards(pool, userId, cardIds);
     const userProvider = await loadUserProvider({ pool, encryptionKey }, userId, request.log);
 
     // L'appel au LLM peut durer plusieurs dizaines de secondes : il se fait avant la transaction,
     // pour ne garder ni verrou ni connexion à la base pendant l'attente.
-    const generated = await generate({ kind, sources, providers: [...userProvider, ...llmProviders], log: request.log });
+    const generated = await generate({ kind, level, sources, providers: [...userProvider, ...llmProviders], log: request.log });
+
+    if (level) generated.title = titleWithLevel(generated.title, level);
 
     let generationId: number;
     try {

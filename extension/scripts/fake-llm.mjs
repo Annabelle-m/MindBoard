@@ -25,6 +25,8 @@ createServer(async (req, res) => {
       { title: 'À retenir', content: '- Index partiels\n- Index composites' },
       // Réponse hostile : l'extension doit assainir le Markdown (B-09).
       { title: 'Pièges', content: 'Voir la [documentation](https://www.postgresql.org/docs/). <img src="http://localhost:8081/pixel" onerror="document.title=2"> [lien piégé](javascript:document.title=1) <script>document.title="piégé"</script>' },
+      // Phases exigées d'un cours avec un niveau
+      ...(raw.includes('Niveau : ') ? ['Mise en situation : un cas', 'Exercices', 'Corrigés'].map((title) => ({ title, content: `Contenu : ${title}.` })) : []),
     ],
   };
   res.writeHead(200, { 'Content-Type': 'application/json' });

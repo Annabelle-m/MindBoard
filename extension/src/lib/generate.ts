@@ -3,6 +3,7 @@
 // pour continuer si l'utilisateur ferme le popup, et ouvre le résultat dans un onglet à la fin.
 import { api, ApiError } from './api';
 import type { Extracted, Kind } from './page-support';
+import type { CourseLevel } from './course-level';
 import { saveCard, saveErrorMessage } from './save-card';
 
 export type GenerationKind = 'summary' | 'course';
@@ -10,6 +11,8 @@ export type GenerationKind = 'summary' | 'course';
 export interface GenerateRequest {
   page: Extracted;
   kind: GenerationKind;
+  /** Niveau choisi, pour un cours. */
+  level?: CourseLevel;
   /** Type de carte choisi dans le popup, utilisé si la page n'est pas encore enregistrée. */
   cardKind: Kind;
   categoryId: number | null;
@@ -22,13 +25,13 @@ export type GenerateResponse =
 
 export async function generateFromPage(
   page: Extracted,
-  choice: { kind: GenerationKind; cardKind: Kind; categoryId: number | null },
+  choice: { kind: GenerationKind; level?: CourseLevel; cardKind: Kind; categoryId: number | null },
 ): Promise<{ generationId: number; cardId: number }> {
   // Page nouvelle : carte créée ; page déjà enregistrée (409) : carte existante (popup CA-5).
   const { cardId } = await saveCard(page, { kind: choice.cardKind, categoryId: choice.categoryId });
   const { generation } = await api<{ generation: { id: number } }>('/generations', {
     method: 'POST',
-    body: { kind: choice.kind, card_ids: [cardId] },
+    body: { kind: choice.kind, ...(choice.level && { level: choice.level }), card_ids: [cardId] },
   });
   return { generationId: generation.id, cardId };
 }

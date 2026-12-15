@@ -38,8 +38,45 @@ function sectionBlock(section: Generation['sections'][number]): HTMLElement {
   const body = document.createElement('div');
   body.className = 'markdown';
   body.append(renderMarkdown(section.content));
-  block.append(h2, body);
+  if (!/^corrigés?\b/i.test(section.title)) {
+    block.append(h2, body);
+    return block;
+  }
+  // Corrigés repliés : on cherche d'abord (CA-31)
+  const details = document.createElement('details');
+  details.className = 'answers';
+  const summary = document.createElement('summary');
+  const hint = document.createElement('span');
+  hint.textContent = 'Cherchez d\'abord, puis cliquez pour comparer.';
+  summary.append(h2, hint);
+  details.append(summary, body);
+  block.append(details);
   return block;
+}
+
+/** Les trois temps d'un cours, avec un lien vers le début de chacun. Absents d'un ancien cours : rien ne s'affiche. */
+function renderSteps(sections: Generation['sections']): void {
+  const starts = [
+    ['Comprendre', 'Explications', 0],
+    ['Appliquer', 'Mise en situation', sections.findIndex((s) => /mise en situation/i.test(s.title))],
+    ['S\'exercer', 'Exercices corrigés', sections.findIndex((s) => /^exercices?\b/i.test(s.title))],
+  ] as const;
+  if (starts.some(([, , index]) => index < 0)) return;
+  $('course-steps').replaceChildren(...starts.map(([name, detail, index]) => {
+    const target = $('sections').children[index]!;
+    target.id = `etape-${index}`;
+    const link = document.createElement('a');
+    link.href = `#etape-${index}`;
+    const strong = document.createElement('strong');
+    strong.textContent = name;
+    const span = document.createElement('span');
+    span.textContent = detail;
+    link.append(strong, span);
+    const li = document.createElement('li');
+    li.append(link);
+    return li;
+  }));
+  $('course-steps').hidden = false;
 }
 
 void mountShell();
@@ -57,6 +94,7 @@ try {
   $('sources').replaceChildren(...generation.sources.map(sourceItem));
   $('sources-empty').hidden = generation.sources.length > 0;
   $('sections').replaceChildren(...generation.sections.map(sectionBlock));
+  if (generation.kind === 'course') renderSteps(generation.sections);
   $('generation').hidden = false;
 } catch (e) {
   $('status').textContent = e instanceof ApiError && e.status === 401

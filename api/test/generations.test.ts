@@ -241,3 +241,33 @@ describe('consultation et suppression', () => {
     expect(res.json()).toEqual({ generation: { ...generation, sources: [{ position: 1, ...asSource(b) }] } });
   });
 });
+
+describe('niveau d’un cours', () => {
+  const full = ['Objectifs', 'Explication', 'Mise en situation', 'Exercices', 'Corrigés'].map((title) => ({ title, content: 'x' }));
+
+  it.each([['beginner', 'débutant'], ['experienced', 'expérimenté'], ['expert', 'expert']])('CA-29 : %s est rappelé dans le titre', async (level, label) => {
+    llm.replies.gemini = { text: JSON.stringify({ title: 'Les index', sections: full }) };
+    const { id } = await createCard(ana, 'niveau');
+    const res = await ana.request('POST', '/generations', { kind: 'course', level, card_ids: [id] });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().generation.title).toBe(`Les index (niveau ${label})`);
+  });
+
+  it('CA-29 : un titre très long reste dans la limite de la base', async () => {
+    llm.replies.gemini = { text: JSON.stringify({ title: 'x'.repeat(300), sections: full }) };
+    const { id } = await createCard(ana, 'long');
+    const res = await ana.request('POST', '/generations', { kind: 'course', level: 'expert', card_ids: [id] });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().generation.title).toMatch(/^x+… \(niveau expert\)$/);
+    expect(res.json().generation.title.length).toBeLessThanOrEqual(300);
+  });
+
+  it.each([{ kind: 'course', level: 'genius' }, { kind: 'summary', level: 'expert' }])('CA-26 : %o → 400, sans appel au LLM', async (body) => {
+    const { id } = await createCard(ana, 'refus');
+    const res = await ana.request('POST', '/generations', { ...body, card_ids: [id] });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.details).toEqual([expect.objectContaining({ field: 'level' })]);
+    expect(llm.requests).toEqual([]);
+    expect(await countRows()).toEqual(NOTHING);
+  });
+});

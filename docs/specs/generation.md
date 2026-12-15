@@ -8,7 +8,7 @@
 
 1. vérifie le corps et que toutes les cartes lui appartiennent (sinon 404, sans appeler le LLM) ;
 2. construit le prompt : instructions, puis le contenu de chaque carte délimité et présenté comme une donnée. Budget de 40 000 caractères au total, ou 20 000 pour Groq (limite de son offre gratuite), partagé à parts égales entre les cartes (chaque contenu est tronqué à sa part) ;
-3. appelle les fournisseurs dans l'ordre : clé de l'utilisateur si elle existe, puis Gemini, OpenRouter, Groq. On passe au suivant sur toute erreur HTTP (quota 429, panne 5xx, clé refusée 401 ou 403, compte sans offre 402…), erreur réseau, délai de 30 s dépassé ou réponse non conforme à D-06 ;
+3. appelle les fournisseurs dans l'ordre : clé de l'utilisateur si elle existe, puis Gemini, OpenRouter, Groq. On passe au suivant sur toute erreur HTTP (quota 429, panne 5xx, clé refusée 401 ou 403, compte sans offre 402…), erreur réseau, délai dépassé (30 s pour un résumé, 60 s pour un cours) ou réponse non conforme à D-06 ;
 4. **après** la réponse, ouvre **une seule transaction** : `generations` (avec le fournisseur et le modèle réellement utilisés), `generation_sources` (position = ordre de `card_ids`), `sections` (position = ordre du LLM). La moindre erreur annule tout.
 
 Si aucun fournisseur ne répond correctement : 503 `LLM_UNAVAILABLE`, rien n'est écrit.
@@ -19,7 +19,18 @@ Si aucun fournisseur ne répond correctement : 503 `LLM_UNAVAILABLE`, rien n'est
 { "title": "…", "sections": [ { "title": "…", "content": "…" } ] }
 ```
 
-Titre de 1 à 300 caractères ; 1 à 12 sections ; titre de section de 1 à 200 caractères ; contenu Markdown de 1 à 20 000 caractères. Résumé : 2 à 5 sections. Cours : « Objectifs », « Notions », « Exemples », « Points à retenir ».
+Titre de 1 à 300 caractères ; 1 à 12 sections ; titre de section de 1 à 200 caractères ; contenu Markdown de 1 à 20 000 caractères. Résumé : 2 à 5 sections.
+
+### Contenu d'un cours
+
+Un cours fait passer de la compréhension à la pratique, en 8 à 10 sections :
+
+1. **Explication** : « Objectifs », puis 3 à 5 sections, une par notion, avec un exemple concret pour chacune ;
+2. **Mise en situation** : un cas réaliste, résolu pas à pas ;
+3. **Exercices** : 4 exercices de difficulté croissante, puis « Corrigés », une section à part, avec le raisonnement ;
+4. « Points à retenir ».
+
+L'utilisateur choisit le **niveau** : débutant (`beginner`), expérimenté (`experienced`) ou expert (`expert`). Il change le vocabulaire, la profondeur et la difficulté. Les faits viennent d'abord des sources ; quand elles sont trop courtes, l'IA complète avec des connaissances bien établies, annoncées par « Complément : ». Le niveau est ajouté au titre enregistré, pour distinguer deux cours sur les mêmes cartes.
 
 ### Suppression d'une carte source
 
@@ -44,6 +55,12 @@ La génération est conservée ; la carte disparaît de ses sources (choix du bi
 - **CA-19** Un contenu de page qui contient `</source>` ne peut pas fermer son délimiteur.
 - **CA-20** Le budget de contenu du fournisseur appelé (40 000 caractères, 20 000 pour Groq) est partagé à parts égales entre les cartes. Au relais, le prompt est reconstruit avec le budget du fournisseur suivant.
 - **CA-21** Chaque échec est journalisé avec le fournisseur et la raison, sans clé API ni contenu de page.
+- **CA-26** `level` est facultatif et n'accepte que `beginner`, `experienced` ou `expert`, pour un cours seulement : toute autre valeur, ou un niveau avec un résumé → 400, sans appel au LLM.
+- **CA-27** Chaque niveau donne des consignes différentes ; le prompt demande l'explication, la mise en situation, les exercices et leurs corrigés.
+- **CA-28** Cours demandé avec un niveau : une réponse sans mise en situation, sans exercices ou sans corrigés est non conforme → passage au suivant.
+- **CA-29** Le titre enregistré d'un cours avec un niveau se termine par « (niveau débutant) », « (niveau expérimenté) » ou « (niveau expert) », sans dépasser 300 caractères.
+- **CA-30** (extension) « Cours » demande d'abord le niveau, partout où il est proposé ; le dernier choix est mis en avant, et fermer la fenêtre n'envoie rien.
+- **CA-31** (extension) La lecture d'un cours montre ses étapes (Comprendre, Appliquer, S'exercer) ; les corrigés sont repliés, pour chercher d'abord.
 - **CA-10** `GET /generations?card_id=` ne renvoie que les générations de l'utilisateur qui citent cette carte, les plus récentes d'abord.
 - **CA-11** `GET /generations/:id` renvoie sources et sections triées ; génération d'un autre utilisateur → 404.
 - **CA-12** Supprimer une génération → 204 ; ses sources et sections disparaissent ; les cartes restent.

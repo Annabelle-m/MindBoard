@@ -200,9 +200,33 @@ describe('prompt', () => {
     llm.requests.length = 0;
     await run({ kind: 'course' });
     expect(summary).toMatch(/résumé/i);
-    for (const title of ['Objectifs', 'Notions', 'Exemples', 'Points à retenir']) {
+    for (const title of ['Objectifs', 'Explication', 'Mise en situation', 'Exercices', 'Corrigés', 'Points à retenir']) {
       expect(prompt('system')).toContain(title);
       expect(summary).not.toContain(title);
     }
+  });
+});
+
+describe('cours avec un niveau', () => {
+  const section = (title: string) => ({ title, content: 'x' });
+  const full = { title: 'SQL', sections: ['Objectifs', 'Explication : les index', 'Mise en situation : une boutique', 'Exercices', 'Corrigés', 'Points à retenir'].map(section) };
+
+  it('CA-27 : chaque niveau a ses consignes, avec les trois phases', async () => {
+    llm.replies.groq = { text: JSON.stringify(full) };
+    const prompts = [];
+    for (const level of ['beginner', 'experienced', 'expert'] as const) {
+      llm.requests.length = 0;
+      await run({ level });
+      prompts.push(prompt('system'));
+      for (const phase of ['Objectifs', 'Mise en situation', 'Exercices', 'Corrigés']) expect(prompts.at(-1)).toContain(phase);
+    }
+    expect(new Set(prompts).size).toBe(3);
+  });
+
+  it.each(['Mise en situation : une boutique', 'Exercices', 'Corrigés'])('CA-28 : sans « %s » → passage au suivant', async (missing) => {
+    llm.replies.groq = { text: JSON.stringify({ ...full, sections: full.sections.filter((s) => s.title !== missing) }) };
+    llm.replies.openrouter = { text: JSON.stringify(full) };
+    expect((await run({ level: 'expert' })).provider).toBe('openrouter');
+    expect(JSON.stringify(logs)).toContain('phase absente');
   });
 });
