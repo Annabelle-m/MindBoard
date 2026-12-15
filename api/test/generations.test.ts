@@ -169,6 +169,12 @@ describe('CA-8 : transaction annulée après la première écriture', () => {
     expect(await countRows()).toEqual(NOTHING);
   });
 
+  it.each(['user', 'gemini', 'openrouter', 'groq'] as const)('la base accepte le fournisseur « %s »', async (provider) => {
+    const card = await createCard(ana, 'a');
+    await save([card.id], { provider });
+    expect((await pool.query('SELECT provider FROM generations')).rows).toEqual([{ provider }]);
+  });
+
   it('après une annulation, la connexion est rendue et la même écriture corrigée réussit', async () => {
     const card = await createCard(ana, 'a');
     for (let i = 0; i < 12; i++) await expect(save([card.id], { sections: [{ title: '', content: 'x' }] })).rejects.toThrow();

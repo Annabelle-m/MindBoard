@@ -3,7 +3,7 @@ import { generate } from '../src/llm.ts';
 import { startFakeLlm, type Reply } from './helpers/fake-llm.ts';
 
 const llm = await startFakeLlm();
-const providers = [llm.provider('groq'), llm.provider('mistral'), llm.provider('gemini')];
+const providers = [llm.provider('groq'), llm.provider('openrouter'), llm.provider('gemini')];
 afterAll(() => llm.close());
 
 let logs: unknown[] = [];
@@ -44,21 +44,30 @@ describe('relais entre fournisseurs', () => {
 
   it.each([429, 500, 503, 400, 401, 402, 403])('CA-3, CA-18 : le LLM 1 répond %i → le LLM 2 prend le relais', async (status) => {
     llm.replies.groq = { status };
-    llm.replies.mistral = good;
-    expect(await run()).toEqual({ ...course, provider: 'mistral', model: 'modele-mistral' });
-    expect(called()).toEqual(['groq', 'mistral']);
+    llm.replies.openrouter = good;
+    expect(await run()).toEqual({ ...course, provider: 'openrouter', model: 'modele-openrouter' });
+    expect(called()).toEqual(['groq', 'openrouter']);
+  });
+
+  it('CA-25 : les options propres à un fournisseur ne sont envoyées qu’à lui', async () => {
+    llm.replies.groq = { status: 500 };
+    llm.replies.openrouter = good;
+    const openrouter = { ...llm.provider('openrouter'), extraBody: { reasoning: { enabled: false } } };
+    await run({ providers: [llm.provider('groq'), openrouter] });
+    expect(llm.requests[0]!.body).not.toHaveProperty('reasoning');
+    expect(llm.requests[1]!.body).toMatchObject({ model: 'modele-openrouter', reasoning: { enabled: false } });
   });
 
   it('CA-18 : délai dépassé → passage au suivant', async () => {
     llm.replies.groq = 'no-answer';
-    llm.replies.mistral = good;
-    expect((await run({ timeoutMs: 100 })).provider).toBe('mistral');
+    llm.replies.openrouter = good;
+    expect((await run({ timeoutMs: 100 })).provider).toBe('openrouter');
   });
 
   it('CA-18 : serveur injoignable → passage au suivant', async () => {
-    llm.replies.mistral = good;
+    llm.replies.openrouter = good;
     const dead = { ...llm.provider('groq'), baseUrl: 'http://127.0.0.1:1' };
-    expect((await run({ providers: [dead, llm.provider('mistral')] })).provider).toBe('mistral');
+    expect((await run({ providers: [dead, llm.provider('openrouter')] })).provider).toBe('openrouter');
   });
 
   const section = { title: 'T', content: 'C' };
@@ -76,8 +85,8 @@ describe('relais entre fournisseurs', () => {
     ['caractère nul', JSON.stringify({ title: 'T', sections: [{ title: 'T', content: 'a\u0000' }] })],
   ])('CA-4 : réponse non conforme (%s) → passage au suivant', async (_name, text) => {
     llm.replies.groq = { text };
-    llm.replies.mistral = good;
-    expect((await run()).provider).toBe('mistral');
+    llm.replies.openrouter = good;
+    expect((await run()).provider).toBe('openrouter');
   });
 
   const withContent = (content: string): Reply => ({ text: JSON.stringify({ title: 'T', sections: [{ title: 'T', content }] }) });
@@ -85,8 +94,8 @@ describe('relais entre fournisseurs', () => {
   it('CA-24 : accents en entités HTML → passage au suivant', async () => {
     // Réponse réellement reçue de Gemini le 15 décembre
     llm.replies.groq = withContent('Une base de donn&eacutees g&eacutee par un Syst&egrave;me de Gestion');
-    llm.replies.mistral = good;
-    expect((await run()).provider).toBe('mistral');
+    llm.replies.openrouter = good;
+    expect((await run()).provider).toBe('openrouter');
     expect(JSON.stringify(logs)).toContain('accents illisibles');
   });
 
@@ -102,15 +111,15 @@ describe('relais entre fournisseurs', () => {
 
   it('CA-5 : tous échouent, dans l’ordre → 503 LLM_UNAVAILABLE', async () => {
     llm.replies.groq = { status: 429 };
-    llm.replies.mistral = { text: 'non' };
+    llm.replies.openrouter = { text: 'non' };
     llm.replies.gemini = { status: 503 };
     await expect(run()).rejects.toMatchObject({ status: 503, code: 'LLM_UNAVAILABLE' });
-    expect(called()).toEqual(['groq', 'mistral', 'gemini']);
+    expect(called()).toEqual(['groq', 'openrouter', 'gemini']);
   });
 
   it('CA-21 : le champ non conforme est nommé, sans sa valeur', async () => {
     llm.replies.groq = { text: JSON.stringify({ title: 'REPONSE-DU-LLM', sections: [{ title: '', content: 'REPONSE-DU-LLM' }] }) };
-    llm.replies.mistral = good;
+    llm.replies.openrouter = good;
     await run();
     expect(JSON.stringify(logs)).toContain('sections.0.title : too_small');
     expect(JSON.stringify(logs)).not.toContain('REPONSE-DU-LLM');
@@ -122,12 +131,12 @@ describe('relais entre fournisseurs', () => {
 
   it('CA-21 : les échecs sont journalisés sans clé ni contenu de page', async () => {
     llm.replies.groq = { status: 429 };
-    llm.replies.mistral = { text: 'REPONSE-DU-LLM' };
+    llm.replies.openrouter = { text: 'REPONSE-DU-LLM' };
     llm.replies.gemini = good;
     await run({ sources: [{ ...source, content: 'CONTENU-PRIVE' }] });
     const output = JSON.stringify(logs);
     expect(logs).toHaveLength(2);
-    expect(output).toMatch(/groq.*429.*mistral.*JSON illisible/);
+    expect(output).toMatch(/groq.*429.*openrouter.*JSON illisible/);
     expect(output).not.toMatch(/cle-secrete|CONTENU-PRIVE|REPONSE-DU-LLM/);
   });
 });
