@@ -7,14 +7,43 @@
 </head>
 <body class="popup">
   <h1>MindBoard</h1>
+
   <section id="login-view" hidden>
-    <p>Vous n'êtes pas connecté.</p>
-    <p class="muted">Connexion et inscription : à venir (B-02).</p>
+    <form id="login-form" class="stack">
+      <h2>Connexion</h2>
+      <label for="login-email">Email</label>
+      <input id="login-email" name="email" type="email" autocomplete="email" required>
+      <label for="login-password">Mot de passe</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Se connecter</button>
+      <p class="muted">Pas de compte ? <a href="#" id="show-register">Créer un compte</a></p>
+    </form>
+
+    <form id="register-form" class="stack" hidden>
+      <h2>Inscription</h2>
+      <label for="register-first-name">Prénom</label>
+      <input id="register-first-name" name="first_name" autocomplete="given-name" required maxlength="100">
+      <label for="register-last-name">Nom</label>
+      <input id="register-last-name" name="last_name" autocomplete="family-name" required maxlength="100">
+      <label for="register-email">Email</label>
+      <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="254">
+      <label for="register-password">Mot de passe (8 caractères minimum)</label>
+      <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+      <button type="submit">Créer mon compte</button>
+      <p class="muted">Déjà un compte ? <a href="#" id="show-login">Se connecter</a></p>
+    </form>
   </section>
+
   <section id="main-view" hidden>
+    <p id="welcome"></p>
     <p class="muted">Enregistrement de la page : à venir (B-04).</p>
-    <button id="open-whiteboard" type="button">Ouvrir le whiteboard</button>
+    <div class="actions">
+      <button id="open-whiteboard" type="button">Ouvrir le whiteboard</button>
+      <button id="logout" type="button">Déconnexion</button>
+    </div>
   </section>
+
+  <p id="status" role="status"></p>
   <p><a href="#" class="open-options">Options</a></p>
   <script type="module" src="popup.js"></script>
 </body>

@@ -10,3 +10,8 @@ input { width: 100%; box-sizing: border-box; padding: 0.4rem; }
 button { padding: 0.4rem 0.8rem; cursor: pointer; }
 .ok { color: #1a7f37; }
 .error { color: #cf222e; }
+h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+.stack { display: flex; flex-direction: column; gap: 0.35rem; }
+.stack label { margin: 0.25rem 0 0; }
+.stack button { margin-top: 0.5rem; align-self: flex-start; }
+button:disabled { cursor: wait; opacity: 0.6; }

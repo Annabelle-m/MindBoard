@@ -1,19 +1,16 @@
-// Vérifie que l'extension se charge sans erreur dans Chromium (B-01, CA-9) :
-// service worker démarré, pages popup / whiteboard / options sans erreur, appel réel de GET /health
-// vers un faux serveur sans en-têtes CORS sur http://localhost:3000.
-// Usage : npm run check:chrome (nécessite le paquet playwright et un Chromium).
-import { createServer } from 'node:http';
+// Vérifie l'extension dans un vrai Chromium, contre la fausse API (scripts/fake-api.mjs) sur http://localhost:3000.
+// B-01 : service worker démarré, pages sans erreur, GET /health sans CORS.
+// B-02 : inscription, déconnexion, mauvais mot de passe, email déjà pris, connexion, jeton refusé → formulaires.
+// Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { createFakeApi } from './fake-api.mjs';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
-const server = createServer((req, res) => {
-  res.writeHead(req.url === '/health' ? 200 : 404, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(req.url === '/health' ? { status: 'ok' } : { error: { code: 'NOT_FOUND', message: 'Route inconnue.' } }));
-});
+const server = createFakeApi();
 await new Promise((ok) => server.listen(3000, '127.0.0.1', ok));
 
 const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'mindboard-')), {
@@ -24,26 +21,79 @@ const errors = [];
 let failed = false;
 const check = (label, ok) => { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${label}`); failed ||= !ok; };
 
+async function open(id, page) {
+  const tab = await context.newPage();
+  tab.on('pageerror', (e) => errors.push(`${page}: ${e.message}`));
+  // Les 401/409 attendus apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
+  tab.on('console', (m) => m.type() === 'error' && !/status of 40[019]/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
+  await tab.goto(`chrome-extension://${id}/${page}.html`);
+  await tab.waitForLoadState('load');
+  return tab;
+}
+
+const statusIs = (tab, text) =>
+  tab.waitForFunction((t) => document.getElementById('status')?.textContent === t, text, { timeout: 5000 })
+    .then(() => true, () => false);
+
 try {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker', { timeout: 10_000 }));
   const id = new URL(worker.url()).host;
-  check(`service worker démarré (${worker.url()})`, worker.url().endsWith('/background.js'));
+  check(`B-01 service worker démarré (${worker.url()})`, worker.url().endsWith('/background.js'));
 
-  for (const page of ['popup', 'whiteboard', 'options']) {
-    const tab = await context.newPage();
-    tab.on('pageerror', (e) => errors.push(`${page}: ${e.message}`));
-    tab.on('console', (m) => m.type() === 'error' && errors.push(`${page}: ${m.text()}`));
-    await tab.goto(`chrome-extension://${id}/${page}.html`);
-    await tab.waitForLoadState('load');
-    if (page === 'popup') check('popup sans jeton : écran de connexion', await tab.isVisible('#login-view'));
-    if (page === 'whiteboard') check('whiteboard sans jeton : message de connexion', await tab.isVisible('#logged-out'));
-    if (page === 'options') {
-      check('options : URL par défaut', (await tab.inputValue('#api-url')) === 'http://localhost:3000');
-      await tab.click('#test-api');
-      await tab.waitForFunction(() => document.getElementById('status')?.textContent !== '');
-      check('options : GET /health via http://localhost:3000', (await tab.textContent('#status')) === 'API joignable.');
-    }
-  }
+  const options = await open(id, 'options');
+  check('B-01 options : URL par défaut', (await options.inputValue('#api-url')) === 'http://localhost:3000');
+  await options.click('#test-api');
+  check('B-01 options : GET /health via http://localhost:3000', await statusIs(options, 'API joignable.'));
+
+  const whiteboard = await open(id, 'whiteboard');
+  check('B-01 whiteboard sans jeton : message de connexion', await whiteboard.isVisible('#logged-out'));
+
+  const popup = await open(id, 'popup');
+  check('B-02 CA-9 popup sans jeton : formulaire de connexion seul', await popup.isVisible('#login-form') && !(await popup.isVisible('#main-view')));
+
+  // Inscription puis connexion automatique.
+  await popup.click('#show-register');
+  await popup.fill('#register-first-name', 'Ana');
+  await popup.fill('#register-last-name', 'Martin');
+  await popup.fill('#register-email', 'Ana@Exemple.fr');
+  await popup.fill('#register-password', 'au-moins-8');
+  await popup.click('#register-form button[type=submit]');
+  await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
+  check('B-02 CA-9 inscription → connecté', (await popup.textContent('#welcome')) === 'Connecté en tant que Ana Martin');
+  await whiteboard.waitForSelector('#board:not([hidden])', { timeout: 5000 }).catch(() => {});
+  check('B-02 le whiteboard ouvert passe à l\'état connecté', await whiteboard.isVisible('#board'));
+
+  await popup.click('#logout');
+  await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
+  check('B-02 déconnexion → formulaires', !(await popup.isVisible('#main-view')));
+
+  // Email déjà pris, avec une autre casse.
+  await popup.click('#show-register');
+  await popup.fill('#register-first-name', 'Ana');
+  await popup.fill('#register-last-name', 'Martin');
+  await popup.fill('#register-email', 'ana@exemple.fr');
+  await popup.fill('#register-password', 'au-moins-8');
+  await popup.click('#register-form button[type=submit]');
+  check('B-02 CA-11 409 → message dédié', await statusIs(popup, 'Un compte existe déjà avec cet email'));
+
+  await popup.click('#show-login');
+  await popup.fill('#login-email', 'ana@exemple.fr');
+  await popup.fill('#login-password', 'mauvais-mdp');
+  await popup.click('#login-form button[type=submit]');
+  check('B-02 CA-11 401 → message dédié', await statusIs(popup, 'Email ou mot de passe incorrect'));
+
+  await popup.fill('#login-password', 'au-moins-8');
+  await popup.click('#login-form button[type=submit]');
+  await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
+  check('B-02 CA-9 connexion → actions de la page', await popup.isVisible('#logout'));
+
+  // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
+  await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));
+  const reopened = await open(id, 'popup');
+  await reopened.waitForSelector('#login-view:not([hidden])', { timeout: 5000 }).catch(() => {});
+  const token = await reopened.evaluate(() => chrome.storage.local.get('token'));
+  check('B-02 CA-10 401 sur /me → jeton effacé, formulaires', (await reopened.isVisible('#login-form')) && !('token' in token));
+
   check(`aucune erreur dans les pages${errors.length ? ` : ${errors.join(' | ')}` : ''}`, errors.length === 0);
 } finally {
   await context.close();
