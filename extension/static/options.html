@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>MindBoard · Options</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="options">
+  <h1>Options</h1>
+  <form id="api-form">
+    <label for="api-url">URL de l'API</label>
+    <input id="api-url" type="url" required placeholder="http://localhost:3000">
+    <div class="actions">
+      <button type="submit">Enregistrer</button>
+      <button id="test-api" type="button">Tester la connexion</button>
+    </div>
+  </form>
+  <p id="status" role="status"></p>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

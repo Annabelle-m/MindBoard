@@ -1,0 +1,26 @@
+// Build de l'extension : compile les scripts TypeScript avec esbuild et copie les fichiers statiques dans dist/.
+// Le dossier dist/ est celui qu'on charge dans Chrome (« Charger l'extension non empaquetée ») ou Firefox.
+import { build } from 'esbuild';
+import { cpSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = join(root, 'dist');
+
+rmSync(dist, { recursive: true, force: true });
+cpSync(join(root, 'static'), dist, { recursive: true });
+await build({
+  entryPoints: {
+    background: join(root, 'src/background.ts'),
+    popup: join(root, 'src/popup/popup.ts'),
+    whiteboard: join(root, 'src/whiteboard/whiteboard.ts'),
+    options: join(root, 'src/options/options.ts'),
+  },
+  outdir: dist,
+  bundle: true,
+  format: 'esm',
+  target: ['chrome120', 'firefox128'],
+  sourcemap: 'linked',
+  logLevel: 'warning',
+});

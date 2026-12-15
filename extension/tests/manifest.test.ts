@@ -1,0 +1,66 @@
+// Tests du manifest et du build (B-01) : un seul manifest pour Chrome et Firefox, permissions minimales,
+// aucun code distant ni secret. Le build est relancé avant les tests.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const root = join(import.meta.dirname, '..');
+const dist = join(root, 'dist');
+let manifest: any;
+
+beforeAll(() => {
+  execFileSync(process.execPath, [join(root, 'scripts/build.mjs')], { cwd: root });
+  manifest = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'));
+});
+
+const files = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)],
+  );
+
+describe('Manifest', () => {
+  it('CA-1 : Manifest V3, arrière-plan pour Chrome et Firefox, identifiant Gecko', () => {
+    expect(manifest.manifest_version).toBe(3);
+    expect(manifest.background.service_worker).toBe('background.js');
+    expect(manifest.background.scripts).toEqual(['background.js']);
+    expect(manifest.browser_specific_settings.gecko.id).toMatch(/^[\w.-]+@[\w.-]+$/);
+    expect(existsSync(join(dist, 'background.js'))).toBe(true);
+  });
+
+  it('CA-2 : popup, whiteboard et options sont déclarés et présents avec leur script', () => {
+    expect(manifest.action.default_popup).toBe('popup.html');
+    expect(manifest.options_ui.page).toBe('options.html');
+    for (const page of ['popup', 'whiteboard', 'options']) {
+      const html = readFileSync(join(dist, `${page}.html`), 'utf8');
+      expect(html).toContain(`<script type="module" src="${page}.js"></script>`);
+      expect(existsSync(join(dist, `${page}.js`))).toBe(true);
+    }
+  });
+
+  it("CA-3 : permissions minimales, accès réseau limité à l'API par défaut", () => {
+    expect([...manifest.permissions].sort()).toEqual(['activeTab', 'scripting', 'storage']);
+    expect(manifest.host_permissions).toEqual(['http://localhost/*']);
+    expect(manifest.content_scripts).toBeUndefined();
+    // Une autre URL d'API n'est autorisée qu'à la demande, depuis la page d'options.
+    expect([...manifest.optional_host_permissions].sort()).toEqual(['http://*/*', 'https://*/*']);
+  });
+
+  it('CA-8 : aucun code distant', () => {
+    expect(manifest.content_security_policy).toBeUndefined();
+    for (const file of files(dist).filter((f) => f.endsWith('.html'))) {
+      const html = readFileSync(file, 'utf8');
+      expect(html).not.toMatch(/<script[^>]+src=["']?(https?:)?\/\//i);
+      expect(html).not.toMatch(/<link[^>]+href=["']?(https?:)?\/\//i);
+      expect(html).not.toMatch(/<script>(?!<\/script>)/i); // pas de script en ligne (interdit en MV3)
+    }
+  });
+
+  it('CA-8 : aucun secret dans le build', () => {
+    const secretPatterns = [/gsk_[A-Za-z0-9]{20,}/, /AIza[0-9A-Za-z_-]{30,}/, /sk-[A-Za-z0-9]{20,}/, /JWT_SECRET/, /POSTGRES_PASSWORD/, /eyJ[A-Za-z0-9_-]{10,}\.eyJ/];
+    for (const file of files(dist)) {
+      const text = readFileSync(file, 'utf8');
+      for (const p of secretPatterns) expect(text, `${file} ~ ${p}`).not.toMatch(p);
+    }
+  });
+});
