@@ -31,7 +31,7 @@
           <span class="select"><span data-icon="tiles"></span>
             <select id="filter-category">
               <option value="all">Toutes les catégories</option>
-              <option value="none">Non rangées</option>
+              <option value="none">Sans catégorie</option>
             </select>
           </span>
           <span class="separator"></span>
@@ -52,14 +52,14 @@
             </select>
           </span>
           <div class="segmented view" role="group" aria-label="Affichage">
+            <button id="view-grid" type="button" aria-label="Par catégorie" title="Par catégorie"><span data-icon="tiles"></span></button>
             <button id="view-list" type="button" aria-label="Liste" title="Liste"><span data-icon="list"></span></button>
-            <button id="view-grid" type="button" aria-label="Grille" title="Grille"><span data-icon="tiles"></span></button>
           </div>
         </div>
       </form>
       <section aria-label="Articles">
         <p id="result-count" aria-live="polite"></p>
-        <ul id="articles" class="article-list boxed"></ul>
+        <div id="articles"></div>
         <p id="no-result" class="notice" hidden>Aucun article ne correspond à ces critères. Modifiez la recherche ou les filtres.</p>
         <p id="empty" class="notice" hidden>Votre bibliothèque est vide. Ajoutez un article, ou ouvrez une page puis cliquez sur l'icône MindBoard de la barre d'outils.</p>
       </section>

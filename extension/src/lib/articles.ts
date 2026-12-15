@@ -43,6 +43,21 @@ export function pickFavorites(categories: Category[], chosenIds: number[]): Cate
   return [...new Set([...chosen, ...categories])].slice(0, MAX_FAVORITES);
 }
 
+export interface CategoryGroup {
+  /** null : « Sans catégorie ». */
+  category: Category | null;
+  articles: Article[];
+}
+
+/** Un groupe par catégorie, dans l'ordre reçu, puis les articles sans catégorie s'il y en a (CA-21). */
+export function groupByCategory(articles: Article[], categories: Category[], showEmpty: boolean): CategoryGroup[] {
+  const groups: CategoryGroup[] = categories.map((category) =>
+    ({ category, articles: articles.filter((article) => article.category_id === category.id) }));
+  const known = new Set<number | null>(categories.map((category) => category.id));
+  const others = articles.filter((article) => !known.has(article.category_id));
+  return [...groups.filter((group) => showEmpty || group.articles.length > 0), ...(others.length ? [{ category: null, articles: others }] : [])];
+}
+
 export interface LibraryFilter {
   search: string;
   category: 'all' | 'none' | number;

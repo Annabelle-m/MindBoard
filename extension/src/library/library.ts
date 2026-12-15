@@ -1,13 +1,15 @@
-// Bibliothèque (B-12, spec docs/specs/interface.md) : toutes les cartes en liste, avec recherche, filtres et tri.
+// Bibliothèque (B-12, spec docs/specs/interface.md) : toutes les cartes, par catégorie ou en liste, avec recherche, filtres et tri.
 // Adresses acceptées : library.html?q=…, ?category=12 et ?status=pending (liens de l'accueil).
 import { articleMenu, articleRow, closeMenusOnOutsideClick } from '../lib/article-row';
-import { filterArticles, listArticles, type Article, type LibraryFilter } from '../lib/articles';
+import { filterArticles, groupByCategory, listArticles, type Article, type CategoryGroup, type LibraryFilter } from '../lib/articles';
 import type { User } from '../lib/auth';
-import { boardErrorMessage, type Category } from '../lib/board';
-import { $, say } from '../lib/dom';
+import { boardErrorMessage, GRAY, updateCategory, type Category } from '../lib/board';
+import { $, el, say } from '../lib/dom';
+import { categoryIcon, icon, type IconName } from '../lib/icons';
 import { listCategories } from '../lib/save-card';
 import { mountShell } from '../lib/shell';
 
+const VIEW_KEY = 'library-layout';
 const search = $<HTMLInputElement>('search');
 const categorySelect = $<HTMLSelectElement>('filter-category');
 const statusInputs = [...$('filter-status').querySelectorAll('input')];
@@ -16,6 +18,7 @@ const sortSelect = $<HTMLSelectElement>('sort');
 let user: User | null = null;
 let articles: Article[] = [];
 let categories: Category[] = [];
+let view: 'grid' | 'list' = localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
 
 function currentFilter(): LibraryFilter {
   const category = categorySelect.value;
@@ -28,13 +31,82 @@ function currentFilter(): LibraryFilter {
 }
 
 function render(): void {
-  const found = filterArticles(articles, categories, currentFilter());
+  const filter = currentFilter();
+  const found = filterArticles(articles, categories, filter);
   $('result-count').textContent = `${found.length} article${found.length > 1 ? 's' : ''}`;
   $('empty').hidden = articles.length > 0;
   $('no-result').hidden = articles.length === 0 || found.length > 0;
-  $('articles').replaceChildren(...found.map((article) =>
-    articleRow(article, categories.find((c) => c.id === article.category_id), 
-      articleMenu(article, () => removed(article), (e) => say(boardErrorMessage(e))))));
+  $('articles').classList.toggle('grid', view === 'grid');
+  if (view === 'list') {
+    $('articles').replaceChildren(el('ul', 'article-list boxed', ...found.map(row)));
+    return;
+  }
+  const unfiltered = filter.search.trim() === '' && filter.category === 'all' && filter.status === 'all';
+  $('articles').replaceChildren(...groupByCategory(found, categories, unfiltered).map(panel));
+}
+
+const row = (article: Article): HTMLLIElement =>
+  articleRow(article, categories.find((c) => c.id === article.category_id),
+    articleMenu(article, () => removed(article), (e) => say(boardErrorMessage(e))));
+
+/** Encart d'une catégorie : nom, nombre, crayon, puis tous ses articles (CA-21). */
+function panel({ category, articles: own }: CategoryGroup): HTMLElement {
+  const name = category?.name ?? 'Sans catégorie';
+  const header = el('header', '', el('span', 'category-icon', icon(category ? categoryIcon(name) : 'folder')),
+    el('div', '', el('h2', '', name), el('p', 'muted', `${own.length} article${own.length > 1 ? 's' : ''}`)));
+  const box = el('section', 'library-panel', header,
+    own.length ? el('ul', 'article-list', ...own.map(row)) : el('p', 'muted panel-empty', 'Aucun article dans cette catégorie.'));
+  box.style.setProperty('--category', category?.color ?? GRAY);
+  box.setAttribute('aria-label', name);
+  if (category) {
+    box.dataset.category = String(category.id);
+    header.append(iconButton('pencil', `Renommer la catégorie « ${name} »`, 'rename', () => editName(header, category)));
+  }
+  return box;
+}
+
+function iconButton(name: IconName, label: string, className: string, onClick?: () => void): HTMLButtonElement {
+  const button = el('button', `icon-button ${className}`, icon(name));
+  button.type = onClick ? 'button' : 'submit';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  if (onClick) button.addEventListener('click', onClick);
+  return button;
+}
+
+/** Remplace l'en-tête de l'encart par un champ. Entrée enregistre, Échap annule (CA-22). */
+function editName(header: HTMLElement, category: Category): void {
+  const input = el('input');
+  input.value = category.name;
+  input.required = true;
+  input.maxLength = 50;
+  input.setAttribute('aria-label', 'Nom de la catégorie');
+  const save = iconButton('check', 'Enregistrer', 'save-name');
+  const cancel = () => {
+    say();
+    form.replaceWith(header);
+    header.querySelector<HTMLButtonElement>('.rename')?.focus();
+  };
+  const form = el('form', 'rename-form', input, save, iconButton('close', 'Annuler', 'cancel', cancel));
+  form.addEventListener('keydown', (event) => { if (event.key === 'Escape') cancel(); });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    if (input.value.trim() === category.name) return cancel();
+    save.disabled = true;
+    try {
+      await updateCategory(category.id, { name: input.value });
+      categories = await listCategories(); // l'ordre alphabétique peut changer
+      fillCategories(categorySelect.value);
+      say('Catégorie renommée.', 'ok');
+      render();
+    } catch (e) {
+      say(boardErrorMessage(e)); // le champ reste ouvert pour corriger
+      save.disabled = false;
+    }
+  });
+  header.replaceWith(form);
+  input.select();
 }
 
 function removed(article: Article): void {
@@ -61,14 +133,19 @@ search.value = params.get('q') ?? '';
 const wantedStatus = statusInputs.find((input) => input.value === params.get('status'));
 if (wantedStatus) wantedStatus.checked = true;
 
-/** Liste ou grille : simple préférence d'affichage, gardée par le navigateur (CA-13). */
-function setView(view: string): void {
-  localStorage.setItem('library-view', view);
-  $('articles').classList.toggle('grid', view === 'grid');
+/** Par catégorie ou en liste : simple préférence d'affichage, gardée par le navigateur (CA-13). */
+const showView = () => {
   for (const name of ['list', 'grid']) $(`view-${name}`).setAttribute('aria-pressed', String(name === view));
+};
+for (const name of ['list', 'grid'] as const) {
+  $(`view-${name}`).addEventListener('click', () => {
+    view = name;
+    localStorage.setItem(VIEW_KEY, name);
+    showView();
+    render();
+  });
 }
-for (const name of ['list', 'grid']) $(`view-${name}`).addEventListener('click', () => setView(name));
-setView(localStorage.getItem('library-view') === 'grid' ? 'grid' : 'list');
+showView();
 
 await mountShell(async (current) => {
   user = current;

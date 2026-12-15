@@ -165,13 +165,6 @@ a.badge:hover { text-decoration: underline; }
 .queue { border-top: 1px solid var(--border); }
 .queue .thumbnail { width: 102px; height: 56px; }
 .queue .tags, .queue .badges, .compact .tags, .compact .badges { display: none; }
-.grid.article-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.25rem; padding: 0; background: none; border: none; box-shadow: none; }
-.grid .article-row { position: relative; flex-direction: column; align-items: stretch; gap: 0.75rem; padding: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow); }
-.grid .article-text { flex: none; }
-.grid .thumbnail { width: 100%; height: 120px; font-size: 2.2rem; }
-.grid .tags { width: auto; }
-.grid .badges { flex-direction: row; flex-wrap: wrap; width: auto; padding-right: 2.5rem; margin-top: auto; }
-.grid .article-actions { position: absolute; right: 0.75rem; bottom: 0.8rem; }
 
 .menu { position: relative; }
 .menu summary { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-control); cursor: pointer; list-style: none; font-size: 1.5rem; font-weight: 700; }
@@ -218,6 +211,34 @@ a.badge:hover { text-decoration: underline; }
 .segmented.view button { min-width: 60px; border: none; border-radius: 0; background: none; }
 #result-count { margin: 0 0 1.25rem; font-size: 1.05rem; color: var(--muted); }
 
+/* Vue par catégorie : un encart par catégorie, avec tous ses articles. */
+#articles.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.library-panel { min-width: 0; padding: 1.1rem 1.2rem 0.6rem; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid color-mix(in srgb, var(--category) 60%, white); border-radius: var(--radius-card); box-shadow: var(--shadow); }
+.library-panel header { display: flex; align-items: center; gap: 0.85rem; min-height: 46px; margin-bottom: 0.6rem; }
+.library-panel header div { flex: 1; min-width: 0; }
+.library-panel h2 { font-size: 1.15rem; overflow-wrap: anywhere; }
+.library-panel header p, .panel-empty { margin: 0; font-size: 0.9rem; }
+.panel-empty { padding: 0.8rem 0 1rem; border-top: 1px solid var(--border); }
+.library-panel .category-icon { width: 46px; height: 46px; border-radius: 14px; font-size: 1.25rem; }
+.icon-button { flex: none; width: 36px; min-height: 36px; padding: 0; border: none; background: none; color: var(--muted); }
+.icon-button:hover { background: var(--accent-soft); color: var(--accent-text); }
+.icon-button .icon { width: 18px; height: 18px; }
+.rename-form { display: flex; align-items: center; gap: 0.25rem; min-height: 46px; margin-bottom: 0.6rem; }
+.rename-form input { flex: 1; min-width: 0; font-weight: 600; }
+.rename-form .save-name { color: var(--success); }
+/* Ligne étroite : titre sur deux lignes, type et état dessous. La catégorie est déjà dans l'en-tête. */
+.library-panel .article-row { display: grid; grid-template-columns: 48px auto minmax(0, 1fr) 36px; gap: 0.45rem 0.6rem; align-items: center; border-top: 1px solid var(--border); }
+.library-panel .thumbnail { width: 48px; height: 48px; font-size: 1.1rem; align-self: start; }
+.library-panel .article-text { grid-column: 2 / 4; }
+.library-panel .article-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.35; }
+.library-panel .article-meta { font-size: 0.87rem; }
+.library-panel .article-actions { grid-column: 4; grid-row: 1; margin: 0; }
+.library-panel .menu summary { width: 36px; height: 36px; }
+.library-panel .tags { grid-column: 2; grid-row: 2; width: auto; }
+.library-panel .badges { grid-column: 3 / 5; grid-row: 2; flex-flow: row wrap; width: auto; }
+.library-panel .tag, .library-panel .badge { padding: 0.2rem 0.65rem; font-size: 0.82rem; }
+.library-panel .tag:not(.kind) { display: none; }
+
 /* --- Mon profil --- */
 #content { display: flex; flex-direction: column; gap: 1.5rem; }
 .profile { display: flex; align-items: flex-start; gap: 2.5rem; padding: 2.25rem; }
@@ -260,10 +281,9 @@ button.danger-confirm:hover { background: #8f2e28; }
 .toggle-password .icon { width: 20px; height: 20px; }
 
 /* --- Popup --- */
-/* La fenêtre du popup est dessinée par le navigateur, une extension ne peut pas l'arrondir :
-   c'est son contenu qui est arrondi, sur un fond teinté qui dégage les coins. */
-html:has(> body.popup) { background: #f8d9c9; }
-body.popup { width: 370px; min-height: 0; margin: 6px; padding: 1rem 1.1rem; border-radius: 20px; }
+/* La fenêtre et ses coins arrondis sont dessinés par le navigateur : le contenu la remplit sans cadre.
+   La couleur unie sert de fond à la fenêtre, jusque dans les coins. */
+body.popup { width: 370px; min-height: 0; padding: 1rem 1.1rem; background-color: #fffbf9; }
 .popup p { margin: 0; }
 .popup-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; }
 .popup .brand { padding: 0; gap: 0.6rem; font-size: 1.2rem; }
@@ -446,6 +466,8 @@ button.icon { position: absolute; top: 0.75rem; right: 0.75rem; padding: 0 0.7re
   .profile-fields { max-width: none; padding: 0; border: none; }
 }
 
+@media (max-width: 960px) { #articles.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* --- Mobile : navigation en haut, tout sur une colonne --- */
 @media (max-width: 700px) {
   h1 { font-size: 2rem; }
@@ -465,10 +487,9 @@ button.icon { position: absolute; top: 0.75rem; right: 0.75rem; padding: 0 0.7re
   .top .search { flex: none; }
   .panel { padding: 1rem; }
   .section-header { flex-wrap: wrap; gap: 0.75rem; }
-  .category-grid { grid-template-columns: minmax(0, 1fr); }
+  .category-grid, #articles.grid { grid-template-columns: minmax(0, 1fr); }
   .article-row { flex-wrap: wrap; gap: 0.7rem 0.9rem; }
   .article-row .thumbnail { width: 72px; height: 56px; }
-  .grid .article-row .thumbnail { width: 100%; height: 120px; }
   .article-text { flex-basis: calc(100% - 90px); }
   .article-title { white-space: normal; overflow-wrap: anywhere; }
   .tags, .badges { width: auto; flex-direction: row; }
