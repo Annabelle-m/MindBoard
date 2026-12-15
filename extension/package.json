@@ -17,11 +17,16 @@
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
     "playwright": "^1.63.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "web-ext": "^10.10.0"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0"
   }
 }

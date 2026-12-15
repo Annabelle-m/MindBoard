@@ -24,3 +24,12 @@ await build({
   sourcemap: 'linked',
   logLevel: 'warning',
 });
+// Script injecté dans les pages : un seul fichier autonome (IIFE), sans import.
+await build({
+  entryPoints: { 'extract-page': join(root, 'src/content/extract-page.ts') },
+  outdir: dist,
+  bundle: true,
+  format: 'iife',
+  target: ['chrome120', 'firefox128'],
+  logLevel: 'warning',
+});
