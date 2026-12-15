@@ -21,3 +21,26 @@ select { width: 100%; padding: 0.3rem; }
 .page-title { font-weight: 600; margin: 0; overflow-wrap: anywhere; }
 #page-domain { margin: 0; }
 #save-result { font-weight: 600; }
+
+/* --- Whiteboard --- */
+body.board-page { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+.topbar { display: flex; align-items: center; gap: 1rem; padding: 0.5rem 1rem; border-bottom: 1px solid #d0d7de; }
+.topbar h1 { margin: 0; }
+.topbar #status { margin: 0; }
+#logged-out { margin: 1rem; }
+#board { flex: 1; display: flex; min-height: 0; }
+#sidebar { width: 220px; flex: none; border-right: 1px solid #d0d7de; padding: 0.75rem; overflow-y: auto; }
+#sidebar:empty { display: none; }
+#board-scroll { flex: 1; overflow: auto; position: relative; background: #f6f8fa; }
+#surface { position: relative; margin: 16px; background-image: radial-gradient(#d0d7de 1px, transparent 1px); background-size: 24px 24px; }
+#empty { position: absolute; top: 3rem; left: 50%; transform: translateX(-50%); max-width: 420px; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 1rem 1.25rem; }
+#empty h2 { margin-top: 0; }
+.card { position: absolute; width: 220px; box-sizing: border-box; background: #fff; border: 1px solid #d0d7de; border-left: 6px solid; border-radius: 6px; padding: 0.5rem 0.6rem; cursor: pointer; box-shadow: 0 1px 2px rgb(0 0 0 / 6%); user-select: none; }
+.card:hover { box-shadow: 0 2px 6px rgb(0 0 0 / 12%); }
+.card.selected { outline: 2px solid #0969da; }
+.card-title { font-weight: 600; margin: 0 0 0.25rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.card-meta { margin: 0; font-size: 0.8rem; color: #656d76; }
+#detail { width: 300px; flex: none; border-left: 1px solid #d0d7de; padding: 0.75rem 1rem; overflow-y: auto; position: relative; }
+#detail h2 { margin-right: 2rem; overflow-wrap: anywhere; }
+button.icon { position: absolute; top: 0.5rem; right: 0.5rem; border: none; background: none; font-size: 1.3rem; padding: 0 0.4rem; }
+button.danger { color: #cf222e; }

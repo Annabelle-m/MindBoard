@@ -1,4 +1,4 @@
-// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, POST /cards, GET /cards/:id, GET et POST /categories.
+// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, /cards et /categories.
 // Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
 // Usage : npm run fake-api   (écoute http://localhost:3000)
@@ -96,12 +96,19 @@ export function createFakeApi() {
       const { user_id, ...out } = card;
       return [201, { card: out }];
     }
+    if (method === 'GET' && path === '/cards') {
+      return [200, { cards: cards.filter((c) => c.user_id === current.id).map(({ user_id, content, ...c }) => c) }];
+    }
     const cardMatch = /^\/cards\/(\d+)$/.exec(path);
-    if (method === 'GET' && cardMatch) {
-      const card = cards.find((c) => c.id === Number(cardMatch[1]) && c.user_id === current.id);
-      if (!card) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+    const card = cardMatch && cards.find((c) => c.id === Number(cardMatch[1]) && c.user_id === current.id);
+    if (cardMatch && !card) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+    if (method === 'GET' && card) {
       const { user_id, ...out } = card;
       return [200, { card: out }];
+    }
+    if (method === 'DELETE' && card) {
+      cards.splice(cards.indexOf(card), 1);
+      return [204, null];
     }
     return error(404, 'NOT_FOUND', 'Route inconnue.');
   }
@@ -112,6 +119,7 @@ export function createFakeApi() {
     let body;
     try { body = raw ? JSON.parse(raw) : undefined; } catch { body = undefined; }
     const [status, payload] = route(req.method, new URL(req.url, 'http://x').pathname, req.headers, body);
+    if (status === 204) return res.writeHead(204).end();
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(payload));
   });

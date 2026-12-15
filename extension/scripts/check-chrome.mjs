@@ -3,6 +3,7 @@
 // B-02 : inscription, déconnexion, mauvais mot de passe, email déjà pris, connexion, jeton refusé → formulaires.
 // B-03 : injection du script d'extraction dans une vraie page (tests/fixtures/article.html servie sur le port 8081).
 // B-04 : popup « Enregistrer » sur cette page : type modifié, catégorie, « Enregistré », puis « Déjà enregistrée ».
+// B-05 : whiteboard : cartes à leur position avec titre, domaine, type et couleur ; détail ; suppression ; état vide.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 // Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
 // Captures du popup (contrôle visuel) : MINDBOARD_SCREENSHOTS=<dossier> npm run check:chrome
@@ -17,9 +18,9 @@ import { createFakeApi } from './fake-api.mjs';
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const realApi = process.env.MINDBOARD_REAL_API === '1';
 const shots = process.env.MINDBOARD_SCREENSHOTS;
-const shot = async (tab, name) => {
+const shot = async (tab, name, size = { width: 360, height: 520 }) => {
   if (!shots) return;
-  await tab.setViewportSize({ width: 360, height: 520 });
+  await tab.setViewportSize(size);
   await tab.screenshot({ path: join(shots, `${name}.png`) });
 };
 const server = realApi ? null : createFakeApi();
@@ -49,12 +50,29 @@ const check = (label, ok) => { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${label}`);
 async function open(id, page, query = '') {
   const tab = await context.newPage();
   tab.on('pageerror', (e) => errors.push(`${page}: ${e.message}`));
-  // Les 401/409 attendus apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
-  tab.on('console', (m) => m.type() === 'error' && !/status of 40[019]/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
+  // Les 401, 404 et 409 attendus apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
+  tab.on('console', (m) => m.type() === 'error' && !/status of 40[0149]/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
   await tab.goto(`chrome-extension://${id}/${page}.html${query}`);
   await tab.waitForLoadState('load');
   return tab;
 }
+
+/** Appel direct à l'API depuis une page de l'extension, avec le jeton stocké. */
+const apiCall = (tab, method, path, body) => tab.evaluate(async ([method, path, body]) => {
+  const { token } = await chrome.storage.local.get('token');
+  const res = await fetch(`http://localhost:3000${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: res.status === 204 ? null : await res.json() };
+}, [method, path, body]);
+
+/** Position et couleur affichées d'une carte du whiteboard. */
+const cardBox = (tab, cardId) => tab.$eval(`.card[data-id="${cardId}"]`, (el) => ({
+  left: el.style.left, top: el.style.top, color: getComputedStyle(el).borderLeftColor,
+  title: el.querySelector('.card-title').textContent, meta: el.querySelector('.card-meta').textContent,
+}));
 
 const statusIs = (tab, text) =>
   tab.waitForFunction((t) => document.getElementById('status')?.textContent === t, text, { timeout: 5000 })
@@ -161,6 +179,47 @@ try {
   const unsupported = await open(id, 'popup', `?tabId=${blankId}`);
   check('B-04 popup CA-4 : page non prise en charge', await statusIs(unsupported, "Page non prise en charge : impossible d'en lire le contenu.")
     && !(await unsupported.isVisible('#page-form')));
+
+  // B-05 : whiteboard.
+  const second = (await apiCall(popup, 'POST', '/cards', {
+    url: 'https://exemple.fr/deuxieme', title: '<img src=x onerror=alert(1)> Deuxième carte', kind: 'video',
+    content: 'Contenu.', pos_x: 400, pos_y: 300,
+  })).body.card;
+  const wb = await open(id, 'whiteboard');
+  await wb.waitForSelector(`.card[data-id="${second.id}"]`, { timeout: 5000 });
+  const first = await cardBox(wb, cardId);
+  check('B-05 CA-1 carte rangée : titre, domaine, type, couleur de sa catégorie',
+    first.title === 'Comprendre les index PostgreSQL' && first.meta === 'localhost · Documentation' && first.color === 'rgb(107, 114, 128)');
+  const two = await cardBox(wb, second.id);
+  check('B-05 CA-1 carte non rangée à (400, 300), en gris', two.left === '400px' && two.top === '300px' && two.color === 'rgb(156, 163, 175)');
+  check('B-05 CA-9 titre venu de la page affiché en texte, sans HTML interprété',
+    two.title === '<img src=x onerror=alert(1)> Deuxième carte' && (await wb.$$('.card img')).length === 0);
+  check('B-05 état vide caché quand il y a des cartes', !(await wb.isVisible('#empty')));
+  await shot(wb, 'whiteboard', { width: 1100, height: 650 });
+
+  const focused = await open(id, 'whiteboard', `?card=${second.id}`);
+  await focused.waitForSelector('#detail:not([hidden])', { timeout: 5000 });
+  check('B-05 ?card=… (lien du popup) : carte sélectionnée et détail ouvert',
+    (await focused.textContent('#detail-title')) === second.title
+    && (await focused.getAttribute('#detail-link', 'href')) === second.url
+    && (await focused.$eval(`.card[data-id="${second.id}"]`, (el) => el.classList.contains('selected'))));
+
+  focused.once('dialog', (d) => d.dismiss());
+  await focused.click('#detail-delete');
+  await focused.waitForTimeout(300);
+  check('B-05 CA-6 suppression annulée : la carte reste', (await apiCall(popup, 'GET', `/cards/${second.id}`)).status === 200
+    && (await focused.isVisible(`.card[data-id="${second.id}"]`)));
+  focused.once('dialog', (d) => d.accept());
+  await focused.click('#detail-delete');
+  await focused.waitForSelector(`.card[data-id="${second.id}"]`, { state: 'detached', timeout: 5000 });
+  check("B-05 CA-6 suppression confirmée : carte retirée de l'affichage et de l'API",
+    (await apiCall(popup, 'GET', `/cards/${second.id}`)).status === 404 && (await focused.isHidden('#detail')));
+
+  await apiCall(popup, 'DELETE', `/cards/${cardId}`);
+  await focused.reload();
+  await focused.waitForSelector('#empty:not([hidden])', { timeout: 5000 });
+  await shot(focused, 'whiteboard-vide', { width: 1100, height: 650 });
+  check('B-05 CA-2 aucune carte : état vide qui explique comment enregistrer', (await focused.textContent('#empty')).includes('« Enregistrer »'));
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
   await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));
