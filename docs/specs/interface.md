@@ -4,15 +4,17 @@
 
 ## Comportement
 
-Toutes les pages de l'extension suivent le design : mêmes couleurs, mêmes composants, et une navigation latérale commune (Accueil, Bibliothèque, Whiteboard, Paramètres, puis le compte et « Déconnexion »).
+Toutes les pages de l'extension suivent le design : mêmes couleurs, mêmes composants, et une navigation latérale commune : Accueil, Bibliothèque et Whiteboard en haut ; en bas, Paramètres juste au-dessus du compte, puis « Déconnexion ».
 
 - **Accueil** (`home.html`) : salutation, recherche, **fil d'attente** (cartes sans résumé ni cours) et trois catégories favorites.
 - **Bibliothèque** (`library.html`) : toutes les cartes en liste, avec recherche, filtres et tri.
 - **Paramètres** (`options.html`) : adresse de l'API, catégories et clé LLM, avec une navigation interne.
-- **Mon profil** (`profile.html`) : informations du compte, en lecture seule.
+- **Mon profil** (`profile.html`) : informations du compte, qu'on peut modifier, changement de mot de passe et suppression du compte.
+
+Chaque champ de mot de passe de l'extension a un bouton « œil » qui l'affiche ou le masque.
 - **Whiteboard**, **lecture d'un résumé ou d'un cours** et **popup** : comportement inchangé, nouveau style.
 
-Aucune route n'est ajoutée à l'API : tout vient de `/me`, `/cards`, `/categories` et `/generations`.
+Routes : `/me`, `/cards`, `/categories` et `/generations`, dont `PATCH /me` et `DELETE /me` ajoutées par [A-08](../tasks/A-08-profil.md).
 
 ## Écarts avec le design
 
@@ -22,7 +24,6 @@ Aucune route n'est ajoutée à l'API : tout vient de `/me`, `/cards`, `/categori
 | Pas de whiteboard | conservé, dans la navigation | fonctionnalité centrale du projet |
 | Flashcards, Révisions, Notion, notifications, photo, type de compte | non affichés | l'API ne les gère pas, et le design interdit les états simulés |
 | Langue, thème, format par défaut | non affichés | aucun de ces réglages n'existe |
-| Modification du profil | lecture seule | hors périmètre de la [spec auth](auth.md) ; `veille_api` n'a pas le droit de modifier `users`, et la recette le vérifie |
 | Second tag d'un article (« React », « LLM »…) | type de la carte (Article, Vidéo…) | les tags n'existent pas |
 | Photo en miniature | dessin à la couleur de la catégorie | une image distante signalerait la lecture au site |
 | Icône de catégorie | déduite du nom, dossier sinon | la base n'enregistre que le nom et la couleur |
@@ -31,7 +32,7 @@ Aucune route n'est ajoutée à l'API : tout vient de `/me`, `/cards`, `/categori
 
 ## Critères d'acceptation
 
-- **CA-1** La navigation a le même ordre sur toutes les pages (popup exclu) et signale la page courante (`aria-current`). Elle affiche le nom et l'email du compte ; « Déconnexion » efface le jeton.
+- **CA-1** La navigation a le même ordre sur toutes les pages (popup exclu) : Accueil, Bibliothèque, Whiteboard, puis, en bas, **Paramètres juste au-dessus du compte**. Elle signale la page courante (`aria-current`) et affiche le nom et l'email du compte ; « Déconnexion » efface le jeton. Paramètres reste visible sans session : la page contient l'adresse de l'API.
 - **CA-2** Sans jeton, Accueil et Bibliothèque invitent à se connecter depuis le popup et n'affichent aucune donnée.
 - **CA-3** Le fil d'attente contient exactement les cartes sans résumé ni cours, les plus récentes d'abord. L'accueil en montre 3, puis « Voir tout » mène à la bibliothèque filtrée.
 - **CA-4** « Résumé » ou « Cours » dans le fil : attente affichée, boutons de la ligne désactivés, un seul envoi. Succès → la carte quitte le fil et un lien ouvre le résultat. Échec → message, et la carte reste avec ses boutons réactivés.
@@ -44,5 +45,10 @@ Aucune route n'est ajoutée à l'API : tout vient de `/me`, `/cards`, `/categori
 - **CA-12** « Ajouter un article » : l'utilisateur saisit une adresse (`https://` ajouté si besoin). Le navigateur demande l'accès à ce site, la page est ouverte en arrière-plan, lue, enregistrée, puis son onglet est fermé et l'accès rendu, même en cas d'échec. Refus, page illisible, site bloqué et doublon ont chacun leur message.
 - **CA-13** La bibliothèque s'affiche en liste ou en grille ; le choix est conservé.
 - **CA-14** Paramètres : créer, renommer, recolorer et supprimer une catégorie, avec confirmation avant la suppression.
-- **CA-15** Mon profil affiche le prénom, le nom, l'email et la date d'inscription du compte connecté.
+- **CA-15** Mon profil affiche le prénom, le nom, l'email et la date d'inscription du compte connecté, dans des champs préremplis.
+- **CA-16** « Enregistrer les modifications » n'envoie que les champs modifiés. Changer l'email fait apparaître « Mot de passe actuel », obligatoire ; remettre l'email d'origine le masque. Succès : message « Modifications enregistrées. », champs et navigation à jour (le nouveau nom apparaît dans le compte). « Annuler » remet les valeurs du compte.
+- **CA-17** Erreurs de modification affichées sous le formulaire : mot de passe faux (403) → « Mot de passe actuel incorrect » ; email pris (409) → « Un compte existe déjà avec cet email » ; champ invalide (400) → « Champs à corriger : … ».
+- **CA-18** Changer son mot de passe : actuel, nouveau (8 caractères au moins) et confirmation. Une confirmation différente est refusée avant tout envoi. Succès : message, champs vidés.
+- **CA-19** Supprimer son compte demande d'abord une confirmation (ce qui sera effacé, irréversible) et le mot de passe ; « Annuler » referme sans rien envoyer. Mot de passe faux : message, compte conservé. Succès : jeton et réglages locaux du compte effacés, puis « Votre compte a été supprimé. »
+- **CA-20** Chaque champ de mot de passe (connexion et inscription du popup, profil, clé d'API des paramètres) a un bouton œil : masqué par défaut ; un clic l'affiche, un second le masque ; son nom accessible indique l'action (« Afficher le mot de passe », « Masquer le mot de passe ») et `aria-pressed` l'état. Le champ se remasque à l'envoi du formulaire.
 - **CA-11** Tout texte venant d'une page est inséré avec `textContent` ; une URL qui n'est ni http ni https ne devient pas un lien.

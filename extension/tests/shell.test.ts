@@ -2,7 +2,7 @@
 // Navigation commune et session (B-12). Spec : docs/specs/interface.md.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
-import { mountShell } from '../src/lib/shell';
+import { announceUserUpdated, mountShell } from '../src/lib/shell';
 
 const ana = { id: 1, first_name: 'Ana', last_name: '<b>Martin</b>', email: 'ana@exemple.fr', created_at: '2026-12-15T09:00:00Z' };
 let data: Record<string, unknown>;
@@ -42,4 +42,33 @@ it('CA-10 : panne du serveur → message, sans déconnecter', async () => {
   expect(status()).toBe('Une erreur inattendue est survenue.');
   expect(onSession).not.toHaveBeenCalled();
   expect(data.token).toBe('jeton');
+});
+
+it('CA-1 : Paramètres est hors de la liste principale, juste au-dessus du compte', async () => {
+  answer(200, { user: ana });
+  await mountShell();
+  const lists = nav().querySelectorAll('.nav-list');
+  const hrefs = (root: Element) => [...root.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+  expect(hrefs(lists[0]!)).toEqual(['home.html', 'library.html', 'whiteboard.html']);
+  const bottom = nav().querySelector('.nav-account')!;
+  expect(hrefs(bottom)).toEqual(['options.html', 'profile.html']);
+  // Dans le bloc du bas, le lien Paramètres précède directement le compte
+  const settings = bottom.querySelector('a[href="options.html"]')!;
+  const account = bottom.querySelector('.account')!;
+  expect(settings.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(settings.closest('.nav-account')).toBe(account.closest('.nav-account'));
+});
+
+it('CA-1 : Paramètres reste visible sans session, sans compte affiché', async () => {
+  answer(401, { error: { code: 'UNAUTHORIZED', message: 'Jeton expiré.' } });
+  await mountShell();
+  expect(nav().querySelector('.nav-account a[href="options.html"]')).not.toBeNull();
+  expect(nav().querySelector('.account')).toBeNull();
+});
+
+it('CA-16 : le compte affiché suit une modification du profil', async () => {
+  answer(200, { user: ana });
+  await mountShell();
+  announceUserUpdated({ ...ana, first_name: 'Anaïs' });
+  expect(nav().querySelector('.account strong')?.textContent).toBe('Anaïs <b>Martin</b>');
 });
