@@ -11,3 +11,8 @@ export function createPool(database: Config['database']): pg.Pool {
   pool.on('error', (error) => console.error(`Connexion PostgreSQL perdue : ${error.message}`));
   return pool;
 }
+
+/** Vrai si PostgreSQL a refusé l'écriture à cause de cette contrainte. */
+export function isViolation(error: unknown, constraint: string) {
+  return error instanceof pg.DatabaseError && error.constraint === constraint;
+}

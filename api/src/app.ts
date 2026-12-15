@@ -2,6 +2,7 @@ import type { Writable } from 'node:stream';
 import Fastify from 'fastify';
 import type { Pool } from 'pg';
 import { authRoutes, requireUser } from './auth.ts';
+import { cardRoutes } from './cards.ts';
 import { ApiError, handleError, serializeError } from './errors.ts';
 
 const BODY_LIMIT = 256 * 1024;
@@ -42,6 +43,7 @@ export function buildApp({ pool, jwtSecret, logStream }: AppOptions) {
   app.register(async (secured) => {
     requireUser(secured, { pool, jwtSecret });
     secured.get('/me', async (request) => ({ user: request.user }));
+    cardRoutes(secured, { pool });
   });
 
   return app;
