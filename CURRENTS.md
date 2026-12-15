@@ -1,0 +1,80 @@
+# État du projet
+
+<!-- Vue d'ensemble, mise à jour par le binôme à la fin d'une tâche, dans la branche de la tâche, juste avant la fusion. Un agent ne modifie ce fichier que sur demande explicite. Le détail de chaque tâche vit dans docs/tasks/. -->
+
+Projet au démarrage : rien n'est encore utilisable côté utilisateur. Objectif : une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL.
+
+PostgreSQL démarre avec Docker Compose, crée le rôle `veille_api` et les 8 tables du [schéma relationnel](schema.md), validé le 14 décembre.
+
+Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), [backlog](BACKLOG.md), tâches dans [docs/tasks/](tasks/), README à écrire (E-04).
+
+## Reprise
+
+- **Fonctionnement** : le backlog liste tout ce qui reste à faire ; une tâche prise devient un fichier `docs/tasks/<ID>-<slug>.md` (modèle [000-modele.md](tasks/000-modele.md)) et une branche du même nom. L'agent ne modifie que le fichier de sa tâche. Ce fichier-ci est mis à jour par le binôme en fin de tâche.
+
+- **Échéances** : développement du lundi 14 au jeudi 17 décembre 2026 midi, oral le jeudi 17 décembre de 15 h à 17 h. Des événements aléatoires peuvent modifier les priorités.
+
+- **Stack** : extension WebExtensions (Manifest V3) pour Chrome et Firefox, API Node/TypeScript, PostgreSQL sous Docker Compose. Outils précis de l'API et de l'extension : décisions D-01 et D-02 du backlog.
+
+- **LLM** (choisi le 14 décembre, pas encore développé dans l'API) : trois fournisseurs gratuits en relais, au format d'API d'OpenAI. LLM 1 : `openai/gpt-oss-120b` chez Groq ; LLM 2 : `mistral-small-latest` ; LLM 3 : `gemini-flash-latest`. Un utilisateur peut brancher son compte payant avec sa clé API, chiffrée en base et jamais renvoyée au navigateur. Détails : [docs/config/llm.md](config/llm.md). `node scripts/test-llm-keys.mjs` vérifie les clés du `.env`.
+
+- **Base de données** : `cp .env.example .env`, puis `docker compose up -d`. Les scripts de `db/init/` ne s'exécutent qu'à l'initialisation d'un volume vide ; après une modification, recréer le volume avec `docker compose down -v` (efface les données). `.gitattributes` force LF sur les `.sh` et `.sql`, sinon ils échouent dans le conteneur.
+
+- **Schéma à faire évoluer** (D-04 et D-05) : `cards` ne conserve pas encore le contenu extrait, et `cards.kind` n'accepte pas encore les posts de réseaux sociaux.
+
+- **Contrôle du 14 décembre 2026 (PostgreSQL 17, environnement Linux de l'agent)** : `veille_api` lit et insère sur une table autorisée ; `DROP TABLE` (« must be owner ») et `CREATE TABLE` (« permission denied for schema public ») sont refusés ; les données survivent à `docker compose down` puis `up`. `01-schema.sql` a été testé le même jour : contraintes, droits table par table et annulation d'une génération dont la deuxième écriture échoue (détails dans [schema.md](schema.md)).
+
+- **Imprévus** : noter ici chaque événement aléatoire annoncé et la réponse choisie (E-07).
+
+## Tâches
+
+<!-- Une ligne par tâche prise, avec un lien vers son fichier. Cocher quand elle est fusionnée. Le statut détaillé vit dans le fichier de la tâche ; ce qui n'est pas encore pris reste dans le backlog. -->
+
+| Piste | Responsable |
+| --- | --- |
+| A — API et base | _à compléter_ |
+| B — Extension | _à compléter_ |
+
+Prochaines tâches : lot 0 du backlog (décisions D-01 à D-06, specs E-01, contrat d'API E-02, clés LLM E-03).
+
+## TODO
+
+<!-- Actions communes qui ne relèvent d'aucune tâche du backlog. -->
+
+- [ ] Se mettre d'accord sur le fonctionnement backlog + fichiers de tâches et sur la règle de mise à jour de ce fichier.
+
+- [ ] Choisir qui prend la piste A et la piste B, et le noter dans le tableau ci-dessus et dans le backlog.
+
+- [ ] Créer les dépôts local et distant, et pousser le cadrage (AGENTS.md, Consignes.md, docs/).
+
+## VALIDATIONS
+
+<!-- Contrôles exigés par la consigne, avec la tâche du backlog qui les porte. Cocher quand la preuve est dans le fichier de la tâche. -->
+
+- [x] Compte PostgreSQL de l'API : opération autorisée acceptée, `DROP TABLE` refusé (contrôle du 14 décembre ; script rejouable à fournir dans R-01).
+
+- [ ] Contraintes SQL : chaque règle enfreinte directement en SQL est refusée par PostgreSQL, avec la contrainte en cause identifiée (R-01).
+
+- [ ] Persistance : données enregistrées depuis l'extension, conteneur PostgreSQL supprimé puis recréé, données retrouvées dans l'extension (R-05).
+
+- [ ] Sécurité de l'API : appel hors extension avec une donnée invalide ou une ressource d'un autre utilisateur, refus (400 ou 404) et base inchangée (R-02).
+
+- [ ] Transaction : une erreur provoquée après la première écriture d'une génération ne laisse aucune modification en base (A-06).
+
+- [ ] Ordre des sources : les tests vérifient la position de chaque source et section, pas seulement leur nombre (A-06).
+
+- [ ] Relais LLM : le LLM 1 échoue, le LLM 2 produit la génération et `generations` l'indique ; si tous échouent, 503 et base inchangée (A-05, A-06).
+
+- [ ] Clé API d'un utilisateur : chiffrée en base, renvoyée par aucune route, absente des journaux, utilisée en premier pour ses générations (A-07).
+
+- [ ] Démonstration : quelques résumés et cours déjà en base, en cas de quota épuisé ou de panne des fournisseurs (R-03).
+
+- [ ] Multi-navigateurs : l'extension s'installe et fonctionne sous Chrome et sous Firefox (R-04).
+
+- [ ] Un autre groupe lance le projet en suivant uniquement le README (E-04).
+
+## BUGS
+
+<!-- Bugs qui ne relèvent d'aucune tâche en cours : problème observé, résultat attendu, contrôle à effectuer. Les autres vont dans le fichier de leur tâche. -->
+
+Aucun bug connu.
