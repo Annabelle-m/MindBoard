@@ -2,6 +2,7 @@
 // (routes PATCH /me et DELETE /me de docs/api.md, spec docs/specs/interface.md CA-16 à CA-19).
 import { api, ApiError } from './api';
 import { authErrorMessage, type User } from './auth';
+import { forgetAllImages } from './card-images';
 import { clearAccountData, clearToken } from './storage';
 
 export interface ProfileChanges {
@@ -32,6 +33,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
 export async function deleteAccount(userId: number, password: string): Promise<void> {
   await api('/me', { method: 'DELETE', body: { password } });
   await clearAccountData(userId);
+  await forgetAllImages();
   await clearToken();
 }
 

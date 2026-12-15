@@ -10,6 +10,7 @@ const input = (id: string) => $<HTMLInputElement>(id);
 const profileForm = $<HTMLFormElement>('profile-form');
 const passwordForm = $<HTMLFormElement>('password-form');
 const deleteForm = $<HTMLFormElement>('delete-form');
+const deleteDialog = $<HTMLDialogElement>('delete-dialog');
 const passwordRow = $('profile-password-row');
 const currentPassword = input('profile-current-password');
 
@@ -25,7 +26,8 @@ function say(id: string, message = '', kind: Kind = 'error'): void {
 
 /** Désactive les boutons du formulaire pendant l'appel : un double clic n'envoie rien de plus. */
 async function busy(form: HTMLFormElement, run: () => Promise<void>): Promise<void> {
-  const buttons = form.querySelectorAll('button');
+  // form.elements : aussi les boutons placés hors du formulaire, reliés par l'attribut form
+  const buttons = [...form.elements].filter((e) => e instanceof HTMLButtonElement);
   buttons.forEach((b) => (b.disabled = true));
   try {
     await run();
@@ -87,6 +89,17 @@ profileForm.addEventListener('submit', (event) => {
   });
 });
 
+/** Le mot de passe n'est jamais connu de la page : elle montre des points, puis les champs pour le changer (CA-18). */
+function showPasswordForm(visible: boolean): void {
+  passwordForm.reset();
+  passwordForm.hidden = !visible;
+  $('password-summary').hidden = visible;
+  say('password-status');
+  if (visible) input('password-current').focus();
+}
+$('password-open').addEventListener('click', () => showPasswordForm(true));
+$('password-cancel').addEventListener('click', () => showPasswordForm(false));
+
 passwordForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const next = input('password-new').value;
@@ -97,7 +110,7 @@ passwordForm.addEventListener('submit', (event) => {
     say('password-status');
     try {
       await changePassword(input('password-current').value, next);
-      passwordForm.reset();
+      showPasswordForm(false);
       say('password-status', 'Mot de passe modifié.', 'ok');
     } catch (e) {
       say('password-status', profileErrorMessage(e));
@@ -105,18 +118,20 @@ passwordForm.addEventListener('submit', (event) => {
   });
 });
 
-function closeDelete(): void {
-  deleteForm.reset();
-  deleteForm.hidden = true;
-  $('delete-open').hidden = false;
-  say('delete-status');
-}
 $('delete-open').addEventListener('click', () => {
-  deleteForm.hidden = false;
-  $('delete-open').hidden = true;
+  deleteDialog.showModal();
   input('delete-password').focus();
 });
-$('delete-cancel').addEventListener('click', closeDelete);
+// « Non », Échap ou fin de session : rien ne reste saisi
+function clearDelete(): void {
+  deleteForm.reset();
+  say('delete-status');
+}
+$('delete-cancel').addEventListener('click', () => {
+  clearDelete(); // sans attendre l'événement « close », envoyé un peu plus tard
+  deleteDialog.close();
+});
+deleteDialog.addEventListener('close', clearDelete);
 
 deleteForm.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -140,6 +155,7 @@ await mountShell((user) => {
   $('content').hidden = user === null;
   if (user) return fill(user);
   current = null;
+  deleteDialog.close();
   $('logged-out').textContent = deleted
     ? 'Votre compte a été supprimé. Toutes vos données ont été effacées.'
     : "Session absente ou expirée : connectez-vous depuis le popup de l'extension.";

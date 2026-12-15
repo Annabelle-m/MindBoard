@@ -10,77 +10,106 @@
 </head>
 <body class="app">
   <nav id="app-nav" aria-label="Navigation principale"></nav>
-  <main class="page">
-    <div class="top">
-      <form class="search" action="library.html" role="search">
-        <span data-icon="search"></span>
-        <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
-      </form>
-      <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
-    </div>
+  <div class="shell">
+  <header class="topbar">
+    <h1 class="topbar-title">Mon profil</h1>
+    <form class="search" action="library.html" role="search">
+      <span data-icon="search"></span>
+      <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
+    </form>
+    <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
+  </header>
+  <main class="page wide">
     <header class="hero">
-      <h1>Mon profil</h1>
       <p>Gérez vos informations personnelles et votre compte.</p>
     </header>
     <p id="logged-out" class="notice" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
     <div id="content" hidden>
-      <form id="profile-form" class="panel profile" autocomplete="off">
+      <section class="panel profile">
         <div class="profile-side">
           <span id="profile-avatar" class="profile-avatar" aria-hidden="true"></span>
           <p class="muted">Inscrit le <span id="profile-since"></span></p>
         </div>
         <div class="profile-fields stack">
           <h2>Informations personnelles</h2>
-          <label for="profile-first-name">Prénom</label>
-          <input id="profile-first-name" name="first_name" required maxlength="100" autocomplete="given-name">
-          <label for="profile-last-name">Nom</label>
-          <input id="profile-last-name" name="last_name" required maxlength="100" autocomplete="family-name">
-          <label for="profile-email">Adresse e-mail</label>
-          <input id="profile-email" name="email" type="email" required maxlength="254" autocomplete="email">
-          <div id="profile-password-row" class="stack" hidden>
-            <label for="profile-current-password">Mot de passe actuel</label>
-            <input id="profile-current-password" type="password" maxlength="128" autocomplete="current-password">
-            <p class="muted hint">Nécessaire pour changer d'adresse e-mail.</p>
+          <form id="profile-form" class="stack" autocomplete="off">
+            <div class="field-pair">
+              <div>
+                <label for="profile-first-name">Prénom</label>
+                <input id="profile-first-name" name="first_name" required maxlength="100" autocomplete="given-name">
+              </div>
+              <div>
+                <label for="profile-last-name">Nom</label>
+                <input id="profile-last-name" name="last_name" required maxlength="100" autocomplete="family-name">
+              </div>
+            </div>
+            <label for="profile-email">Adresse e-mail</label>
+            <input id="profile-email" name="email" type="email" required maxlength="254" autocomplete="email">
+            <div id="profile-password-row" class="stack" hidden>
+              <label for="profile-current-password">Mot de passe actuel</label>
+              <input id="profile-current-password" type="password" maxlength="128" autocomplete="current-password">
+              <p class="muted hint">Nécessaire pour changer d'adresse e-mail.</p>
+            </div>
+          </form>
+
+          <div id="password-summary" class="stack">
+            <label for="password-mask">Mot de passe</label>
+            <div class="row">
+              <input id="password-mask" value="••••••••••" readonly aria-label="Mot de passe masqué">
+              <button id="password-open" type="button">Modifier</button>
+            </div>
           </div>
+          <form id="password-form" class="password-change stack" autocomplete="off" hidden>
+            <h3>Modifier le mot de passe</h3>
+            <label for="password-current">Mot de passe actuel</label>
+            <input id="password-current" type="password" required maxlength="128" autocomplete="current-password">
+            <div class="field-pair">
+              <div>
+                <label for="password-new">Nouveau mot de passe (8 caractères au moins)</label>
+                <input id="password-new" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+              </div>
+              <div>
+                <label for="password-confirm">Confirmer le nouveau mot de passe</label>
+                <input id="password-confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+              </div>
+            </div>
+            <div class="actions">
+              <button id="password-cancel" type="button">Annuler</button>
+              <button type="submit" class="primary">Changer le mot de passe</button>
+            </div>
+          </form>
+          <p id="password-status" role="status"></p>
+
           <div class="actions">
-            <button id="profile-cancel" type="button">Annuler</button>
-            <button type="submit" class="primary">Enregistrer les modifications</button>
+            <button id="profile-cancel" type="button" form="profile-form">Annuler</button>
+            <button id="profile-save" type="submit" form="profile-form" class="primary">Enregistrer les modifications</button>
           </div>
           <p id="profile-status" role="status"></p>
         </div>
-      </form>
-
-      <form id="password-form" class="panel stack" autocomplete="off">
-        <h2>Mot de passe</h2>
-        <p class="muted">Choisissez un mot de passe de 8 caractères au moins.</p>
-        <label for="password-current">Mot de passe actuel</label>
-        <input id="password-current" type="password" required maxlength="128" autocomplete="current-password">
-        <label for="password-new">Nouveau mot de passe</label>
-        <input id="password-new" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-        <label for="password-confirm">Confirmer le nouveau mot de passe</label>
-        <input id="password-confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-        <div class="actions"><button type="submit" class="primary">Changer le mot de passe</button></div>
-        <p id="password-status" role="status"></p>
-      </form>
+      </section>
 
       <section class="panel danger-zone stack">
         <h2>Supprimer mon compte</h2>
         <p class="muted">Cette action efface définitivement votre compte et toutes vos données : articles, catégories, résumés, cours et clé d'IA.</p>
         <div class="actions"><button id="delete-open" type="button" class="danger">Supprimer mon compte</button></div>
-        <form id="delete-form" class="stack" autocomplete="off" hidden>
-          <p><strong>Cette action est irréversible.</strong> Saisissez votre mot de passe pour confirmer.</p>
-          <label for="delete-password">Mot de passe</label>
-          <input id="delete-password" type="password" required maxlength="128" autocomplete="current-password">
-          <div class="actions">
-            <button id="delete-cancel" type="button">Annuler</button>
-            <button type="submit" class="danger-confirm">Supprimer définitivement</button>
-          </div>
-        </form>
-        <p id="delete-status" role="status"></p>
       </section>
     </div>
+    <dialog id="delete-dialog" aria-labelledby="delete-title">
+      <form id="delete-form" class="stack" autocomplete="off">
+        <h2 id="delete-title">Êtes-vous sûr de vouloir supprimer votre compte ?</h2>
+        <p>Votre compte et toutes vos données seront effacés. <strong>Cette action est irréversible.</strong></p>
+        <label for="delete-password">Votre mot de passe, pour confirmer que c'est bien vous</label>
+        <input id="delete-password" type="password" required maxlength="128" autocomplete="current-password">
+        <p id="delete-status" role="status"></p>
+        <div class="actions">
+          <button id="delete-cancel" type="button">Non</button>
+          <button type="submit" class="danger-confirm">Oui, supprimer mon compte</button>
+        </div>
+      </form>
+    </dialog>
     <p id="status" role="status"></p>
   </main>
+  </div>
   <script type="module" src="profile.js"></script>
 </body>
 </html>
