@@ -3,7 +3,12 @@
   "name": "MindBoard",
   "version": "0.1.0",
   "description": "Enregistrez vos liens de veille sur un whiteboard et générez résumés et cours.",
-  "action": { "default_title": "MindBoard", "default_popup": "popup.html" },
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": {
+    "default_title": "MindBoard",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  },
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "background": { "service_worker": "background.js", "scripts": ["background.js"], "type": "module" },
   "permissions": ["activeTab", "scripting", "storage"],

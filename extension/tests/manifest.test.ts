@@ -46,6 +46,21 @@ describe('Manifest', () => {
     expect([...manifest.optional_host_permissions].sort()).toEqual(['http://*/*', 'https://*/*']);
   });
 
+  it("Icônes : logo MindBoard en 16, 32, 48 et 128 px, favicon sur chaque page", () => {
+    for (const size of ['16', '32', '48', '128']) {
+      expect(manifest.icons[size]).toBe(`icons/icon-${size}.png`);
+      const png = readFileSync(join(dist, manifest.icons[size]));
+      // En-tête PNG puis largeur et hauteur (IHDR) égales à la taille annoncée.
+      expect(png.subarray(1, 4).toString()).toBe('PNG');
+      expect(png.readUInt32BE(16)).toBe(Number(size));
+      expect(png.readUInt32BE(20)).toBe(Number(size));
+    }
+    expect(manifest.action.default_icon).toEqual({ '16': 'icons/icon-16.png', '32': 'icons/icon-32.png' });
+    for (const file of files(dist).filter((f) => f.endsWith('.html'))) {
+      expect(readFileSync(file, 'utf8'), file).toContain('<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">');
+    }
+  });
+
   it('CA-8 : aucun code distant', () => {
     expect(manifest.content_security_policy).toBeUndefined();
     for (const file of files(dist).filter((f) => f.endsWith('.html'))) {
