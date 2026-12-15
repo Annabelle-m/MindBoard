@@ -5,12 +5,51 @@
   <title>MindBoard · Whiteboard</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-  <h1>Whiteboard</h1>
+<body class="board-page">
+  <header class="topbar">
+    <h1>MindBoard</h1>
+    <p id="status" role="status"></p>
+  </header>
   <p id="logged-out" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
-  <main id="board" hidden>
-    <p class="muted">Les cartes s'afficheront ici (B-05).</p>
-  </main>
+
+  <div id="board" hidden>
+    <aside id="sidebar">
+      <h2>Catégories</h2>
+      <ul id="filters" class="filters">
+        <li><button type="button" class="filter" data-filter="all">Toutes <span class="count" id="count-all"></span></button></li>
+        <li><button type="button" class="filter" data-filter="none"><span class="swatch none"></span>Non rangées <span class="count" id="count-none"></span></button></li>
+      </ul>
+      <ul id="category-list" class="filters"></ul>
+      <form id="category-form" class="stack">
+        <label for="category-name">Nouvelle catégorie</label>
+        <div class="row">
+          <input id="category-name" required maxlength="50" placeholder="Nom">
+          <input id="category-color" type="color" value="#3366cc" aria-label="Couleur">
+        </div>
+        <button type="submit">Ajouter</button>
+      </form>
+    </aside>
+
+    <main id="board-scroll">
+      <div id="surface"></div>
+      <p id="filter-empty" hidden>Aucune carte dans ce filtre.</p>
+      <div id="empty" hidden>
+        <h2>Votre whiteboard est vide</h2>
+        <p>Ouvrez une page qui vous intéresse, cliquez sur l'icône MindBoard de la barre d'outils, puis sur « Enregistrer ». La page apparaîtra ici sous forme de carte.</p>
+      </div>
+    </main>
+
+    <aside id="detail" hidden>
+      <button id="detail-close" type="button" class="icon" aria-label="Fermer">×</button>
+      <h2 id="detail-title"></h2>
+      <p id="detail-meta" class="muted"></p>
+      <p><a id="detail-link" target="_blank" rel="noopener noreferrer">Ouvrir la page</a></p>
+      <label for="detail-category">Catégorie</label>
+      <select id="detail-category"></select>
+      <button id="detail-delete" type="button" class="danger">Supprimer la carte</button>
+    </aside>
+  </div>
+
   <script type="module" src="whiteboard.js"></script>
 </body>
 </html>

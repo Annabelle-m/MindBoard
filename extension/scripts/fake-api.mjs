@@ -1,4 +1,4 @@
-// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, POST /cards, GET /cards/:id, GET et POST /categories.
+// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, /cards et /categories.
 // Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
 // Usage : npm run fake-api   (écoute http://localhost:3000)
@@ -96,12 +96,54 @@ export function createFakeApi() {
       const { user_id, ...out } = card;
       return [201, { card: out }];
     }
+    const catMatch = /^\/categories\/(\d+)$/.exec(path);
+    const category = catMatch && categories.find((c) => c.id === Number(catMatch[1]) && c.user_id === current.id);
+    if (catMatch && !category) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+    if (method === 'PATCH' && category) {
+      const name = body?.name === undefined ? category.name : String(body.name).trim();
+      if (!name || name.length > 50) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'name', issue: 'too_small' }]);
+      if (body?.color !== undefined && !/^#[0-9a-f]{6}$/i.test(body.color))
+        return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'color', issue: 'invalid_format' }]);
+      if (categories.some((c) => c !== category && c.user_id === current.id && c.name.toLowerCase() === name.toLowerCase()))
+        return error(409, 'CATEGORY_EXISTS', 'Cette catégorie existe déjà.');
+      category.name = name;
+      if (body?.color !== undefined) category.color = body.color.toLowerCase();
+      const { user_id, ...out } = category;
+      return [200, { category: { ...out, card_count: cards.filter((k) => k.category_id === category.id).length } }];
+    }
+    if (method === 'DELETE' && category) {
+      categories.splice(categories.indexOf(category), 1);
+      for (const k of cards) if (k.category_id === category.id) k.category_id = null;
+      return [204, null];
+    }
+
+    if (method === 'GET' && path === '/cards') {
+      return [200, { cards: cards.filter((c) => c.user_id === current.id).map(({ user_id, content, ...c }) => c) }];
+    }
     const cardMatch = /^\/cards\/(\d+)$/.exec(path);
-    if (method === 'GET' && cardMatch) {
-      const card = cards.find((c) => c.id === Number(cardMatch[1]) && c.user_id === current.id);
-      if (!card) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+    const card = cardMatch && cards.find((c) => c.id === Number(cardMatch[1]) && c.user_id === current.id);
+    if (cardMatch && !card) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+    if (method === 'GET' && card) {
       const { user_id, ...out } = card;
       return [200, { card: out }];
+    }
+    if (method === 'PATCH' && card) {
+      const allowed = ['title', 'kind', 'category_id', 'pos_x', 'pos_y'];
+      const keys = Object.keys(body ?? {});
+      const bad = keys.filter((k) => !allowed.includes(k)).map((field) => ({ field, issue: 'unknown' }));
+      for (const k of ['pos_x', 'pos_y']) {
+        if (k in body && !(Number.isInteger(body[k]) && body[k] >= 0 && body[k] <= 100_000)) bad.push({ field: k, issue: 'too_big' });
+      }
+      if (!keys.length || bad.length) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', bad);
+      if (body.category_id != null && !categories.some((c) => c.id === body.category_id && c.user_id === current.id))
+        return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      for (const k of keys) card[k] = body[k];
+      const { user_id, content, ...out } = card;
+      return [200, { card: out }];
+    }
+    if (method === 'DELETE' && card) {
+      cards.splice(cards.indexOf(card), 1);
+      return [204, null];
     }
     return error(404, 'NOT_FOUND', 'Route inconnue.');
   }
@@ -112,6 +154,7 @@ export function createFakeApi() {
     let body;
     try { body = raw ? JSON.parse(raw) : undefined; } catch { body = undefined; }
     const [status, payload] = route(req.method, new URL(req.url, 'http://x').pathname, req.headers, body);
+    if (status === 204) return res.writeHead(204).end();
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(payload));
   });

@@ -3,6 +3,9 @@
 // B-02 : inscription, déconnexion, mauvais mot de passe, email déjà pris, connexion, jeton refusé → formulaires.
 // B-03 : injection du script d'extraction dans une vraie page (tests/fixtures/article.html servie sur le port 8081).
 // B-04 : popup « Enregistrer » sur cette page : type modifié, catégorie, « Enregistré », puis « Déjà enregistrée ».
+// B-05 : whiteboard : cartes à leur position avec titre, domaine, type et couleur ; détail ; suppression ; état vide.
+// B-06 : glisser-déposer enregistré et retrouvé après rechargement ; échec de l'API → carte remise en place.
+// B-07 : catégories depuis le whiteboard : créer, ranger, filtrer, renommer, recolorer, nom déjà pris, supprimer.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 // Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
 // Captures du popup (contrôle visuel) : MINDBOARD_SCREENSHOTS=<dossier> npm run check:chrome
@@ -17,9 +20,9 @@ import { createFakeApi } from './fake-api.mjs';
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const realApi = process.env.MINDBOARD_REAL_API === '1';
 const shots = process.env.MINDBOARD_SCREENSHOTS;
-const shot = async (tab, name) => {
+const shot = async (tab, name, size = { width: 360, height: 520 }) => {
   if (!shots) return;
-  await tab.setViewportSize({ width: 360, height: 520 });
+  await tab.setViewportSize(size);
   await tab.screenshot({ path: join(shots, `${name}.png`) });
 };
 const server = realApi ? null : createFakeApi();
@@ -49,12 +52,41 @@ const check = (label, ok) => { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${label}`);
 async function open(id, page, query = '') {
   const tab = await context.newPage();
   tab.on('pageerror', (e) => errors.push(`${page}: ${e.message}`));
-  // Les 401/409 attendus apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
-  tab.on('console', (m) => m.type() === 'error' && !/status of 40[019]/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
+  // Les 401, 404 et 409 attendus, et le serveur volontairement injoignable (B-06), apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
+  tab.on('console', (m) => m.type() === 'error' && !/status of 40[0149]|ERR_CONNECTION_REFUSED/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
   await tab.goto(`chrome-extension://${id}/${page}.html${query}`);
   await tab.waitForLoadState('load');
   return tab;
 }
+
+/** Appel direct à l'API depuis une page de l'extension, avec le jeton stocké. */
+const apiCall = (tab, method, path, body) => tab.evaluate(async ([method, path, body]) => {
+  const { token } = await chrome.storage.local.get('token');
+  const res = await fetch(`http://localhost:3000${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: res.status === 204 ? null : await res.json() };
+}, [method, path, body]);
+
+/** Glisse une carte de (dx, dy) pixels à la souris. */
+async function drag(tab, cardId, dx, dy) {
+  const box = await tab.locator(`.card[data-id="${cardId}"]`).boundingBox();
+  const x = box.x + 30;
+  const y = box.y + 15;
+  await tab.mouse.move(x, y);
+  await tab.mouse.down();
+  await tab.mouse.move(x + dx / 2, y + dy / 2, { steps: 5 });
+  await tab.mouse.move(x + dx, y + dy, { steps: 5 });
+  await tab.mouse.up();
+}
+
+/** Position et couleur affichées d'une carte du whiteboard. */
+const cardBox = (tab, cardId) => tab.$eval(`.card[data-id="${cardId}"]`, (el) => ({
+  left: el.style.left, top: el.style.top, color: getComputedStyle(el).borderLeftColor,
+  title: el.querySelector('.card-title').textContent, meta: el.querySelector('.card-meta').textContent,
+}));
 
 const statusIs = (tab, text) =>
   tab.waitForFunction((t) => document.getElementById('status')?.textContent === t, text, { timeout: 5000 })
@@ -161,6 +193,119 @@ try {
   const unsupported = await open(id, 'popup', `?tabId=${blankId}`);
   check('B-04 popup CA-4 : page non prise en charge', await statusIs(unsupported, "Page non prise en charge : impossible d'en lire le contenu.")
     && !(await unsupported.isVisible('#page-form')));
+
+  // B-05 : whiteboard.
+  const second = (await apiCall(popup, 'POST', '/cards', {
+    url: 'https://exemple.fr/deuxieme', title: '<img src=x onerror=alert(1)> Deuxième carte', kind: 'video',
+    content: 'Contenu.', pos_x: 400, pos_y: 300,
+  })).body.card;
+  const wb = await open(id, 'whiteboard');
+  await wb.waitForSelector(`.card[data-id="${second.id}"]`, { timeout: 5000 });
+  const first = await cardBox(wb, cardId);
+  check('B-05 CA-1 carte rangée : titre, domaine, type, couleur de sa catégorie',
+    first.title === 'Comprendre les index PostgreSQL' && first.meta === 'localhost · Documentation' && first.color === 'rgb(107, 114, 128)');
+  const two = await cardBox(wb, second.id);
+  check('B-05 CA-1 carte non rangée à (400, 300), en gris', two.left === '400px' && two.top === '300px' && two.color === 'rgb(156, 163, 175)');
+  check('B-05 CA-9 titre venu de la page affiché en texte, sans HTML interprété',
+    two.title === '<img src=x onerror=alert(1)> Deuxième carte' && (await wb.$$('.card img')).length === 0);
+  check('B-05 état vide caché quand il y a des cartes', !(await wb.isVisible('#empty')));
+  await shot(wb, 'whiteboard', { width: 1100, height: 650 });
+
+  // B-06 : déplacement.
+  await wb.click(`.card[data-id="${cardId}"]`);
+  check('B-06 un clic sans mouvement ouvre le détail', (await wb.textContent('#detail-title')) === 'Comprendre les index PostgreSQL');
+  await drag(wb, second.id, 150, 100);
+  await wb.waitForFunction(() => !document.querySelector('.card.dragging'));
+  await wb.waitForTimeout(300);
+  const moved = (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card;
+  check('B-06 CA-3 position enregistrée au relâchement (PATCH)', moved.pos_x === 550 && moved.pos_y === 400);
+  await wb.reload();
+  await wb.waitForSelector(`.card[data-id="${second.id}"]`, { timeout: 5000 });
+  const afterReload = await cardBox(wb, second.id);
+  check('B-06 CA-3 après rechargement, la carte est à sa nouvelle place', afterReload.left === '550px' && afterReload.top === '400px');
+
+  // Échec de l'API : on vise un port où rien n'écoute, puis on rétablit l'URL.
+  await wb.evaluate(() => chrome.storage.local.set({ apiUrl: 'http://localhost:3999' }));
+  await drag(wb, second.id, 200, 50);
+  const reverted = await statusIs(wb, "La carte n'a pas pu être déplacée : Serveur injoignable, vérifiez l'URL de l'API dans les options");
+  const back = await cardBox(wb, second.id);
+  await wb.evaluate(() => chrome.storage.local.remove('apiUrl'));
+  check("B-06 CA-3 échec de l'API : message, et carte remise à sa place d'origine", reverted && back.left === '550px' && back.top === '400px'
+    && (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card.pos_x === 550);
+
+  // B-07 : catégories.
+  const web = `Web ${Date.now()}`;
+  await wb.fill('#category-name', web);
+  await wb.fill('#category-color', '#ff0000');
+  await wb.click('#category-form button[type=submit]');
+  await wb.waitForSelector(`#category-list li:has-text("${web}")`, { timeout: 5000 });
+  const webId = Number(await wb.getAttribute(`#category-list li:has-text("${web}")`, 'data-id'));
+  check('B-07 CA-5 catégorie créée depuis le whiteboard, avec 0 carte', webId > 0
+    && (await wb.textContent(`#category-list li[data-id="${webId}"] .count`)) === '0');
+
+  await wb.click(`.card[data-id="${second.id}"]`);
+  await wb.selectOption('#detail-category', String(webId));
+  await wb.waitForFunction((id) => document.querySelector(`#category-list li[data-id="${id}"] .count`)?.textContent === '1', webId);
+  check('B-07 ranger une carte : couleur de la catégorie sans rechargement, compteur à jour, enregistré',
+    (await cardBox(wb, second.id)).color === 'rgb(255, 0, 0)'
+    && (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card.category_id === webId);
+
+  await wb.click(`#category-list .filter[data-filter="${webId}"]`);
+  const onlyWeb = await wb.$$eval('.card', (els) => els.map((e) => Number(e.dataset.id)));
+  await wb.click('.filter[data-filter="none"]');
+  const noneVisible = await wb.$$eval('.card', (els) => els.length);
+  const filterEmpty = await wb.isVisible('#filter-empty');
+  await wb.click('.filter[data-filter="all"]');
+  const all = await wb.$$eval('.card', (els) => els.length);
+  check('B-07 CA-4 filtre par catégorie, « Non rangées » (vide ici), puis « Toutes »',
+    onlyWeb.length === 1 && onlyWeb[0] === second.id && noneVisible === 0 && filterEmpty && all === 2);
+
+  await wb.click(`#category-list li[data-id="${webId}"] .edit`);
+  await wb.fill(`#category-list li[data-id="${webId}"] input:not([type=color])`, category.name);
+  await wb.click(`#category-list li[data-id="${webId}"] button[type=submit]`);
+  check('B-07 renommer vers un nom déjà pris → message dédié', await statusIs(wb, 'Une catégorie porte déjà ce nom.'));
+
+  const front = `Front ${Date.now()}`;
+  await wb.fill(`#category-list li[data-id="${webId}"] input:not([type=color])`, front);
+  await wb.fill(`#category-list li[data-id="${webId}"] input[type=color]`, '#00aa00');
+  await wb.click(`#category-list li[data-id="${webId}"] button[type=submit]`);
+  await wb.waitForSelector(`#category-list li[data-id="${webId}"] .name`, { timeout: 5000 });
+  check('B-07 CA-5 renommer et recolorer : liste et carte mises à jour sans rechargement',
+    (await wb.textContent(`#category-list li[data-id="${webId}"] .name`)) === front
+    && (await cardBox(wb, second.id)).color === 'rgb(0, 170, 0)');
+
+  wb.once('dialog', (d) => d.accept());
+  await wb.click(`#category-list li[data-id="${webId}"] .delete`);
+  await wb.waitForSelector(`#category-list li[data-id="${webId}"]`, { state: 'detached', timeout: 5000 });
+  check('B-07 CA-5 supprimer une catégorie : la carte reste, en gris, et n\'est plus rangée',
+    (await cardBox(wb, second.id)).color === 'rgb(156, 163, 175)'
+    && (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card.category_id === null
+    && (await wb.textContent('#count-none')) === '1');
+  await shot(wb, 'whiteboard-categories', { width: 1100, height: 650 });
+
+  const focused = await open(id, 'whiteboard', `?card=${second.id}`);
+  await focused.waitForSelector('#detail:not([hidden])', { timeout: 5000 });
+  check('B-05 ?card=… (lien du popup) : carte sélectionnée et détail ouvert',
+    (await focused.textContent('#detail-title')) === second.title
+    && (await focused.getAttribute('#detail-link', 'href')) === second.url
+    && (await focused.$eval(`.card[data-id="${second.id}"]`, (el) => el.classList.contains('selected'))));
+
+  focused.once('dialog', (d) => d.dismiss());
+  await focused.click('#detail-delete');
+  await focused.waitForTimeout(300);
+  check('B-05 CA-6 suppression annulée : la carte reste', (await apiCall(popup, 'GET', `/cards/${second.id}`)).status === 200
+    && (await focused.isVisible(`.card[data-id="${second.id}"]`)));
+  focused.once('dialog', (d) => d.accept());
+  await focused.click('#detail-delete');
+  await focused.waitForSelector(`.card[data-id="${second.id}"]`, { state: 'detached', timeout: 5000 });
+  check("B-05 CA-6 suppression confirmée : carte retirée de l'affichage et de l'API",
+    (await apiCall(popup, 'GET', `/cards/${second.id}`)).status === 404 && (await focused.isHidden('#detail')));
+
+  await apiCall(popup, 'DELETE', `/cards/${cardId}`);
+  await focused.reload();
+  await focused.waitForSelector('#empty:not([hidden])', { timeout: 5000 });
+  await shot(focused, 'whiteboard-vide', { width: 1100, height: 650 });
+  check('B-05 CA-2 aucune carte : état vide qui explique comment enregistrer', (await focused.textContent('#empty')).includes('« Enregistrer »'));
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
   await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));
