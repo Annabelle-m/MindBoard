@@ -33,7 +33,7 @@ Deux pistes parallèles, reliées par le contrat d'API (E-02).
 
 Les tâches du lot 0 sont courtes et se font à deux : un seul fichier de tâche, `tasks/lot-0-cadrage.md`, peut les regrouper.
 
-Chemin critique : D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A-05 → A-06 → R-01 à R-05.
+Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A-05 → A-06 → R-01 à R-05.
 
 ## Lot 0 — Décisions et contrats (à deux)
 
@@ -99,6 +99,11 @@ Chemin critique : D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A-05 → 
 - Le pilote compare les trois sur un long article (résumé puis cours) : qualité, temps de réponse, respect du JSON de D-06, nom exact du modèle Gemini. Résultats dans docs/config/llm.md.
 
 ## Lot 1 — Socle
+
+### A-00 · Base de données (M, ajoutée le 15 décembre)
+
+- Le projet repart de zéro : recréer PostgreSQL sous Docker Compose (volume nommé), le rôle `veille_api` aux droits limités table par table, les 8 tables de [schema.md](schema.md) avec D-04 et D-05 intégrés, une base de test séparée.
+- Critères : chaque contrainte enfreinte en SQL direct est refusée avec son nom ; `veille_api` insère mais ne peut ni `DROP`, ni `ALTER`, ni `CREATE` ; une erreur à la 4ᵉ écriture d'une génération ne laisse aucune ligne ; les données survivent à `docker compose down` puis `up`. Recette rejouable dans `scripts/recette/` (base de R-01).
 
 ### A-01 · Squelette de l'API (M, dépend de D-01)
 
