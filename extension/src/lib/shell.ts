@@ -24,6 +24,10 @@ export function announceUserUpdated(user: User): void {
   window.dispatchEvent(new CustomEvent(USER_UPDATED, { detail: user }));
 }
 
+/** Vrai après un clic sur « Déconnexion » : la page s'en va, elle ne doit pas se recharger. */
+let leaving = false;
+export const isLeaving = () => leaving;
+
 const isCurrent = (href: string) => location.pathname.endsWith(`/${href}`);
 export const initials = (user: User) => (user.first_name.charAt(0) + user.last_name.charAt(0)).toUpperCase();
 
@@ -45,7 +49,11 @@ function accountBlock(user: User): HTMLElement[] {
   const button = el('button', 'logout', icon('logout'), el('span', 'label', 'Déconnexion'));
   button.type = 'button';
   button.title = 'Déconnexion';
-  button.addEventListener('click', () => void logout());
+  button.addEventListener('click', async () => {
+    leaving = true;
+    await logout();
+    location.replace('login.html'); // auth CA-24
+  });
   return [account, button];
 }
 

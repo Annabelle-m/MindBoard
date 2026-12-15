@@ -29,6 +29,7 @@ L'utilisateur crée un compte (prénom, nom, email, mot de passe) puis se connec
 - **CA-22** `DELETE /me` avec un mot de passe faux → 403 `WRONG_PASSWORD`, absent → 400. Rien n'est supprimé.
 - **CA-23** Droits de `veille_api` : `UPDATE` limité aux colonnes `first_name`, `last_name`, `email` et `password_hash`, et `DELETE` sur `users`. Modifier `id` ou `created_at` est refusé par PostgreSQL (recette R-01).
 - **CA-9** (extension) Sans jeton, le popup affiche les formulaires de connexion et d'inscription ; après une connexion réussie, il affiche les actions de la page.
+- **CA-24** (extension) « Déconnexion » mène toujours à un écran de connexion : dans le popup, aux formulaires, sans message resté de l'écran précédent ; depuis une page (accueil, bibliothèque, whiteboard…), à la page `login.html`, qui permet de se connecter ou de créer un compte. Une fois connecté, cette page ouvre l'accueil.
 - **CA-10** (extension) Une réponse 401 sur n'importe quelle route efface le jeton et ramène à l'écran de connexion.
 - **CA-11** (extension) Messages clairs pour 400 (champ en cause), 401 (« Email ou mot de passe incorrect ») et 409 (« Un compte existe déjà avec cet email »).
 

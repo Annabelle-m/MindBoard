@@ -14,6 +14,7 @@ await build({
   entryPoints: {
     background: join(root, 'src/background.ts'),
     popup: join(root, 'src/popup/popup.ts'),
+    login: join(root, 'src/login/login.ts'),
     home: join(root, 'src/home/home.ts'),
     library: join(root, 'src/library/library.ts'),
     profile: join(root, 'src/profile/profile.ts'),

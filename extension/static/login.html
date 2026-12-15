@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindBoard · Connexion</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-page">
+  <main class="panel">
+    <p class="brand"><img class="logo" src="icons/icon-128.png" alt="">MindBoard</p>
+    <p id="status" role="status"></p>
+    <form id="login-form" class="stack">
+      <h1>Connexion</h1>
+      <label for="login-email">Email</label>
+      <input id="login-email" name="email" type="email" autocomplete="email" required>
+      <label for="login-password">Mot de passe</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="primary">Se connecter</button>
+      <p class="muted">Pas de compte ? <a href="#" id="show-register">Créer un compte</a></p>
+    </form>
+
+    <form id="register-form" class="stack" hidden>
+      <h1>Inscription</h1>
+      <label for="register-first-name">Prénom</label>
+      <input id="register-first-name" name="first_name" autocomplete="given-name" required maxlength="100">
+      <label for="register-last-name">Nom</label>
+      <input id="register-last-name" name="last_name" autocomplete="family-name" required maxlength="100">
+      <label for="register-email">Email</label>
+      <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="254">
+      <label for="register-password">Mot de passe (8 caractères minimum)</label>
+      <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+      <button type="submit" class="primary">Créer mon compte</button>
+      <p class="muted">Déjà un compte ? <a href="#" id="show-login">Se connecter</a></p>
+    </form>
+  </main>
+  <script type="module" src="login.js"></script>
+</body>
+</html>

@@ -270,6 +270,13 @@ try {
     (await unsupported.isVisible('#unsupported-help')) && (await unsupported.getAttribute('#status', 'class')) === 'muted');
   await shot(unsupported, 'popup-non-pris-en-charge');
   check('B-04 popup CA-4 : pas de consigne sur une page prise en charge', !(await again.isVisible('#unsupported-help')));
+  const { token: kept } = await popup.evaluate(() => chrome.storage.local.get('token'));
+  await unsupported.click('#logout');
+  await unsupported.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
+  check('auth CA-24 popup : déconnexion → formulaire de connexion, sans l\'ancien message', (await unsupported.isVisible('#login-form'))
+    && (await unsupported.textContent('#status')) === '' && !(await unsupported.isVisible('#unsupported-help')));
+  await popup.evaluate((t) => chrome.storage.local.set({ token: t }), kept);
+  await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
 
   // B-05 : whiteboard.
   const second = (await apiCall(popup, 'POST', '/cards', {
@@ -571,7 +578,25 @@ try {
   check('B-12 CA-1 navigation identique sur le whiteboard, les paramètres et la vue d\'une génération',
     (await navLabels(multi)) === NAV && (await navLabels(options)) === NAV && (await navLabels(multiPage)) === NAV
     && (await currentPage(multi)) === 'Whiteboard' && (await currentPage(options)) === 'Paramètres');
+  const loginPage = (tab) => tab.waitForURL(/\/login\.html$/, { timeout: 5000 }).then(() => tab.waitForSelector('#login-form', { timeout: 5000 })).then(() => true, () => false);
+  const logoutFrom = [];
+  for (const page of ['home', 'library', 'whiteboard', 'profile', `generation.html?id=${genId}`]) {
+    const { token } = await popup.evaluate(() => chrome.storage.local.get('token'));
+    const tab = await open(id, page.split('.')[0], page.includes('?') ? page.slice(page.indexOf('?')) : '');
+    await tab.waitForSelector('#app-nav .logout', { timeout: 5000 });
+    await tab.click('#app-nav .logout');
+    const arrived = await loginPage(tab);
+    await tab.waitForTimeout(300); // aucun rechargement ne doit ramener à la page précédente
+    logoutFrom.push(arrived && tab.url().endsWith('/login.html') && !('token' in await tab.evaluate(() => chrome.storage.local.get('token'))));
+    if (page === 'home') await shot(tab, 'page-connexion', { width: 1280, height: 760 });
+    await tab.close();
+    await popup.evaluate((t) => chrome.storage.local.set({ token: t }), token);
+  }
+  check('auth CA-24 « Déconnexion » depuis accueil, bibliothèque, whiteboard, profil et résumé → page de connexion', logoutFrom.length === 5 && logoutFrom.every(Boolean));
+  await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
+  await options.waitForSelector('#app-nav .logout', { timeout: 5000 });
   await options.click('#app-nav .logout');
+  const optionsLeft = await loginPage(options);
   await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
   const home = await open(id, 'home');
   const library = await open(id, 'library');
@@ -583,6 +608,9 @@ try {
   await popup.fill('#register-email', `zoe.${Date.now()}@exemple.fr`);
   await popup.fill('#register-password', 'au-moins-8');
   await popup.click('#register-form button[type=submit]');
+  const backHome = await options.waitForURL(/\/home\.html$/, { timeout: 5000 }).then(() => true, () => false);
+  check('auth CA-24 paramètres → page de connexion, puis accueil une fois connecté', optionsLeft && backHome);
+  await options.goto(`chrome-extension://${id}/options.html`); // la suite utilise cet onglet comme page d'options
   await home.waitForSelector('#content:not([hidden])', { timeout: 5000 });
   await home.waitForSelector('#queue-empty:not([hidden])', { timeout: 5000 });
   check('B-12 CA-1, CA-10 accueil connecté : prénom, compte dans la navigation, fil vide expliqué',

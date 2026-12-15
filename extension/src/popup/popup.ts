@@ -1,7 +1,8 @@
 // Popup : formulaires de connexion et d'inscription sans jeton (B-02) ;
 // avec jeton, enregistrement de la page courante (B-04), « Résumer » et « Cours » (B-08).
 import { api } from '../lib/api';
-import { authErrorMessage, login, logout, register, type User } from '../lib/auth';
+import { authErrorMessage, logout, type User } from '../lib/auth';
+import { mountAuthForms } from '../lib/auth-forms';
 import { UnsupportedPageError, type Extracted, type Kind } from '../lib/page-support';
 import { extractTab } from '../lib/extract-tab';
 import type { GenerateRequest, GenerateResponse, GenerationKind } from '../lib/generate';
@@ -16,8 +17,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 mountPasswordToggles();
 const loginView = $('login-view');
 const mainView = $('main-view');
-const loginForm = $<HTMLFormElement>('login-form');
-const registerForm = $<HTMLFormElement>('register-form');
 const welcome = $('welcome');
 const status = $('status');
 const unsupportedHelp = $('unsupported-help');
@@ -50,8 +49,7 @@ async function render(token: string | null): Promise<void> {
   $('options-link').hidden = token === null; // écran de connexion : seulement les formulaires (popup CA-1)
   if (token === null) {
     // Retour aux formulaires : toujours sur la connexion, même après une inscription.
-    loginForm.hidden = false;
-    registerForm.hidden = true;
+    showForm(false); // efface aussi le message de l'écran précédent (auth CA-24)
     welcome.textContent = '';
     pageForm.hidden = true;
     saveResult.hidden = true;
@@ -209,47 +207,7 @@ $('open-card').addEventListener('click', async (event) => {
   window.close();
 });
 
-/** Désactive le formulaire pendant l'appel : un double clic n'envoie rien de plus. */
-async function submit(form: HTMLFormElement, action: (data: FormData) => Promise<User>): Promise<void> {
-  const buttons = form.querySelectorAll('button');
-  buttons.forEach((b) => (b.disabled = true));
-  say();
-  try {
-    showUser(await action(new FormData(form)));
-    form.reset();
-  } catch (e) {
-    say(authErrorMessage(e));
-  } finally {
-    buttons.forEach((b) => (b.disabled = false));
-  }
-}
-
-const text = (data: FormData, name: string) => String(data.get(name) ?? '');
-
-loginForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  void submit(loginForm, (d) => login(text(d, 'email'), text(d, 'password')));
-});
-
-registerForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  void submit(registerForm, (d) =>
-    register({
-      first_name: text(d, 'first_name'),
-      last_name: text(d, 'last_name'),
-      email: text(d, 'email'),
-      password: text(d, 'password'),
-    }),
-  );
-});
-
-function toggleForms(showRegister: boolean): void {
-  registerForm.hidden = !showRegister;
-  loginForm.hidden = showRegister;
-  say();
-}
-$('show-register').addEventListener('click', (e) => { e.preventDefault(); toggleForms(true); });
-$('show-login').addEventListener('click', (e) => { e.preventDefault(); toggleForms(false); });
+const showForm = mountAuthForms(say, showUser);
 
 $('logout').addEventListener('click', () => void logout());
 

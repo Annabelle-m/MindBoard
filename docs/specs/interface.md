@@ -6,6 +6,7 @@
 
 Toutes les pages de l'extension suivent le design : mêmes couleurs, mêmes composants, et une navigation latérale commune : Accueil, Bibliothèque et Whiteboard en haut ; en bas, Paramètres juste au-dessus du compte, puis « Déconnexion ».
 
+- **Connexion** (`login.html`) : connexion et inscription ; c'est là que mène « Déconnexion » depuis une page ([auth](auth.md), CA-24).
 - **Accueil** (`home.html`) : salutation, recherche, **fil d'attente** (cartes sans résumé ni cours) et trois catégories favorites.
 - **Bibliothèque** (`library.html`) : toutes les cartes rangées dans un encart par catégorie, sur 3 colonnes, ou en liste ; recherche, filtres et tri.
 - **Paramètres** (`options.html`) : adresse de l'API, catégories et clé LLM, avec une navigation interne.
