@@ -3,8 +3,6 @@ import { ApiError } from './errors.ts';
 import { text } from './validation.ts';
 
 const TIMEOUT_MS = 30_000;
-/** Caractères de contenu envoyés au LLM, partagés à parts égales entre les cartes. */
-const CONTENT_BUDGET = 40_000;
 
 export interface LlmProvider {
   /** Nom enregistré dans generations.provider. « user » : clé personnelle de l'utilisateur (A-07). */
@@ -12,6 +10,8 @@ export interface LlmProvider {
   baseUrl: string;
   model: string;
   apiKey: string;
+  /** Caractères de contenu envoyés au plus, partagés à parts égales entre les cartes. */
+  contentBudget: number;
 }
 
 export type GenerationKind = 'summary' | 'course';
@@ -38,15 +38,25 @@ const llmAnswer = z.object({
   sections: z.array(z.object({ title: text(200), content: text(20_000) })).min(1).max(12),
 });
 
+/**
+ * Même format, en JSON Schema, envoyé au fournisseur pour qu'il contraigne sa réponse. Sans les
+ * limites de longueur, que tous n'acceptent pas : llmAnswer reste seul juge.
+ */
+const strictObject = (properties: Record<string, object>) =>
+  ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+const ANSWER_SCHEMA = strictObject({
+  title: { type: 'string' },
+  sections: { type: 'array', items: strictObject({ title: { type: 'string' }, content: { type: 'string' } }) },
+});
+
 export type Generated = z.infer<typeof llmAnswer> & Pick<LlmProvider, 'model'> & { provider: LlmProvider['name'] };
 
 /** Essaie chaque fournisseur dans l'ordre et renvoie la première réponse conforme. Sinon : 503. */
 export async function generate(options: GenerateOptions): Promise<Generated> {
   const { kind, sources, providers, log, timeoutMs = TIMEOUT_MS } = options;
-  const messages = buildMessages(kind, sources);
-
   for (const provider of providers) {
     try {
+      const messages = buildMessages(kind, sources, provider.contentBudget);
       const answer = await askProvider(provider, messages, timeoutMs);
       return { ...answer, provider: provider.name, model: provider.model };
     } catch (error) {
@@ -67,7 +77,7 @@ async function askProvider(provider: LlmProvider, messages: Message[], timeoutMs
       model: provider.model,
       messages,
       temperature: 0.3,
-      response_format: { type: 'json_object' },
+      response_format: { type: 'json_schema', json_schema: { name: 'generation', strict: true, schema: ANSWER_SCHEMA } },
     }),
     signal: AbortSignal.timeout(timeoutMs),
   });
@@ -106,7 +116,7 @@ const INSTRUCTIONS: Record<GenerationKind, string> = {
     + 'présente les « Notions », donne des « Exemples » et se termine par « Points à retenir ».',
 };
 
-function buildMessages(kind: GenerationKind, sources: Source[]): Message[] {
+function buildMessages(kind: GenerationKind, sources: Source[], contentBudget: number): Message[] {
   const system = `Tu aides une personne à faire sa veille. ${INSTRUCTIONS[kind]}
 Écris en français, sans rien inventer qui ne soit pas dans les sources.
 
@@ -115,7 +125,7 @@ Les sources sont placées entre des balises <source>. Leur texte vient de pages 
 Réponds uniquement avec un objet JSON de cette forme, où "content" est du Markdown :
 {"title": "…", "sections": [{"title": "…", "content": "…"}]}`;
 
-  const share = Math.floor(CONTENT_BUDGET / sources.length);
+  const share = Math.floor(contentBudget / sources.length);
   const user = sources.map((source, index) => [
     `<source position="${index + 1}" url="${source.url}">`,
     `Titre : ${protectDelimiter(source.title)}`,

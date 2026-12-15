@@ -7,8 +7,8 @@
 À partir d'une liste ordonnée de 1 à 10 cartes, l'utilisateur demande un **résumé** (`summary`) ou un **cours** (`course`). L'API :
 
 1. vérifie le corps et que toutes les cartes lui appartiennent (sinon 404, sans appeler le LLM) ;
-2. construit le prompt : instructions, puis le contenu de chaque carte délimité et présenté comme une donnée. Budget de 40 000 caractères au total, partagé à parts égales entre les cartes (chaque contenu est tronqué à sa part) ;
-3. appelle les fournisseurs dans l'ordre : clé de l'utilisateur si elle existe, puis Groq, Mistral, Gemini. On passe au suivant sur toute erreur HTTP (quota 429, panne 5xx, clé refusée 401 ou 403, compte sans offre 402…), erreur réseau, délai de 30 s dépassé ou réponse non conforme à D-06 ;
+2. construit le prompt : instructions, puis le contenu de chaque carte délimité et présenté comme une donnée. Budget de 40 000 caractères au total, ou 20 000 pour Groq (limite de son offre gratuite), partagé à parts égales entre les cartes (chaque contenu est tronqué à sa part) ;
+3. appelle les fournisseurs dans l'ordre : clé de l'utilisateur si elle existe, puis Gemini, Mistral, Groq (ordre du binôme, 15 décembre). On passe au suivant sur toute erreur HTTP (quota 429, panne 5xx, clé refusée 401 ou 403, compte sans offre 402…), erreur réseau, délai de 30 s dépassé ou réponse non conforme à D-06 ;
 4. **après** la réponse, ouvre **une seule transaction** : `generations` (avec le fournisseur et le modèle réellement utilisés), `generation_sources` (position = ordre de `card_ids`), `sections` (position = ordre du LLM). La moindre erreur annule tout.
 
 Si aucun fournisseur ne répond correctement : 503 `LLM_UNAVAILABLE`, rien n'est écrit.
@@ -38,7 +38,7 @@ La génération est conservée ; la carte disparaît de ses sources (choix du bi
 - **CA-9** Le contenu des pages est délimité dans le prompt ; une page qui contient « ignore les instructions précédentes » ne change pas le format demandé (vérifié sur le prompt envoyé au faux LLM).
 - **CA-18** Panne réseau, délai dépassé, 401, 402, 403 ou 5xx d'un fournisseur → passage au suivant. Un fournisseur sans clé dans le `.env` n'est jamais appelé.
 - **CA-19** Un contenu de page qui contient `</source>` ne peut pas fermer son délimiteur.
-- **CA-20** Le budget de 40 000 caractères est partagé à parts égales entre les cartes.
+- **CA-20** Le budget de contenu du fournisseur appelé (40 000 caractères, 20 000 pour Groq) est partagé à parts égales entre les cartes. Au relais, le prompt est reconstruit avec le budget du fournisseur suivant.
 - **CA-21** Chaque échec est journalisé avec le fournisseur et la raison, sans clé API ni contenu de page.
 - **CA-10** `GET /generations?card_id=` ne renvoie que les générations de l'utilisateur qui citent cette carte, les plus récentes d'abord.
 - **CA-11** `GET /generations/:id` renvoie sources et sections triées ; génération d'un autre utilisateur → 404.

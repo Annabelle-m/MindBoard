@@ -33,7 +33,12 @@ describe('relais entre fournisseurs', () => {
     expect(llm.requests[0]).toMatchObject({
       path: 'chat/completions',
       authorization: 'Bearer cle-secrete-groq',
-      body: { model: 'modele-groq', temperature: 0.3, response_format: { type: 'json_object' } },
+      body: { model: 'modele-groq', temperature: 0.3 },
+    });
+    // Schéma strict : sans lui, Gemini renvoie parfois un JSON illisible
+    expect(llm.requests[0]!.body.response_format).toMatchObject({
+      type: 'json_schema',
+      json_schema: { strict: true, schema: { required: ['title', 'sections'], additionalProperties: false } },
     });
   });
 
@@ -142,6 +147,14 @@ describe('prompt', () => {
     expect(text.match(/y{20000}(?!y)/)).not.toBeNull();
     expect(text.indexOf('position="1" url="https://exemple.fr/z"')).toBeGreaterThan(-1);
     expect(text.indexOf('position="2" url="https://exemple.fr/y"')).toBeGreaterThan(text.indexOf('position="1"'));
+  });
+
+  it('CA-20 : au relais, le prompt suit le budget du fournisseur suivant', async () => {
+    llm.replies.gemini = { status: 503 };
+    const groq = { ...llm.provider('groq'), contentBudget: 20_000 };
+    await run({ providers: [llm.provider('gemini'), groq], sources: [{ ...source, title: '-', content: 'z'.repeat(50_000) }] });
+    const sent = llm.requests.map(({ provider, body }) => [provider, body.messages[1]!.content.match(/z{100,}/)![0].length]);
+    expect(sent).toEqual([['gemini', 40_000], ['groq', 20_000]]);
   });
 
   it('CA-20 : la coupure ne laisse pas un demi-emoji', async () => {

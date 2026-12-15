@@ -42,6 +42,7 @@ export async function startFakeLlm() {
     replies,
     provider: (name: Name): LlmProvider => ({
       name, baseUrl: `http://127.0.0.1:${port}/${name}`, model: `modele-${name}`, apiKey: `cle-secrete-${name}`,
+      contentBudget: 40_000,
     }),
     reset() {
       requests.length = 0;

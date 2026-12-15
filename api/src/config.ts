@@ -17,7 +17,10 @@ const envSchema = z.object({
 });
 
 /** Fournisseurs gratuits, dans l'ordre du relais (docs/config/llm.md). */
-const RELAY = ['groq', 'mistral', 'gemini'] as const;
+const RELAY = ['gemini', 'mistral', 'groq'] as const;
+const CONTENT_BUDGET = 40_000;
+/** L'offre gratuite de Groq refuse les demandes de plus de 8 000 jetons par minute, réponse comprise. */
+const GROQ_CONTENT_BUDGET = 20_000;
 
 /** Charge le .env de la racine du dépôt. Les variables déjà définies gardent leur valeur. */
 export function loadRootEnv(): void {
@@ -50,6 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
       baseUrl: env[`${name.toUpperCase()}_BASE_URL`]!,
       model: env[`${name.toUpperCase()}_MODEL`]!,
       apiKey: env[`${name.toUpperCase()}_API_KEY`]!,
+      contentBudget: name === 'groq' ? GROQ_CONTENT_BUDGET : CONTENT_BUDGET,
     })),
     database: {
       host: data.POSTGRES_HOST,

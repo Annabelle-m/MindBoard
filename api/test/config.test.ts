@@ -45,9 +45,16 @@ describe('CA-1 : configuration validée au démarrage', () => {
       GROQ_API_KEY: 'cle-q', GROQ_BASE_URL: 'https://groq.exemple/v1', GROQ_MODEL: 'modele-q',
     });
     expect(llmProviders).toEqual([
-      { name: 'groq', baseUrl: 'https://groq.exemple/v1', model: 'modele-q', apiKey: 'cle-q' },
-      { name: 'gemini', baseUrl: 'https://gemini.exemple/v1', model: 'modele-g', apiKey: 'cle-g' },
+      { name: 'gemini', baseUrl: 'https://gemini.exemple/v1', model: 'modele-g', apiKey: 'cle-g', contentBudget: 40_000 },
+      { name: 'groq', baseUrl: 'https://groq.exemple/v1', model: 'modele-q', apiKey: 'cle-q', contentBudget: 20_000 },
     ]);
+  });
+
+  it('A-05 : avec les trois clés, l’ordre est Gemini, Mistral, Groq', () => {
+    const keys = Object.fromEntries(['GROQ', 'GEMINI', 'MISTRAL'].flatMap((name) => [
+      [`${name}_API_KEY`, 'cle'], [`${name}_BASE_URL`, 'https://llm.exemple/v1'], [`${name}_MODEL`, 'modele'],
+    ]));
+    expect(loadConfig({ ...valid, ...keys }).llmProviders.map((provider) => provider.name)).toEqual(['gemini', 'mistral', 'groq']);
   });
 
   it('A-05 : une clé sans adresse ni modèle est refusée', () => {
