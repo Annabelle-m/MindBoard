@@ -1,6 +1,7 @@
 import type { Writable } from 'node:stream';
 import Fastify from 'fastify';
 import type { Pool } from 'pg';
+import { adminRoutes } from './admin.ts';
 import { authRoutes, requireUser } from './auth.ts';
 import { cardRoutes } from './cards.ts';
 import { categoryRoutes } from './categories.ts';
@@ -56,6 +57,7 @@ export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [],
     categoryRoutes(secured, { pool });
     llmKeyRoutes(secured, { pool, encryptionKey: llmEncryptionKey });
     generationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders });
+    adminRoutes(secured, { pool });
   });
 
   return app;

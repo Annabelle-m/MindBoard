@@ -17,6 +17,7 @@ await build({
     home: join(root, 'src/home/home.ts'),
     library: join(root, 'src/library/library.ts'),
     profile: join(root, 'src/profile/profile.ts'),
+    admin: join(root, 'src/admin/admin.ts'),
     whiteboard: join(root, 'src/whiteboard/whiteboard.ts'),
     options: join(root, 'src/options/options.ts'),
     generation: join(root, 'src/generation/generation.ts'),
