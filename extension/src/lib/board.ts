@@ -57,6 +57,12 @@ export function boardErrorMessage(error: unknown): string {
   if (error instanceof NetworkError) return error.message;
   if (!(error instanceof ApiError)) return 'Erreur inattendue, réessayez.';
   if (error.status === 404) return "Cet élément n'existe plus. Rechargez la page.";
+  if (error.code === 'CATEGORY_EXISTS') return 'Une catégorie porte déjà ce nom.';
+  if (error.status === 400 && Array.isArray(error.details)) {
+    const fields = error.details.map((d) => d?.field);
+    if (fields.includes('name')) return 'Le nom doit faire de 1 à 50 caractères.';
+    if (fields.includes('color')) return 'La couleur doit être au format #rrggbb.';
+  }
   return error.message;
 }
 
@@ -81,4 +87,42 @@ export function isDrag(delta: { dx: number; dy: number }): boolean {
 
 export async function moveCard(id: number, position: Position): Promise<Card> {
   return (await api<{ card: Card }>(`/cards/${id}`, { method: 'PATCH', body: position })).card;
+}
+
+// --- B-07 : catégories ---
+
+/** Filtre du whiteboard : toutes les cartes, les non rangées, ou une catégorie. */
+export type Filter = 'all' | 'none' | number;
+
+export function filterCards(cards: Card[], filter: Filter): Card[] {
+  if (filter === 'all') return cards;
+  if (filter === 'none') return cards.filter((c) => c.category_id === null);
+  return cards.filter((c) => c.category_id === filter);
+}
+
+export function countCards(cards: Card[]): { all: number; none: number; byCategory: Map<number, number> } {
+  const byCategory = new Map<number, number>();
+  for (const c of cards) if (c.category_id !== null) byCategory.set(c.category_id, (byCategory.get(c.category_id) ?? 0) + 1);
+  return { all: cards.length, none: cards.filter((c) => c.category_id === null).length, byCategory };
+}
+
+/** Ce que fait l'API quand on supprime une catégorie : ses cartes restent, sans catégorie. */
+export function uncategorize(cards: Card[], categoryId: number): Card[] {
+  return cards.map((c) => (c.category_id === categoryId ? { ...c, category_id: null } : c));
+}
+
+export async function createCategory(fields: { name: string; color?: string }): Promise<Category> {
+  return (await api<{ category: Category }>('/categories', { method: 'POST', body: fields })).category;
+}
+
+export async function updateCategory(id: number, fields: { name?: string; color?: string }): Promise<Category> {
+  return (await api<{ category: Category }>(`/categories/${id}`, { method: 'PATCH', body: fields })).category;
+}
+
+export async function deleteCategory(id: number): Promise<void> {
+  await api(`/categories/${id}`, { method: 'DELETE' });
+}
+
+export async function setCardCategory(cardId: number, categoryId: number | null): Promise<Card> {
+  return (await api<{ card: Card }>(`/cards/${cardId}`, { method: 'PATCH', body: { category_id: categoryId } })).card;
 }

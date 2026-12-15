@@ -96,6 +96,27 @@ export function createFakeApi() {
       const { user_id, ...out } = card;
       return [201, { card: out }];
     }
+    const catMatch = /^\/categories\/(\d+)$/.exec(path);
+    const category = catMatch && categories.find((c) => c.id === Number(catMatch[1]) && c.user_id === current.id);
+    if (catMatch && !category) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+    if (method === 'PATCH' && category) {
+      const name = body?.name === undefined ? category.name : String(body.name).trim();
+      if (!name || name.length > 50) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'name', issue: 'too_small' }]);
+      if (body?.color !== undefined && !/^#[0-9a-f]{6}$/i.test(body.color))
+        return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'color', issue: 'invalid_format' }]);
+      if (categories.some((c) => c !== category && c.user_id === current.id && c.name.toLowerCase() === name.toLowerCase()))
+        return error(409, 'CATEGORY_EXISTS', 'Cette catégorie existe déjà.');
+      category.name = name;
+      if (body?.color !== undefined) category.color = body.color.toLowerCase();
+      const { user_id, ...out } = category;
+      return [200, { category: { ...out, card_count: cards.filter((k) => k.category_id === category.id).length } }];
+    }
+    if (method === 'DELETE' && category) {
+      categories.splice(categories.indexOf(category), 1);
+      for (const k of cards) if (k.category_id === category.id) k.category_id = null;
+      return [204, null];
+    }
+
     if (method === 'GET' && path === '/cards') {
       return [200, { cards: cards.filter((c) => c.user_id === current.id).map(({ user_id, content, ...c }) => c) }];
     }

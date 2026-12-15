@@ -1,10 +1,12 @@
 // Whiteboard (spec docs/specs/whiteboard.md).
 // B-05 : cartes à leur position, détail d'une carte, lien vers la page, suppression, état vide.
 // B-06 : glisser-déposer ; position enregistrée au relâchement, carte remise en place si l'API refuse.
+// B-07 : catégories : créer, renommer, recolorer, supprimer, ranger une carte, filtrer le whiteboard.
 import { listCategories } from '../lib/save-card';
 import {
-  boardErrorMessage, cardColor, deleteCard, dragPosition, isDrag, kindLabel, listCards, moveCard, safeHref,
-  surfaceSize, type Card, type Category,
+  boardErrorMessage, cardColor, countCards, createCategory, deleteCard, deleteCategory, dragPosition, filterCards,
+  isDrag, kindLabel, listCards, moveCard, safeHref, setCardCategory, surfaceSize, uncategorize, updateCategory,
+  type Card, type Category, type Filter,
 } from '../lib/board';
 import { getToken, onTokenChange } from '../lib/storage';
 
@@ -19,6 +21,7 @@ const status = $('status');
 let cards: Card[] = [];
 let categories: Category[] = [];
 let selectedId: number | null = null;
+let filter: Filter = 'all';
 
 function say(message = '', kind: 'ok' | 'error' = 'error'): void {
   status.textContent = message;
@@ -90,11 +93,137 @@ function startDrag(event: PointerEvent, el: HTMLElement, card: Card): void {
 }
 
 function renderCards(): void {
+  const visible = filterCards(cards, filter);
   const { width, height } = surfaceSize(cards);
   surface.style.width = `${width}px`;
   surface.style.height = `${height}px`;
-  surface.replaceChildren(...cards.map(cardElement));
+  surface.replaceChildren(...visible.map(cardElement));
   empty.hidden = cards.length > 0;
+  $('filter-empty').hidden = cards.length === 0 || visible.length > 0;
+}
+
+/** Barre latérale : filtres avec le nombre de cartes, et pour chaque catégorie, renommer et supprimer. */
+function renderSidebar(): void {
+  const counts = countCards(cards);
+  $('count-all').textContent = String(counts.all);
+  $('count-none').textContent = String(counts.none);
+  $('category-list').replaceChildren(...categories.map((category) => {
+    const li = document.createElement('li');
+    li.dataset.id = String(category.id);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'filter';
+    button.dataset.filter = String(category.id);
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.background = category.color;
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = category.name;
+    const count = document.createElement('span');
+    count.className = 'count';
+    count.textContent = String(counts.byCategory.get(category.id) ?? 0);
+    button.append(swatch, name, count);
+    const edit = smallButton('✎', `Modifier ${category.name}`, 'edit', () => editCategory(li, category));
+    const remove = smallButton('×', `Supprimer ${category.name}`, 'delete', () => removeCategory(category));
+    li.append(button, edit, remove);
+    return li;
+  }));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#sidebar .filter')) {
+    b.classList.toggle('active', b.dataset.filter === String(filter));
+  }
+}
+
+function smallButton(text: string, label: string, className: string, onClick: () => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `small ${className}`;
+  b.textContent = text;
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function renderAll(): void {
+  if (selectedId !== null && !filterCards(cards, filter).some((c) => c.id === selectedId)) selectedId = null;
+  renderCards();
+  renderSidebar();
+  renderDetail();
+}
+
+$('sidebar').addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.filter');
+  if (!button) return;
+  const value = button.dataset.filter!;
+  filter = value === 'all' || value === 'none' ? value : Number(value);
+  renderAll();
+});
+
+/** Après une modification, on relit les catégories : l'API les renvoie triées par nom. */
+async function refreshCategories(): Promise<void> {
+  categories = await listCategories();
+}
+
+$<HTMLFormElement>('category-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const nameInput = $<HTMLInputElement>('category-name');
+  try {
+    await createCategory({ name: nameInput.value, color: $<HTMLInputElement>('category-color').value });
+    await refreshCategories();
+    nameInput.value = '';
+    say('Catégorie créée.', 'ok');
+  } catch (e) {
+    say(boardErrorMessage(e));
+  }
+  renderAll();
+});
+
+function editCategory(li: HTMLElement, category: Category): void {
+  const form = document.createElement('form');
+  form.className = 'edit-form';
+  const name = document.createElement('input');
+  name.value = category.name;
+  name.required = true;
+  name.maxLength = 50;
+  name.setAttribute('aria-label', 'Nom');
+  const color = document.createElement('input');
+  color.type = 'color';
+  color.value = category.color;
+  color.setAttribute('aria-label', 'Couleur');
+  const save = document.createElement('button');
+  save.type = 'submit';
+  save.textContent = 'OK';
+  const cancel = smallButton('Annuler', 'Annuler', 'cancel', () => renderSidebar());
+  form.append(name, color, save, cancel);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      await updateCategory(category.id, { name: name.value, color: color.value });
+      await refreshCategories();
+      say('Catégorie modifiée.', 'ok');
+      renderAll();
+    } catch (e) {
+      say(boardErrorMessage(e)); // le formulaire reste ouvert pour corriger
+    }
+  });
+  li.replaceChildren(form);
+  name.focus();
+}
+
+async function removeCategory(category: Category): Promise<void> {
+  const n = countCards(cards).byCategory.get(category.id) ?? 0;
+  if (!confirm(`Supprimer la catégorie « ${category.name} » ? Ses ${n} carte(s) sont conservées et deviennent non rangées.`)) return;
+  try {
+    await deleteCategory(category.id);
+    cards = uncategorize(cards, category.id);
+    await refreshCategories();
+    if (filter === category.id) filter = 'all';
+    say('Catégorie supprimée.', 'ok');
+  } catch (e) {
+    say(boardErrorMessage(e));
+  }
+  renderAll();
 }
 
 function renderDetail(): void {
@@ -107,12 +236,28 @@ function renderDetail(): void {
   const href = safeHref(card.url);
   link.hidden = href === null;
   if (href) link.href = href;
+  const select = $<HTMLSelectElement>('detail-category');
+  select.replaceChildren(new Option('Non rangée', ''), ...categories.map((c) => new Option(c.name, String(c.id))));
+  select.value = card.category_id === null ? '' : String(card.category_id);
 }
+
+$<HTMLSelectElement>('detail-category').addEventListener('change', async (event) => {
+  const card = cards.find((c) => c.id === selectedId);
+  if (!card) return;
+  const value = (event.target as HTMLSelectElement).value;
+  try {
+    const saved = await setCardCategory(card.id, value ? Number(value) : null);
+    card.category_id = saved.category_id;
+    say();
+  } catch (e) {
+    say(boardErrorMessage(e));
+  }
+  renderAll();
+});
 
 function select(id: number | null): void {
   selectedId = id;
-  renderCards();
-  renderDetail();
+  renderAll();
 }
 
 $('detail-close').addEventListener('click', () => select(null));

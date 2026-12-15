@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import {
-  boardErrorMessage, cardColor, deleteCard, dragPosition, GRAY, isDrag, kindLabel, listCards, moveCard, safeHref,
-  surfaceSize, type Card,
+  boardErrorMessage, cardColor, countCards, createCategory, deleteCard, deleteCategory, dragPosition, filterCards, GRAY,
+  isDrag, kindLabel, listCards, moveCard, safeHref, setCardCategory, surfaceSize, uncategorize, updateCategory, type Card,
 } from '../src/lib/board';
 import { ApiError, NetworkError } from '../src/lib/api';
 
@@ -88,5 +88,64 @@ describe('B-06 · déplacement', () => {
     expect(url).toBe('http://localhost:3000/cards/7');
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(init.body)).toEqual({ pos_x: 131, pos_y: 30 });
+  });
+});
+
+describe('B-07 · catégories', () => {
+  const cards = [card({ id: 1, category_id: 3 }), card({ id: 2, category_id: null }), card({ id: 3, category_id: 3 }), card({ id: 4, category_id: 5 })];
+
+  it('CA-4 : filtre « toutes », « non rangées » et par catégorie, sans changer l\'ordre', () => {
+    expect(filterCards(cards, 'all').map((c) => c.id)).toEqual([1, 2, 3, 4]);
+    expect(filterCards(cards, 'none').map((c) => c.id)).toEqual([2]);
+    expect(filterCards(cards, 3).map((c) => c.id)).toEqual([1, 3]);
+    expect(filterCards(cards, 99)).toEqual([]);
+  });
+
+  it('nombre de cartes par filtre', () => {
+    expect(countCards(cards)).toEqual({ all: 4, none: 1, byCategory: new Map([[3, 2], [5, 1]]) });
+  });
+
+  it('CA-5 : créer → POST /categories avec nom et couleur', async () => {
+    fetchMock.mockResolvedValue(json(201, { category: { id: 9, name: 'Web', color: '#3366cc', card_count: 0, created_at: '…' } }));
+    expect((await createCategory({ name: 'Web', color: '#3366cc' })).id).toBe(9);
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/categories');
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: 'Web', color: '#3366cc' });
+  });
+
+  it('CA-5 : renommer et recolorer → PATCH /categories/:id', async () => {
+    fetchMock.mockResolvedValue(json(200, { category: { id: 9, name: 'Front', color: '#ff0000', card_count: 0, created_at: '…' } }));
+    await updateCategory(9, { name: 'Front', color: '#ff0000' });
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/categories/9');
+    expect(fetchMock.mock.calls[0][1].method).toBe('PATCH');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: 'Front', color: '#ff0000' });
+  });
+
+  it('CA-5 : supprimer → DELETE /categories/:id', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await deleteCategory(9);
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/categories/9');
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  });
+
+  it('CA-5 : après suppression, les cartes de la catégorie deviennent non rangées et les autres ne changent pas', () => {
+    expect(uncategorize(cards, 3).map((c) => [c.id, c.category_id])).toEqual([[1, null], [2, null], [3, null], [4, 5]]);
+  });
+
+  it('ranger une carte → PATCH /cards/:id avec category_id (null pour déclasser)', async () => {
+    fetchMock.mockResolvedValue(json(200, { card: card({ id: 2, category_id: 3 }) }));
+    await setCardCategory(2, 3);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ category_id: 3 });
+    fetchMock.mockResolvedValue(json(200, { card: card({ id: 2, category_id: null }) }));
+    await setCardCategory(2, null);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ category_id: null });
+  });
+
+  it('messages : nom déjà pris (409), nom ou couleur invalide (400)', () => {
+    expect(boardErrorMessage(new ApiError(409, 'CATEGORY_EXISTS', '…'))).toBe('Une catégorie porte déjà ce nom.');
+    expect(boardErrorMessage(new ApiError(400, 'VALIDATION_ERROR', '…', [{ field: 'name', issue: 'too_big' }])))
+      .toBe('Le nom doit faire de 1 à 50 caractères.');
+    expect(boardErrorMessage(new ApiError(400, 'VALIDATION_ERROR', '…', [{ field: 'color', issue: 'invalid_format' }])))
+      .toBe('La couleur doit être au format #rrggbb.');
   });
 });

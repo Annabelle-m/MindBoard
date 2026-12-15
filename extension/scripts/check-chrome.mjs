@@ -5,6 +5,7 @@
 // B-04 : popup « Enregistrer » sur cette page : type modifié, catégorie, « Enregistré », puis « Déjà enregistrée ».
 // B-05 : whiteboard : cartes à leur position avec titre, domaine, type et couleur ; détail ; suppression ; état vide.
 // B-06 : glisser-déposer enregistré et retrouvé après rechargement ; échec de l'API → carte remise en place.
+// B-07 : catégories depuis le whiteboard : créer, ranger, filtrer, renommer, recolorer, nom déjà pris, supprimer.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 // Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
 // Captures du popup (contrôle visuel) : MINDBOARD_SCREENSHOTS=<dossier> npm run check:chrome
@@ -231,6 +232,56 @@ try {
   await wb.evaluate(() => chrome.storage.local.remove('apiUrl'));
   check("B-06 CA-3 échec de l'API : message, et carte remise à sa place d'origine", reverted && back.left === '550px' && back.top === '400px'
     && (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card.pos_x === 550);
+
+  // B-07 : catégories.
+  const web = `Web ${Date.now()}`;
+  await wb.fill('#category-name', web);
+  await wb.fill('#category-color', '#ff0000');
+  await wb.click('#category-form button[type=submit]');
+  await wb.waitForSelector(`#category-list li:has-text("${web}")`, { timeout: 5000 });
+  const webId = Number(await wb.getAttribute(`#category-list li:has-text("${web}")`, 'data-id'));
+  check('B-07 CA-5 catégorie créée depuis le whiteboard, avec 0 carte', webId > 0
+    && (await wb.textContent(`#category-list li[data-id="${webId}"] .count`)) === '0');
+
+  await wb.click(`.card[data-id="${second.id}"]`);
+  await wb.selectOption('#detail-category', String(webId));
+  await wb.waitForFunction((id) => document.querySelector(`#category-list li[data-id="${id}"] .count`)?.textContent === '1', webId);
+  check('B-07 ranger une carte : couleur de la catégorie sans rechargement, compteur à jour, enregistré',
+    (await cardBox(wb, second.id)).color === 'rgb(255, 0, 0)'
+    && (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card.category_id === webId);
+
+  await wb.click(`#category-list .filter[data-filter="${webId}"]`);
+  const onlyWeb = await wb.$$eval('.card', (els) => els.map((e) => Number(e.dataset.id)));
+  await wb.click('.filter[data-filter="none"]');
+  const noneVisible = await wb.$$eval('.card', (els) => els.length);
+  const filterEmpty = await wb.isVisible('#filter-empty');
+  await wb.click('.filter[data-filter="all"]');
+  const all = await wb.$$eval('.card', (els) => els.length);
+  check('B-07 CA-4 filtre par catégorie, « Non rangées » (vide ici), puis « Toutes »',
+    onlyWeb.length === 1 && onlyWeb[0] === second.id && noneVisible === 0 && filterEmpty && all === 2);
+
+  await wb.click(`#category-list li[data-id="${webId}"] .edit`);
+  await wb.fill(`#category-list li[data-id="${webId}"] input:not([type=color])`, category.name);
+  await wb.click(`#category-list li[data-id="${webId}"] button[type=submit]`);
+  check('B-07 renommer vers un nom déjà pris → message dédié', await statusIs(wb, 'Une catégorie porte déjà ce nom.'));
+
+  const front = `Front ${Date.now()}`;
+  await wb.fill(`#category-list li[data-id="${webId}"] input:not([type=color])`, front);
+  await wb.fill(`#category-list li[data-id="${webId}"] input[type=color]`, '#00aa00');
+  await wb.click(`#category-list li[data-id="${webId}"] button[type=submit]`);
+  await wb.waitForSelector(`#category-list li[data-id="${webId}"] .name`, { timeout: 5000 });
+  check('B-07 CA-5 renommer et recolorer : liste et carte mises à jour sans rechargement',
+    (await wb.textContent(`#category-list li[data-id="${webId}"] .name`)) === front
+    && (await cardBox(wb, second.id)).color === 'rgb(0, 170, 0)');
+
+  wb.once('dialog', (d) => d.accept());
+  await wb.click(`#category-list li[data-id="${webId}"] .delete`);
+  await wb.waitForSelector(`#category-list li[data-id="${webId}"]`, { state: 'detached', timeout: 5000 });
+  check('B-07 CA-5 supprimer une catégorie : la carte reste, en gris, et n\'est plus rangée',
+    (await cardBox(wb, second.id)).color === 'rgb(156, 163, 175)'
+    && (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card.category_id === null
+    && (await wb.textContent('#count-none')) === '1');
+  await shot(wb, 'whiteboard-categories', { width: 1100, height: 650 });
 
   const focused = await open(id, 'whiteboard', `?card=${second.id}`);
   await focused.waitForSelector('#detail:not([hidden])', { timeout: 5000 });
