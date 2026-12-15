@@ -5,10 +5,13 @@ import { authErrorMessage, login, logout, register, type User } from '../lib/aut
 import type { Extracted, Kind } from '../lib/page-support';
 import { extractTab } from '../lib/extract-tab';
 import type { GenerateRequest, GenerateResponse, GenerationKind } from '../lib/generate';
+import { fillIcons } from '../lib/icons';
+import { mountPasswordToggles } from '../lib/password-field';
 import { cardLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
 import { getToken, onTokenChange } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+mountPasswordToggles();
 const loginView = $('login-view');
 const mainView = $('main-view');
 const loginForm = $<HTMLFormElement>('login-form');
@@ -198,13 +201,16 @@ $('show-login').addEventListener('click', (e) => { e.preventDefault(); toggleFor
 
 $('logout').addEventListener('click', () => void logout());
 
-$('open-whiteboard').addEventListener('click', async () => {
-  await chrome.tabs.create({ url: chrome.runtime.getURL('whiteboard.html') });
-  window.close();
-});
+for (const [button, page] of [['open-home', 'home.html'], ['open-whiteboard', 'whiteboard.html']]) {
+  $(button).addEventListener('click', async () => {
+    await chrome.tabs.create({ url: chrome.runtime.getURL(page) });
+    window.close();
+  });
+}
 for (const link of document.querySelectorAll('.open-options')) {
   link.addEventListener('click', (e) => { e.preventDefault(); void chrome.runtime.openOptionsPage(); });
 }
 
+fillIcons();
 onTokenChange((token) => void render(token));
 await render(await getToken());

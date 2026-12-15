@@ -15,6 +15,7 @@ import {
   type GenerationSummary,
 } from '../lib/generations';
 import { generationLink, type GenerationKind } from '../lib/generate';
+import { mountShell } from '../lib/shell';
 import { getToken, onTokenChange } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -403,5 +404,6 @@ async function render(token: string | null): Promise<void> {
   if (token !== null) await load();
 }
 
+void mountShell();
 onTokenChange((token) => void render(token));
 await render(await getToken());

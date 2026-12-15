@@ -2,22 +2,25 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MindBoard · Whiteboard</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body class="board-page">
+<body class="app board-page">
+  <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <div class="board-shell">
   <header class="topbar">
-    <h1>MindBoard</h1>
+    <h1>Whiteboard</h1>
     <p id="status" role="status"></p>
     <div id="selection-bar" class="selection-bar" hidden>
       <span id="selection-count"></span>
-      <button id="selection-summary" type="button">Résumer</button>
+      <button id="selection-summary" type="button" class="primary">Résumer</button>
       <button id="selection-course" type="button">Cours</button>
       <button id="selection-clear" type="button">Vider la sélection</button>
       <span id="selection-generating" class="generating" hidden><span class="spinner"></span>Génération en cours, cela peut prendre une minute…</span>
     </div>
   </header>
-  <p id="logged-out" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
+  <p id="logged-out" class="notice" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
 
   <div id="board" hidden>
     <aside id="sidebar">
@@ -41,7 +44,7 @@
     <main id="board-scroll">
       <div id="surface"></div>
       <p id="filter-empty" hidden>Aucune carte dans ce filtre.</p>
-      <div id="empty" hidden>
+      <div id="empty" class="notice board-empty" hidden>
         <h2>Votre whiteboard est vide</h2>
         <p>Ouvrez une page qui vous intéresse, cliquez sur l'icône MindBoard de la barre d'outils, puis sur « Enregistrer ». La page apparaîtra ici sous forme de carte.</p>
       </div>
@@ -60,6 +63,7 @@
       <button id="detail-pick" type="button"></button>
       <button id="detail-delete" type="button" class="danger">Supprimer la carte</button>
     </aside>
+  </div>
   </div>
 
   <script type="module" src="whiteboard.js"></script>

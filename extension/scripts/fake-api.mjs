@@ -1,4 +1,4 @@
-// Fausse API conforme à docs/api.md pour /health, /auth/*, /me, /me/llm-key, /cards, /categories, POST et GET /generations.
+// Fausse API conforme à docs/api.md pour /health, /auth/*, /me (GET, PATCH, DELETE), /me/llm-key, /cards, /categories, POST et GET /generations.
 // Génération : réponse factice après 800 ms, avec une section piégée (HTML et liens dangereux) ; 503 si le contenu d'une carte source contient « LLM indisponible ».
 // Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
@@ -11,6 +11,7 @@ export function createFakeApi() {
   const cards = [];
   const categories = [];
   const generations = [];
+  let nextId = 1; // jamais réutilisé après une suppression, comme dans PostgreSQL
   const blocked = ['linkedin.com', 'facebook.com'];
   const KINDS = ['article', 'documentation', 'video', 'post'];
   const error = (status, code, message, details) => [status, { error: { code, message, ...(details && { details }) } }];
@@ -56,6 +57,40 @@ export function createFakeApi() {
       return [200, { user }];
     }
 
+    if (method === 'PATCH' && path === '/me') {
+      const b = body ?? {};
+      const fields = ['first_name', 'last_name', 'email', 'new_password'];
+      const details = Object.keys(b).filter((k) => ![...fields, 'current_password'].includes(k)).map((k) => ({ field: k, issue: 'unknown' }));
+      for (const k of ['first_name', 'last_name']) {
+        if (k in b && (typeof b[k] !== 'string' || b[k].trim().length < 1 || b[k].trim().length > 100)) details.push({ field: k, issue: 'invalid' });
+      }
+      if ('email' in b && (typeof b.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email) || b.email.length > 254)) details.push({ field: 'email', issue: 'invalid' });
+      if ('new_password' in b && (typeof b.new_password !== 'string' || b.new_password.length < 8 || b.new_password.length > 128)) details.push({ field: 'new_password', issue: 'invalid' });
+      if (('email' in b || 'new_password' in b) && typeof b.current_password !== 'string') details.push({ field: 'current_password', issue: 'required' });
+      if (!fields.some((k) => k in b)) details.push({ field: 'body', issue: 'required' });
+      if (details.length) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', details);
+      if ('current_password' in b && b.current_password !== current.password) return error(403, 'WRONG_PASSWORD', 'Mot de passe actuel incorrect.');
+      const email = 'email' in b ? b.email.toLowerCase() : current.email;
+      if (users.some((u) => u !== current && u.email === email)) return error(409, 'EMAIL_TAKEN', 'Un compte existe déjà avec cet email.');
+      if ('first_name' in b) current.first_name = b.first_name.trim();
+      if ('last_name' in b) current.last_name = b.last_name.trim();
+      current.email = email;
+      if ('new_password' in b) current.password = b.new_password;
+      const { password, ...user } = current;
+      return [200, { user }];
+    }
+
+    if (method === 'DELETE' && path === '/me') {
+      if (typeof body?.password !== 'string' || body.password.length < 1) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'password', issue: 'required' }]);
+      if (body.password !== current.password) return error(403, 'WRONG_PASSWORD', 'Mot de passe actuel incorrect.');
+      // Comme PostgreSQL (ON DELETE CASCADE) : le compte part avec toutes ses données
+      for (const list of [cards, categories, generations]) {
+        for (let i = list.length - 1; i >= 0; i--) if (list[i].user_id === current.id) list.splice(i, 1);
+      }
+      users.splice(users.indexOf(current), 1);
+      return [204, null];
+    }
+
     // Clé LLM : gardée en clair en mémoire (fausse API seulement) ; jamais renvoyée, comme dans la vraie API.
     if (path === '/me/llm-key') {
       const shown = (k) => ({ base_url: k.base_url, model: k.model, key_last4: k.api_key.slice(-4), updated_at: k.updated_at });
@@ -86,7 +121,7 @@ export function createFakeApi() {
       if (!name || name.length > 50) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'name', issue: 'too_small' }]);
       if (categories.some((c) => c.user_id === current.id && c.name.toLowerCase() === name.toLowerCase()))
         return error(409, 'CATEGORY_EXISTS', 'Cette catégorie existe déjà.');
-      const category = { id: categories.length + 1, user_id: current.id, name, color: (body.color ?? '#6b7280').toLowerCase(), created_at: new Date().toISOString() };
+      const category = { id: nextId++, user_id: current.id, name, color: (body.color ?? '#6b7280').toLowerCase(), created_at: new Date().toISOString() };
       categories.push(category);
       const { user_id, ...out } = category;
       return [201, { category: { ...out, card_count: 0 } }];
@@ -112,7 +147,7 @@ export function createFakeApi() {
       const existing = cards.find((c) => c.user_id === current.id && c.url === url.href);
       if (existing) return error(409, 'CARD_EXISTS', 'Cette page est déjà enregistrée.', { card_id: existing.id });
       const card = {
-        id: cards.length + 1, user_id: current.id, url: url.href, domain, title: body.title, kind: body.kind,
+        id: nextId++, user_id: current.id, url: url.href, domain, title: body.title, kind: body.kind,
         category_id: categoryId, pos_x: body.pos_x ?? 0, pos_y: body.pos_y ?? 0, created_at: new Date().toISOString(), content: body.content,
       };
       cards.push(card);

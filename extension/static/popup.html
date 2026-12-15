@@ -6,7 +6,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="popup">
-  <h1>MindBoard</h1>
+  <h1 class="brand"><span data-icon="logo"></span>MindBoard</h1>
 
   <section id="login-view" hidden>
     <form id="login-form" class="stack">
@@ -15,7 +15,7 @@
       <input id="login-email" name="email" type="email" autocomplete="email" required>
       <label for="login-password">Mot de passe</label>
       <input id="login-password" name="password" type="password" autocomplete="current-password" required>
-      <button type="submit">Se connecter</button>
+      <button type="submit" class="primary">Se connecter</button>
       <p class="muted">Pas de compte ? <a href="#" id="show-register">Créer un compte</a></p>
     </form>
 
@@ -29,7 +29,7 @@
       <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="254">
       <label for="register-password">Mot de passe (8 caractères minimum)</label>
       <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
-      <button type="submit">Créer mon compte</button>
+      <button type="submit" class="primary">Créer mon compte</button>
       <p class="muted">Déjà un compte ? <a href="#" id="show-login">Se connecter</a></p>
     </form>
   </section>
@@ -49,14 +49,15 @@
       <label for="page-category">Catégorie</label>
       <select id="page-category"><option value="">Sans catégorie</option></select>
       <div class="actions">
-        <button id="save" type="submit">Enregistrer</button>
+        <button id="save" type="submit" class="primary">Enregistrer</button>
         <button id="summarize" type="button" data-kind="summary">Résumer</button>
         <button id="course" type="button" data-kind="course">Cours</button>
       </div>
       <p id="generating" class="generating" hidden><span class="spinner" aria-hidden="true"></span><span id="generating-text"></span></p>
     </form>
     <p id="save-result" hidden><span id="save-message"></span> <a href="#" id="open-card">Ouvrir la carte</a></p>
-    <div class="actions">
+    <div class="actions popup-footer">
+      <button id="open-home" type="button">Accueil</button>
       <button id="open-whiteboard" type="button">Ouvrir le whiteboard</button>
       <button id="logout" type="button">Déconnexion</button>
     </div>

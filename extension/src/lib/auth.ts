@@ -43,6 +43,8 @@ const FIELD_LABELS: Record<string, string> = {
   last_name: 'nom',
   email: 'email',
   password: 'mot de passe',
+  new_password: 'nouveau mot de passe',
+  current_password: 'mot de passe actuel',
 };
 
 /** Message affiché sous les formulaires (CA-11). */

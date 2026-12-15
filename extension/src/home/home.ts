@@ -1,0 +1,143 @@
+// Accueil (B-12, spec docs/specs/interface.md) : fil d'attente et catégories favorites.
+import { articleMenu, articleRow, closeMenusOnOutsideClick, GENERATION_ICONS } from '../lib/article-row';
+import { listArticles, pendingArticles, pickFavorites, recentArticles, type Article } from '../lib/articles';
+import type { User } from '../lib/auth';
+import { boardErrorMessage, type Category } from '../lib/board';
+import { $, el, link, say } from '../lib/dom';
+import { generationLink, type GenerationKind } from '../lib/generate';
+import { generateFromCards, generationKindLabel, generationsErrorMessage } from '../lib/generations';
+import { categoryIcon, icon } from '../lib/icons';
+import { listCategories } from '../lib/save-card';
+import { mountShell } from '../lib/shell';
+import { getFavoriteIds, setFavoriteIds } from '../lib/storage';
+
+const QUEUE_SIZE = 3;
+const dialog = $<HTMLDialogElement>('favorites-dialog');
+
+let user: User | null = null;
+let articles: Article[] = [];
+let categories: Category[] = [];
+let favoriteIds: number[] = [];
+/** Cartes dont la génération est en cours. */
+const generating = new Set<number>();
+
+const categoryOf = (article: Article) => categories.find((c) => c.id === article.category_id);
+
+function renderQueue(): void {
+  const pending = pendingArticles(articles);
+  $('queue-count').textContent = String(pending.length);
+  $('queue-empty').hidden = pending.length > 0;
+  $('queue-all').hidden = pending.length <= QUEUE_SIZE;
+  $('queue').replaceChildren(...pending.slice(0, QUEUE_SIZE).map((article) =>
+    articleRow(article, categoryOf(article), ...generateActions(article), articleMenu(article, () => removed(article), (e) => say(boardErrorMessage(e))))));
+}
+
+function removed(article: Article): void {
+  articles = articles.filter((a) => a !== article);
+  say('Article supprimé.', 'ok');
+  renderQueue();
+  renderFavorites();
+}
+
+function generateActions(article: Article): HTMLElement[] {
+  const busy = generating.has(article.id);
+  const buttons = (['course', 'summary'] satisfies GenerationKind[]).map((kind) => {
+    const button = el('button', `soft ${kind}`, icon(GENERATION_ICONS[kind]), generationKindLabel(kind));
+    button.type = 'button';
+    button.dataset.kind = kind;
+    button.disabled = busy;
+    button.setAttribute('aria-label', `${generationKindLabel(kind)} de « ${article.title} »`);
+    button.addEventListener('click', () => void generate(article, kind));
+    return button;
+  });
+  return busy ? [el('span', 'generating', el('span', 'spinner'), 'Traitement en cours…'), ...buttons] : buttons;
+}
+
+/** Succès : la carte quitte le fil. Échec : elle y reste, prête à un nouvel essai (CA-4). */
+async function generate(article: Article, kind: GenerationKind): Promise<void> {
+  if (generating.has(article.id)) return;
+  generating.add(article.id);
+  say();
+  renderQueue();
+  try {
+    const id = await generateFromCards(kind, [article.id]);
+    article.generations[kind] = id;
+    say(`${generationKindLabel(kind)} prêt. `, 'ok', link(generationLink(id), '', 'Ouvrir'));
+  } catch (e) {
+    say(generationsErrorMessage(e));
+  } finally {
+    generating.delete(article.id);
+    renderQueue();
+  }
+}
+
+function renderFavorites(): void {
+  $('favorites-empty').hidden = categories.length > 0;
+  $('choose-favorites').hidden = categories.length < 2;
+  $('favorites').replaceChildren(...pickFavorites(categories, favoriteIds).map(categoryCard));
+}
+
+function categoryCard(category: Category): HTMLElement {
+  const total = articles.filter((article) => article.category_id === category.id).length;
+  const recent = recentArticles(articles, category.id).map((article) => articleRow(article, category));
+  const card = el('article', 'category-card',
+    el('header', '', el('span', 'category-icon', icon(categoryIcon(category.name))),
+      el('div', '', el('h3', '', category.name), el('p', 'muted', `${total} article${total > 1 ? 's' : ''}`))),
+    el('ul', 'article-list compact', ...recent),
+    link(`library.html?category=${category.id}`, 'see-all', 'Voir tous les articles', icon('arrow')));
+  card.style.setProperty('--category', category.color);
+  return card;
+}
+
+/** Une liste par rang : l'ordre se choisit au clavier comme à la souris, sans glisser-déposer. */
+function openFavorites(): void {
+  $('favorites-error').hidden = true;
+  $('favorites-fields').replaceChildren(...pickFavorites(categories, favoriteIds).map((favorite, index) => {
+    const select = el('select', '', ...categories.map((c) => new Option(c.name, String(c.id))));
+    select.id = `favorite-${index + 1}`;
+    select.value = String(favorite.id);
+    const label = el('label', '', `Catégorie ${index + 1}`);
+    label.htmlFor = select.id;
+    return el('div', '', label, select);
+  }));
+  dialog.showModal();
+}
+
+closeMenusOnOutsideClick();
+$('choose-favorites').addEventListener('click', openFavorites);
+$('favorites-cancel').addEventListener('click', () => dialog.close());
+$('favorites-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!user) return;
+  const ids = [...$('favorites-fields').querySelectorAll('select')].map((select) => Number(select.value));
+  const duplicate = new Set(ids).size !== ids.length;
+  $('favorites-error').hidden = !duplicate;
+  if (duplicate) return;
+  await setFavoriteIds(user.id, ids);
+  favoriteIds = ids;
+  dialog.close();
+  renderFavorites();
+});
+
+await mountShell(async (current) => {
+  user = current;
+  $('logged-out').hidden = current !== null;
+  $('content').hidden = true;
+  dialog.close();
+  say();
+  if (!current) return;
+  $('loading').hidden = false;
+  try {
+    const loaded = await Promise.all([listArticles(), listCategories(), getFavoriteIds(current.id)]);
+    if (user !== current) return; // le compte a changé pendant le chargement
+    [articles, categories, favoriteIds] = loaded;
+    $('greeting').textContent = `Bonjour ${current.first_name} 👋`;
+    renderQueue();
+    renderFavorites();
+    $('content').hidden = false;
+  } catch (e) {
+    say(boardErrorMessage(e));
+  } finally {
+    if (user === current) $('loading').hidden = true;
+  }
+});
