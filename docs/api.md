@@ -119,9 +119,19 @@ Toutes les cartes de l'utilisateur, sans leur contenu, triées par `created_at` 
 
 ### `PATCH /cards/:id`
 
-Au moins un champ parmi `title`, `kind`, `category_id` (`null` pour déclasser), `pos_x`, `pos_y`. L'URL et le contenu ne se modifient pas.
+Au moins un champ parmi `title`, `kind`, `category_id` (`null` pour déclasser), `pos_x`, `pos_y`. L'URL ne se modifie pas ; le contenu se remplace par `PUT /cards/:id/content`.
 
 - **200** `{ "card": Card }` · **400** · **404**
+
+### `PUT /cards/:id/content`
+
+```json
+{ "content": "Texte de la page, ou transcription de la vidéo" }
+```
+
+Remplace le contenu d'une carte, par exemple pour ajouter la transcription d'une vidéo déjà enregistrée. Mêmes règles qu'à la création. Les résumés et cours existants ne changent pas.
+
+- **204** · **400** · **404** · **413** (plus de 100 000 caractères)
 
 ### `DELETE /cards/:id`
 
@@ -166,10 +176,11 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 ### `POST /generations`
 
 ```json
-{ "kind": "course", "card_ids": [42, 17, 8] }
+{ "kind": "course", "level": "beginner", "card_ids": [42, 17, 8] }
 ```
 
 - `kind` : `summary` ou `course`. `card_ids` : 1 à 10 identifiants distincts ; leur ordre devient l'ordre des sources (position 0, 1, 2…).
+- `level` : facultatif, pour un cours seulement : `beginner`, `experienced` ou `expert`. Il est rappelé à la fin du titre du cours.
 - Peut prendre plusieurs dizaines de secondes (appel au LLM, relais entre fournisseurs).
 - **201** `{ "generation": Generation }` · **400** · **404** (une carte absente, d'un autre utilisateur, ou supprimée pendant la génération) · **503** `LLM_UNAVAILABLE`
 

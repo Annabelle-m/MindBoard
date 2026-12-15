@@ -179,19 +179,22 @@ export function createFakeApi() {
       const ids = Array.isArray(body?.card_ids) ? body.card_ids : [];
       if (!['summary', 'course'].includes(body?.kind) || ids.length < 1 || ids.length > 10 || new Set(ids).size !== ids.length)
         return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'card_ids', issue: 'invalid_value' }]);
+      if (body.level !== undefined && (body.kind !== 'course' || !['beginner', 'experienced', 'expert'].includes(body.level)))
+        return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'level', issue: 'invalid_value' }]);
       const sources = ids.map((id) => cards.find((c) => c.id === id && c.user_id === current.id));
       if (sources.some((c) => !c)) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
       return new Promise((ok) => setTimeout(() => {
         if (sources.some((c) => c.content.includes('LLM indisponible')))
           return ok(error(503, 'LLM_UNAVAILABLE', 'Aucun service d’IA n’a pu répondre.'));
         const generation = {
-          id: generations.length + 1, user_id: current.id, kind: body.kind, title: `Résumé factice de ${sources[0].title}`,
+          id: generations.length + 1, user_id: current.id, kind: body.kind, title: `Résumé factice de ${sources[0].title}${body.level ? ` (niveau ${{ beginner: 'débutant', experienced: 'expérimenté', expert: 'expert' }[body.level]})` : ''}`,
           provider: 'factice', model: 'factice-1', created_at: new Date().toISOString(),
           sources: sources.map((c, position) => ({ position, card_id: c.id, url: c.url, title: c.title })),
           sections: [
             { position: 0, title: 'Idée principale', content: 'Texte **factice**.' },
             // Réponse hostile : le Markdown doit être assaini (B-09).
             { position: 1, title: 'Pièges', content: 'Voir la [documentation](https://www.postgresql.org/docs/). <img src="http://localhost:8081/pixel" onerror="document.title=2"> [lien piégé](javascript:document.title=1) <script>document.title="piégé"</script>' },
+            ...(body.level ? ['Mise en situation : un cas', 'Exercices', 'Corrigés'].map((title, i) => ({ position: i + 2, title, content: `Contenu : ${title}.` })) : []),
           ],
         };
         generations.push(generation);
@@ -214,6 +217,14 @@ export function createFakeApi() {
 
     if (method === 'GET' && path === '/cards') {
       return [200, { cards: cards.filter((c) => c.user_id === current.id).map(({ user_id, content, ...c }) => c) }];
+    }
+    const contentMatch = /^\/cards\/(\d+)\/content$/.exec(path);
+    if (method === 'PUT' && contentMatch) {
+      const target = cards.find((c) => c.id === Number(contentMatch[1]) && c.user_id === current.id);
+      if (!target) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      if (typeof body?.content !== 'string' || !body.content) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'content', issue: 'invalid' }]);
+      target.content = body.content;
+      return [204, null];
     }
     const cardMatch = /^\/cards\/(\d+)$/.exec(path);
     const card = cardMatch && cards.find((c) => c.id === Number(cardMatch[1]) && c.user_id === current.id);

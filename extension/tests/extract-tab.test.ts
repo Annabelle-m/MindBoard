@@ -1,6 +1,6 @@
 // Tests de l'injection à la demande (B-03) avec un faux chrome.scripting.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { extractTab } from '../src/lib/extract-tab';
+import { extractTab, withTranscript } from '../src/lib/extract-tab';
 import { UnsupportedPageError } from '../src/lib/extract';
 
 const page = { url: 'https://exemple.fr/a', title: 'A', kind: 'article', content: 'Texte.' };
@@ -41,5 +41,27 @@ describe('extractTab', () => {
   it('page sans texte (résultat ok: false) → page non prise en charge', async () => {
     executeScript.mockResolvedValueOnce([{}]).mockResolvedValueOnce([{ result: { ok: false } }]);
     await expect(extractTab({ id: 7, url: 'https://exemple.fr/a' })).rejects.toBeInstanceOf(UnsupportedPageError);
+  });
+});
+
+describe('withTranscript', () => {
+  const video = { url: 'https://www.youtube.com/watch?v=aircAruvnKk', title: 'V', kind: 'video' as const, content: 'V\n\nDescription.' };
+
+  it('CA-8 : ajoute la transcription après la description', async () => {
+    executeScript.mockResolvedValue([{ result: 'Bonjour à tous.' }]);
+    expect(await withTranscript(7, video)).toEqual({ ...video, content: 'V\n\nDescription.\n\nTranscription de la vidéo :\nBonjour à tous.', transcript: true });
+  });
+  it('CA-8 : reste dans la limite de 100 000 caractères', async () => {
+    executeScript.mockResolvedValue([{ result: 'x'.repeat(150_000) }]);
+    expect((await withTranscript(7, video)).content).toHaveLength(100_000);
+  });
+  it('CA-9 : sans transcription, ou onglet fermé → page inchangée', async () => {
+    executeScript.mockResolvedValueOnce([{ result: null }]).mockRejectedValueOnce(new Error('No tab'));
+    expect(await withTranscript(7, video)).toEqual(video);
+    expect(await withTranscript(7, video)).toEqual(video);
+  });
+  it('une page qui n’est pas une vidéo YouTube n’est pas touchée', async () => {
+    await withTranscript(7, { ...video, url: 'https://exemple.fr/a' });
+    expect(executeScript).not.toHaveBeenCalled();
   });
 });

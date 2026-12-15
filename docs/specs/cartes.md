@@ -18,6 +18,7 @@ Une carte est un lien enregistré, avec son titre, son type, le contenu extrait 
 - **CA-8** Après chaque refus (CA-2 à CA-7), le nombre de cartes en base est identique.
 - **CA-9** `GET /cards` ne renvoie que les cartes de l'utilisateur, sans `content` ; le filtre `category_id` (y compris `none`) fonctionne.
 - **CA-10** `PATCH` d'une position → `GET` renvoie la nouvelle position. `category_id: null` déclasse la carte.
+- **CA-15** `PUT /cards/:id/content` remplace le contenu d'une carte de l'utilisateur : 204. Contenu vide → 400, trop long → 413, carte absente ou d'un autre → 404 ; dans ces cas, rien n'est modifié.
 - **CA-11** Suppression → 204 ; la carte n'apparaît plus ; les générations qui la citaient existent toujours, sans cette source.
 - **CA-12** (extension, popup) États affichés : enregistré, déjà enregistré (lien pour ouvrir la carte), domaine bloqué, page non prise en charge (`chrome://`, `about:`, PDF), erreur réseau.
 - **CA-13** (extension, whiteboard) Chaque carte s'affiche à sa position avec titre, domaine, type et couleur de catégorie ; textes insérés avec `textContent`. État vide si aucune carte.

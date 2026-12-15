@@ -233,3 +233,27 @@ describe('GET, PATCH et DELETE /cards/:id', () => {
     expect((await pool.query('SELECT card_id, position FROM generation_sources')).rows).toEqual([{ card_id: kept.id, position: 1 }]);
   });
 });
+
+describe('PUT /cards/:id/content', () => {
+  const put = (user: Session, id: number, content: unknown) => user.request('PUT', `/cards/${id}/content`, { content });
+  const read = async (user: Session, id: number) => (await user.request('GET', `/cards/${id}`)).json().card;
+
+  it('CA-15 : remplace le contenu, et lui seul', async () => {
+    const before = await createCard(ana, { content: 'Description.' });
+    expect((await put(ana, before.id, 'Transcription de la vidéo.')).statusCode).toBe(204);
+    expect(await read(ana, before.id)).toEqual({ ...before, content: 'Transcription de la vidéo.' });
+  });
+
+  it.each([['vide', '', 400], ['absent', undefined, 400], ['trop long', 'x'.repeat(100_001), 413]])('CA-15 : contenu %s → refus, carte inchangée', async (_name, content, status) => {
+    const { id } = await createCard(ana, { content: 'Avant.' });
+    expect((await put(ana, id, content)).statusCode).toBe(status);
+    expect((await read(ana, id)).content).toBe('Avant.');
+  });
+
+  it('CA-15 : carte d’un autre ou absente → 404, rien ne change', async () => {
+    const { id } = await createCard(tom, { content: 'À Tom.' });
+    expect((await put(ana, id, 'Piraté')).statusCode).toBe(404);
+    expect((await put(ana, 999_999_999, 'x')).statusCode).toBe(404);
+    expect((await read(tom, id)).content).toBe('À Tom.');
+  });
+});

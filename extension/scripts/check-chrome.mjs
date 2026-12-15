@@ -463,11 +463,17 @@ try {
   const opened2 = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id=') && p !== genPage, timeout: 120_000 });
   await gen2.click('#page-details summary');
   await gen2.click('#course');
+  const levels = await gen2.$$eval('.level-choice strong', (els) => els.map((el) => el.textContent).join('|'));
+  await gen2.click('.level-cancel');
+  const notSent = (await gen2.isHidden('#generating')) && (await gen2.isEnabled('#course'));
+  await gen2.click('#course');
+  await gen2.click('.level-choice[value=expert]');
   const course = await opened2;
   const courseId = Number(new URL(course.url()).searchParams.get('id'));
   const courseGen = (await apiCall(popup, 'GET', `/generations/${courseId}`)).body.generation;
   check('B-08 CA-5 « Cours » sur une page déjà enregistrée : aucune nouvelle carte, la carte existante est la source',
     (await apiCall(popup, 'GET', '/cards')).body.cards.length === cardsBefore + 1 && courseGen.kind === 'course'
+    && levels === 'Débutant|Expérimenté|Expert' && notSent && courseGen.title.endsWith('(niveau expert)')
     && courseGen.sources[0].card_id === genCard.id);
 
   // B-09 : depuis la carte du whiteboard, liste de ses résumés et cours, les plus récents d'abord.
@@ -480,6 +486,10 @@ try {
   await wbGen.click('#detail-generations li:first-child a');
   const courseView = await fromBoard;
   await courseView.waitForSelector('#generation:not([hidden])', { timeout: 10_000 });
+  const folded = await courseView.isHidden('.answers .markdown');
+  await courseView.click('.answers summary');
+  check('génération CA-31 cours en trois étapes, corrigés repliés puis ouverts', folded && (await courseView.isVisible('.answers .markdown'))
+    && (await courseView.$$eval('#course-steps strong', (els) => els.map((el) => el.textContent).join('|'))) === "Comprendre|Appliquer|S'exercer");
   check('B-09 whiteboard : le lien ouvre le cours dans un onglet', (await courseView.textContent('#generation-kind')) === 'Cours');
   await shot(wbGen, 'whiteboard-generations', { width: 1100, height: 650 });
 
@@ -514,6 +524,7 @@ try {
 
   const multiOpened = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id='), timeout: 120_000 });
   await multi.click('#selection-course');
+  await multi.click('.level-choice[value=beginner]');
   const multiWaiting = (await multi.isVisible('#selection-generating')) && (await multi.isDisabled('#selection-summary'))
     && (await multi.isDisabled('#selection-course'));
   const multiPage = await multiOpened;
@@ -655,6 +666,7 @@ try {
     await statusIs(home, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000)
     && (await queue()).includes(own[4].id) && !(await home.isDisabled(`${row(own[4].id)} button[data-kind=summary]`)));
   await home.click(`${row(own[3].id)} button[data-kind=course]`);
+  await home.click('.level-choice[value=beginner]');
   const rowBusy = (await home.isDisabled(`${row(own[3].id)} button[data-kind=course]`)) && (await home.isDisabled(`${row(own[3].id)} button[data-kind=summary]`))
     && (await home.isVisible(`${row(own[3].id)} .spinner`)) && !(await home.isDisabled(`${row(own[2].id)} button[data-kind=course]`));
   await home.waitForSelector(row(own[3].id), { state: 'detached', timeout: 120_000 });

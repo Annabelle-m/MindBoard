@@ -9,6 +9,8 @@ export interface Extracted {
   content: string;
   /** Image annoncée par la page, si elle en a une. */
   image?: string;
+  /** Vrai si `content` contient la transcription de la vidéo. */
+  transcript?: boolean;
 }
 
 export const host = (url: URL) => url.hostname.toLowerCase().replace(/^(www|m|mobile)\./, '');
@@ -41,3 +43,10 @@ export function checkSupportedUrl(raw: string): URL {
   return url;
 }
 
+/** Coupe à `max` unités sans séparer les deux moitiés d'un emoji. */
+export function truncate(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}

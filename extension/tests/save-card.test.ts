@@ -84,3 +84,22 @@ describe('Catégories et lien', () => {
     expect(cardLink(42)).toBe('whiteboard.html?card=42');
   });
 });
+
+describe('extraction CA-10 : vidéo déjà enregistrée', () => {
+  const exists = () => json(409, { error: { code: 'CARD_EXISTS', message: 'Cette page est déjà enregistrée.', details: { card_id: 17 } } });
+  const video = { ...page, kind: 'video' as const, content: 'Titre\n\nTranscription de la vidéo :\nBonjour.' };
+
+  it('avec sa transcription → la carte existante est complétée', async () => {
+    fetchMock.mockResolvedValueOnce(exists()).mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await saveCard({ ...video, transcript: true }, { kind: 'video', categoryId: null })).toEqual({ status: 'exists', cardId: 17 });
+    const [url, init] = fetchMock.mock.calls[1];
+    expect([init.method, url]).toEqual(['PUT', 'http://localhost:3000/cards/17/content']);
+    expect(JSON.parse(init.body)).toEqual({ content: video.content });
+  });
+
+  it('sans transcription → la carte n’est pas touchée', async () => {
+    fetchMock.mockResolvedValueOnce(exists());
+    await saveCard(video, { kind: 'video', categoryId: null });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

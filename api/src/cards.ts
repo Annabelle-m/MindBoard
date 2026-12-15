@@ -46,12 +46,20 @@ const title = text(300);
 const kind = z.enum(['article', 'documentation', 'video', 'post']);
 const position = z.int().min(0).max(100_000);
 
+const content = z.string().min(1).regex(/^[^\u0000]*$/);
+
+function refuseLongContent(value: string): void {
+  if (value.length > MAX_CONTENT) {
+    throw new ApiError(413, 'PAYLOAD_TOO_LARGE', 'Le contenu de la page dépasse 100 000 caractères.');
+  }
+}
+
 const createBody = z.strictObject({
   url: pageUrl,
   title,
   kind,
   // La longueur maximale est contrôlée à part : elle donne un 413 et non un 400
-  content: z.string().min(1).regex(/^[^\u0000]*$/),
+  content,
   category_id: id.nullable().default(null),
   pos_x: position.default(0),
   pos_y: position.default(0),
@@ -64,6 +72,8 @@ const updateBody = z.strictObject({
   pos_x: position.optional(),
   pos_y: position.optional(),
 });
+
+const contentBody = z.strictObject({ content });
 
 const listQuery = z.strictObject({ category_id: z.union([z.literal('none'), pathId]).optional() });
 
@@ -86,9 +96,7 @@ export function cardRoutes(app: FastifyInstance, { pool }: { pool: Pool }) {
 
   app.post('/cards', async (request, reply) => {
     const body = parse(createBody, request.body);
-    if (body.content.length > MAX_CONTENT) {
-      throw new ApiError(413, 'PAYLOAD_TOO_LARGE', 'Le contenu de la page dépasse 100 000 caractères.');
-    }
+    refuseLongContent(body.content);
     await refuseBlockedDomain(body.url.domain);
 
     try {
@@ -142,6 +150,17 @@ export function cardRoutes(app: FastifyInstance, { pool }: { pool: Pool }) {
     } catch (error) {
       throw refuseForeignCategory(error);
     }
+  });
+
+  // À part de PATCH : le contenu ne change que pour compléter une carte, par exemple avec la transcription d'une vidéo
+  app.put('/cards/:id/content', async (request, reply) => {
+    const { id: cardId } = parse(idParams, request.params);
+    const body = parse(contentBody, request.body);
+    refuseLongContent(body.content);
+    const { rowCount } = await pool.query(
+      'UPDATE cards SET content = $3 WHERE id = $1 AND user_id = $2', [cardId, request.user.id, body.content]);
+    if (rowCount === 0) throw cardNotFound();
+    return reply.status(204).send();
   });
 
   app.delete('/cards/:id', async (request, reply) => {

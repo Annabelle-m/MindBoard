@@ -4,9 +4,11 @@ import { api } from '../lib/api';
 import { authErrorMessage, logout, type User } from '../lib/auth';
 import { mountAuthForms } from '../lib/auth-forms';
 import { UnsupportedPageError, type Extracted, type Kind } from '../lib/page-support';
-import { extractTab } from '../lib/extract-tab';
+import { extractTab, withTranscript } from '../lib/extract-tab';
+import { youtubeThumbnail } from '../lib/card-images';
 import type { GenerateRequest, GenerateResponse, GenerationKind } from '../lib/generate';
 import { kindLabel } from '../lib/board';
+import { askCourseLevel } from '../lib/course-level';
 import { fillIcons, icon } from '../lib/icons';
 import { KIND_ICONS } from '../lib/article-row';
 import { mountPasswordToggles } from '../lib/password-field';
@@ -33,6 +35,7 @@ const loading = $('loading');
 const generateButtons = [$<HTMLButtonElement>('summarize'), $<HTMLButtonElement>('course')];
 const generating = $('generating');
 let currentPage: Extracted | null = null;
+let currentTab: number | undefined;
 
 function say(message = '', kind: 'ok' | 'error' | 'muted' = 'error'): void {
   status.textContent = message; // textContent : jamais de HTML venant de l'API (popup CA-8)
@@ -114,6 +117,7 @@ async function loadPage(): Promise<void> {
     const tab = await targetTab();
     const [page, categories] = await Promise.all([extractTab(tab ?? {}), listCategories()]);
     currentPage = page;
+    currentTab = tab?.id;
     $('page-title').textContent = page.title; // textContent : la page n'est pas fiable (popup CA-8)
     $('page-domain').textContent = new URL(page.url).hostname;
     kindSelect.value = page.kind;
@@ -131,6 +135,18 @@ async function loadPage(): Promise<void> {
   } finally {
     loading.hidden = true;
   }
+}
+
+/** Vidéo YouTube : ajoute sa transcription, et le dit quand elle n'existe pas (extraction CA-9). Les autres pages sont déjà complètes. */
+async function readVideo(page: Extracted): Promise<Extracted> {
+  say();
+  if (!youtubeThumbnail(page.url) || page.transcript) return page;
+  say('Lecture de la transcription de la vidéo…', 'muted');
+  const complete = await withTranscript(currentTab, page);
+  if (complete.transcript) say('Transcription de la vidéo ajoutée.', 'ok');
+  else say("Cette vidéo n'a pas de transcription : seuls son titre et sa description sont utilisés.", 'muted');
+  currentPage = complete;
+  return complete;
 }
 
 const KIND_TEXT: Record<GenerationKind, string> = { summary: 'du résumé', course: 'du cours' };
@@ -158,11 +174,14 @@ for (const button of generateButtons) {
   button.addEventListener('click', async () => {
     if (!currentPage || button.disabled) return; // un deuxième clic n'envoie rien
     const kind = button.dataset.kind as GenerationKind;
+    const level = kind === 'course' ? await askCourseLevel() : undefined;
+    if (level === null) return; // fenêtre fermée sans choisir
     setGenerating(kind);
-    say();
+    const page = await readVideo(currentPage);
     const request: GenerateRequest = {
-      page: currentPage,
+      page,
       kind,
+      level,
       cardKind: kindSelect.value as Kind,
       categoryId: categorySelect.value ? Number(categorySelect.value) : null,
     };
@@ -190,10 +209,10 @@ pageForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!currentPage || saveButton.disabled) return;
   saveButton.disabled = true; // un deuxième clic n'envoie rien
-  say();
+  const page = await readVideo(currentPage);
   try {
     const categoryId = categorySelect.value ? Number(categorySelect.value) : null;
-    showResult(await saveCard(currentPage, { kind: kindSelect.value as Kind, categoryId }));
+    showResult(await saveCard(page, { kind: kindSelect.value as Kind, categoryId }));
   } catch (e) {
     say(saveErrorMessage(e));
     saveButton.disabled = false;

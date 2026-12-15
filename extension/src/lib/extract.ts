@@ -4,6 +4,8 @@
 import { safeImageUrl } from './card-images';
 import { Readability } from '@mozilla/readability';
 import { checkSupportedUrl, host, UnsupportedPageError } from './page-support';
+import { truncate } from './page-support';
+export { truncate };
 
 export { checkSupportedUrl, UnsupportedPageError };
 
@@ -70,14 +72,6 @@ export function normalize(text: string): string {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-}
-
-/** Coupe à `max` unités sans séparer les deux moitiés d'un emoji. */
-export function truncate(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max);
-  const last = cut.charCodeAt(cut.length - 1);
-  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
 const meta = (doc: Document, selector: string) => normalize(doc.querySelector<HTMLMetaElement>(selector)?.content ?? '');

@@ -33,7 +33,10 @@ export async function saveCard(page: Extracted, choice: { kind: Kind; categoryId
   } catch (e) {
     if (e instanceof ApiError && e.code === 'CARD_EXISTS') {
       await rememberImage(page.url, page.image); // carte enregistrée avant les images : elle en reçoit une
-      return { status: 'exists', cardId: (e.details as { card_id: number }).card_id };
+      const cardId = (e.details as { card_id: number }).card_id;
+      // Vidéo enregistrée sans sa transcription : la carte existante est complétée (extraction CA-10)
+      if (page.transcript) await api(`/cards/${cardId}/content`, { method: 'PUT', body: { content: page.content } });
+      return { status: 'exists', cardId };
     }
     throw e;
   }

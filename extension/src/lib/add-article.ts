@@ -1,7 +1,7 @@
 // « Ajouter un article » (B-12, CA-12) : enregistre une page à partir de son adresse.
 // La page est ouverte dans un onglet en arrière-plan, pour être lue exactement comme depuis le popup.
 import { el, link, $ } from './dom';
-import { extractTab } from './extract-tab';
+import { extractTab, withTranscript } from './extract-tab';
 import { checkSupportedUrl, UnsupportedPageError } from './page-support';
 import { cardLink, saveCard, saveErrorMessage, type SaveResult } from './save-card';
 import { getApiUrl, originPattern } from './storage';
@@ -29,7 +29,7 @@ export async function addFromUrl(input: string): Promise<SaveResult> {
   try {
     const { id } = await chrome.tabs.create({ url, active: false });
     try {
-      const page = await extractTab(await loadedTab(id!));
+      const page = await withTranscript(id, await extractTab(await loadedTab(id!)));
       return await saveCard(page, { kind: page.kind, categoryId: null });
     } finally {
       await chrome.tabs.remove(id!).catch(() => {}); // déjà fermé par l'utilisateur
