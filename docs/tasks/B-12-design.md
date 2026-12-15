@@ -61,5 +61,5 @@ Bug déjà présent sur `main`, dans le contrôle B-11 de `check-chrome.mjs` :
 Contrôle du 15 décembre 2026, macOS, Node 26, Chromium de Playwright :
 
 - `npm test` : 184 tests passent (153 avant la tâche). `npm run typecheck` sans erreur. `npm run lint:firefox` : 0 erreur, 5 avertissements, comme sur `main`.
-- `npm run check:chrome`, fausse API : 74 contrôles sur 74, dont 11 pour B-12 et tous ceux de B-01 à B-11.
+- `npm run check:chrome`, fausse API : 74 contrôles sur 74, dont 12 pour B-12 et tous ceux de B-01 à B-11.
 - Même parcours avec la vraie API (base de test, faux LLM) : 73 sur 74, le seul échec étant le bug ci-dessus.
