@@ -72,8 +72,10 @@ Avec la configuration retenue, sur un article de Wikipédia en français (42 141
 | Groq, `openai/gpt-oss-120b`, avec schéma | 20 000 caractères | 3 sur 3 conformes, en 3 à 4 s, 6 600 jetons au plus |
 | Gemini, **`gemini-3.1-flash-lite`** (modèle retenu), avec schéma | 40 000 caractères | 10 sur 10 conformes, en 4 à 7 s |
 
-**Choix de `gemini-3.1-flash-lite`** (15 décembre) : `gemini-flash-lite-latest` est plus rapide (2 s), mais souvent surchargé, et il écrit parfois les accents en entités HTML illisibles (5 réponses sur 14 pour un cours à deux sources, 2 sur 14 avec une consigne). Sur ce même cas, `gemini-3.1-flash-lite` réussit 12 fois sur 12. C'est aussi une version fixe : elle ne changera pas d'elle-même avant l'oral, contrairement à un nom en `-latest`.
+**Choix de `gemini-3.1-flash-lite`** (15 décembre) : `gemini-flash-lite-latest` est plus rapide (2 s), mais souvent surchargé, et il écrit parfois les accents en entités HTML illisibles (5 réponses sur 14 pour un cours à deux sources, 2 sur 14 avec une consigne). Sur ce même cas, `gemini-3.1-flash-lite` réussit 24 fois sur 25 (un refus 503). C'est aussi une version fixe : elle ne changera pas d'elle-même avant l'oral, contrairement à un nom en `-latest`.
 
 **Deux générations rapprochées** : si Gemini est surchargé, la seconde peut dépasser la limite par minute de Groq (429) et donner un 503. Observé le 15 décembre ; attendre une minute ou activer Mistral.
+
+**Échec complet observé une fois** le 15 décembre, avec la configuration retenue : Gemini en 503, Mistral en 402, puis Groq en 400. L'erreur de Groq ne s'est pas reproduite en 7 essais sur la même demande ; cause inconnue. Tant que Mistral n'est pas activé, il n'y a que deux fournisseurs : prévoir les données de démonstration (R-03).
 
 Reste à comparer la qualité quand Mistral et Gemini répondront normalement.
