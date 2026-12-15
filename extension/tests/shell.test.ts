@@ -72,3 +72,16 @@ it('CA-16 : le compte affiché suit une modification du profil', async () => {
   announceUserUpdated({ ...ana, first_name: 'Anaïs' });
   expect(nav().querySelector('.account strong')?.textContent).toBe('Anaïs <b>Martin</b>');
 });
+
+it('admin CA-14 : le lien Administration n’apparaît que pour un admin', async () => {
+  answer(200, { user: ana });
+  await mountShell();
+  expect(nav().querySelector('a[href="admin.html"]')).toBeNull();
+
+  answer(200, { user: { ...ana, is_admin: true } });
+  document.body.innerHTML = '<nav id="app-nav"></nav><p id="status"></p>';
+  await mountShell();
+  const lists = nav().querySelectorAll('.nav-list');
+  expect([...lists[0]!.querySelectorAll('a')].map((a) => a.getAttribute('href')))
+    .toEqual(['home.html', 'library.html', 'whiteboard.html', 'admin.html']);
+});

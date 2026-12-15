@@ -24,8 +24,10 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 400 | `VALIDATION_ERROR` | corps, paramètre ou requête invalide (`details` liste les champs) |
 | 401 | `UNAUTHORIZED` | jeton absent, invalide ou expiré ; identifiants incorrects |
 | 403 | `WRONG_PASSWORD` | mot de passe actuel faux, quand une route le demande (`PATCH /me`, `DELETE /me`) |
+| 403 | `FORBIDDEN` | route `/admin/*` appelée par un compte qui n'est pas admin |
+| 403 | `ADMIN_PROTECTED` | suppression d'un compte admin par `DELETE /admin/users/:id` |
 | 404 | `NOT_FOUND` | ressource absente ou appartenant à un autre utilisateur ; route inconnue |
-| 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
+| 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS`, `DOMAIN_ALREADY_BLOCKED` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
 | 413 | `PAYLOAD_TOO_LARGE` | corps de plus de 512 Ko, ou `content` de plus de 100 000 caractères |
 | 422 | `DOMAIN_BLOCKED` | URL d'un domaine interdit ou d'un de ses sous-domaines |
 | 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide |
@@ -86,7 +88,7 @@ Supprime le compte **et toutes ses données** : cartes, catégories, résumés e
 
 - **204** · **400** · **403** `WRONG_PASSWORD`. Le jeton cesse ensuite de fonctionner (401).
 
-`User` : `{ "id": 1, "first_name": "Ana", "last_name": "Martin", "email": "ana@exemple.fr", "created_at": "…" }`. `password_hash` n'est jamais renvoyé.
+`User` : `{ "id": 1, "first_name": "Ana", "last_name": "Martin", "email": "ana@exemple.fr", "created_at": "…", "is_admin": false }`. `password_hash` n'est jamais renvoyé.
 
 ## Cartes — [spec](specs/cartes.md)
 
@@ -203,3 +205,38 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 ### `DELETE /me/llm-key`
 
 - **204** · **404** si aucune clé.
+
+## Administration — [spec](specs/admin.md)
+
+Réservé aux comptes dont `is_admin` vaut `true`, relu en base à chaque requête. Sans jeton : **401** ; compte non admin : **403** `FORBIDDEN`. Exception assumée à la règle de propriété : ces routes voient tous les utilisateurs, mais jamais le contenu de leurs cartes, générations ou clés.
+
+### `GET /admin/stats`
+
+- **200** `{ "stats": { "users": 12, "admins": 2, "cards": 140, "summaries": 30, "courses": 8, "blocked_domains": 2 } }`
+
+### `GET /admin/users`
+
+- **200** `{ "users": [{ "id", "first_name", "last_name", "email", "created_at", "is_admin", "card_count", "generation_count" }] }`, du plus récent au plus ancien.
+
+### `DELETE /admin/users/:id`
+
+- Supprime le compte et, en cascade, toutes ses données.
+- **204** · **400** identifiant invalide · **403** `ADMIN_PROTECTED` si le compte est admin (y compris soi-même : passer par `DELETE /me`) · **404**
+
+### `GET /admin/blocked-domains`
+
+- **200** `{ "blocked_domains": [{ "domain": "linkedin.com", "reason": "…" }] }`, triés par domaine.
+
+### `POST /admin/blocked-domains`
+
+```json
+{ "domain": "www.Exemple.fr", "reason": "Conditions d'utilisation : réutilisation interdite" }
+```
+
+- `domain` : espaces retirés, mis en minuscules, `www.` initial retiré, puis au format `exemple.fr` (lettres, chiffres, tirets, au moins un point). `reason` : 1 à 300 caractères.
+- **201** `{ "blocked_domain": { "domain": "exemple.fr", "reason": "…" } }` · **400** · **409** `DOMAIN_ALREADY_BLOCKED`
+- Bloque aussi les sous-domaines pour les prochains `POST /cards` ; les cartes existantes restent.
+
+### `DELETE /admin/blocked-domains/:domain`
+
+- **204** · **404**

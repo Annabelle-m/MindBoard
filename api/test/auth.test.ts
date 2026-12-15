@@ -12,6 +12,7 @@ const ana = { first_name: 'Ana', last_name: 'Martin', email: 'Ana@Exemple.fr', p
 const anaUser = {
   id: expect.any(Number), first_name: 'Ana', last_name: 'Martin', email: 'ana@exemple.fr',
   created_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+  is_admin: false, // admin CA-1 : une inscription ne crée jamais d'admin
 };
 
 const post = (url: string, payload: object) => app.inject({ method: 'POST', url, payload });

@@ -17,8 +17,9 @@ export interface User {
   last_name: string;
   email: string;
   created_at: Date;
+  is_admin: boolean;
 }
-export const USER_COLUMNS = 'id, first_name, last_name, email, created_at';
+export const USER_COLUMNS = 'id, first_name, last_name, email, created_at, is_admin';
 
 declare module 'fastify' {
   interface FastifyRequest {
