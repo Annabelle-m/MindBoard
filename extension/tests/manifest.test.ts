@@ -31,7 +31,7 @@ describe('Manifest', () => {
   it('CA-2 : popup, whiteboard et options sont déclarés et présents avec leur script', () => {
     expect(manifest.action.default_popup).toBe('popup.html');
     expect(manifest.options_ui.page).toBe('options.html');
-    for (const page of ['popup', 'home', 'library', 'whiteboard', 'options', 'generation']) {
+    for (const page of ['popup', 'home', 'library', 'whiteboard', 'options', 'profile', 'generation']) {
       const html = readFileSync(join(dist, `${page}.html`), 'utf8');
       expect(html).toContain(`<script type="module" src="${page}.js"></script>`);
       expect(existsSync(join(dist, `${page}.js`))).toBe(true);

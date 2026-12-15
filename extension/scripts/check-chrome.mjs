@@ -563,8 +563,8 @@ try {
   check('B-12 CA-5 favorites : trois premières par défaut, doublon refusé, choix et ordre retrouvés après rechargement',
     byDefault === 'Alpha|Bêta|Delta' && duplicateRefused && (await favorites()) === 'Gamma|Alpha|Delta');
   const gamma = home.locator('#favorites .category-card').first();
-  check('B-12 CA-6 carte de catégorie : nombre, trois récentes, lien vers la bibliothèque filtrée',
-    (await gamma.textContent()).includes('3 articles') && (await gamma.locator('li').count()) === 3
+  check('B-12 CA-6 carte de catégorie : nombre, deux récentes, lien vers la bibliothèque filtrée',
+    (await gamma.textContent()).includes('3 articles') && (await gamma.locator('li').count()) === 2
     && (await gamma.locator('.see-all').getAttribute('href')) === `library.html?category=${cats[2].id}`);
 
   // La recherche de l'accueil mène à la bibliothèque.
@@ -579,12 +579,12 @@ try {
   await home.selectOption('#filter-category', String(cats[2].id));
   await home.selectOption('#sort', 'oldest');
   const oldest = JSON.stringify(await listedRows(home)) === JSON.stringify([own[0].id, own[1].id, own[2].id]);
-  await home.selectOption('#filter-status', 'course');
+  await home.check('#filter-status input[value=course]', { force: true });
   check('B-12 CA-7, CA-10 filtres combinés, tri, puis « aucun résultat »', oldest && (await listedRows(home)).length === 0 && (await home.isVisible('#no-result')));
   await home.selectOption('#filter-category', 'all');
   check('B-12 CA-8 état « Cours » : lien vers la génération', (await home.getAttribute('#articles a.badge', 'href')) === `generation.html?id=${made[0].id}`);
 
-  await home.selectOption('#filter-status', 'all');
+  await home.check('#filter-status input[value=all]', { force: true });
   const target = `#articles .article-row[data-id="${own[0].id}"]`;
   await home.click(`${target} summary`);
   home.once('dialog', (d) => d.dismiss());
@@ -595,6 +595,61 @@ try {
   await home.waitForSelector(target, { state: 'detached', timeout: 5000 });
   check('B-12 CA-9 suppression : annulée sans effet, puis confirmée sans rechargement', keptRow
     && (await apiCall(popup, 'GET', `/cards/${own[0].id}`)).status === 404 && (await home.textContent('#result-count')) === '4 articles');
+
+  await home.click('#view-grid');
+  await home.reload();
+  await home.waitForSelector('#articles .article-row', { timeout: 5000 });
+  const gridKept = await home.$eval('#articles', (el) => el.classList.contains('grid'));
+  await home.click('#view-list');
+  check('B-12 CA-13 vue en grille conservée après rechargement, puis retour à la liste',
+    gridKept && !(await home.$eval('#articles', (el) => el.classList.contains('grid'))));
+
+  // Ajout par adresse : localhost est déjà autorisé, donc sans question du navigateur.
+  const tabsBefore = context.pages().length;
+  await home.click('.add-article');
+  await home.fill('#add-url', 'http://localhost:8081/2026/index-postgresql');
+  await home.click('#add-form button[type=submit]');
+  await home.waitForFunction(() => document.getElementById('add-status').textContent.startsWith('Article enregistré'), null, { timeout: 15_000 });
+  const added = (await apiCall(popup, 'GET', '/cards')).body.cards.find((c) => c.url === 'http://localhost:8081/2026/index-postgresql');
+  const addedContent = (await apiCall(popup, 'GET', `/cards/${added?.id}`)).body.card?.content ?? '';
+  await home.waitForTimeout(300);
+  const tabClosed = context.pages().length === tabsBefore;
+  await home.fill('#add-url', 'http://localhost:8081/2026/index-postgresql');
+  await home.click('#add-form button[type=submit]');
+  const duplicate = await home.waitForFunction(() => document.getElementById('add-status').textContent.includes('déjà'), null, { timeout: 15_000 }).then(() => true, () => false);
+  check('B-12 CA-12 ajout par adresse : page lue et enregistrée, onglet refermé, doublon signalé',
+    added?.title === 'Comprendre les index PostgreSQL' && addedContent.includes('Un index B-tree accélère') && tabClosed && duplicate);
+  await home.click('#add-close');
+  await home.waitForFunction((cid) => document.querySelector(`#articles .article-row[data-id="${cid}"]`), added.id, { timeout: 5000 });
+
+  const settings = await open(id, 'options');
+  await settings.waitForSelector('#settings-categories li', { timeout: 5000 });
+  const names = () => settings.$$eval('#settings-categories .name', (els) => els.map((el) => el.textContent).join('|'));
+  await settings.click('#create-category');
+  await settings.fill('#category-dialog-name', 'Zeta');
+  await settings.fill('#category-dialog-color', '#3366cc');
+  await settings.click('#category-dialog button[type=submit]');
+  await settings.waitForSelector('#settings-categories li:has-text("Zeta")', { timeout: 5000 });
+  await settings.click('#settings-categories li:has-text("Zeta") summary');
+  await settings.click('#settings-categories li:has-text("Zeta") .edit');
+  await settings.fill('#category-dialog-name', 'Alpha');
+  await settings.click('#category-dialog button[type=submit]');
+  const nameTaken = await settings.waitForFunction(() => document.getElementById('category-dialog-error').textContent === 'Une catégorie porte déjà ce nom.', null, { timeout: 5000 }).then(() => true, () => false);
+  await settings.fill('#category-dialog-name', 'Omega');
+  await settings.click('#category-dialog button[type=submit]');
+  await settings.waitForSelector('#settings-categories li:has-text("Omega")', { timeout: 5000 });
+  const renamed = await names();
+  settings.once('dialog', (d) => d.accept());
+  await settings.click('#settings-categories li:has-text("Omega") summary');
+  await settings.click('#settings-categories li:has-text("Omega") .delete');
+  await settings.waitForSelector('#settings-categories li:has-text("Omega")', { state: 'detached', timeout: 5000 });
+  check('B-12 CA-14 catégories dans les paramètres : créer, nom déjà pris, renommer, supprimer',
+    nameTaken && renamed === 'Alpha|Bêta|Delta|Gamma|Omega' && (await names()) === 'Alpha|Bêta|Delta|Gamma');
+
+  const profile = await open(id, 'profile');
+  await profile.waitForSelector('#content:not([hidden])', { timeout: 5000 });
+  check('B-12 CA-15 profil : prénom, nom et email du compte', (await profile.textContent('#profile-first-name')) === 'Zoé'
+    && (await profile.textContent('#profile-last-name')) === 'Petit' && (await profile.textContent('#profile-email')).startsWith('zoe.'));
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
   await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));

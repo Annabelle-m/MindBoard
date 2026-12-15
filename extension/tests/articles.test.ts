@@ -2,11 +2,12 @@
 // Tests de l'accueil et de la bibliothèque (B-12). Spec : docs/specs/interface.md.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
-import { articleRow } from '../src/lib/article-row';
+import { articleRow, relativeDay } from '../src/lib/article-row';
 import {
   filterArticles, listArticles, pendingArticles, pickFavorites, recentArticles, type Article, type LibraryFilter,
 } from '../src/lib/articles';
 import type { Category } from '../src/lib/board';
+import { categoryIcon } from '../src/lib/icons';
 import { getFavoriteIds, setFavoriteIds } from '../src/lib/storage';
 
 const article = (id: number, change: Partial<Article> = {}): Article => ({
@@ -51,7 +52,7 @@ it('CA-3 : fil d’attente = cartes sans résumé ni cours, récentes d’abord'
 
 it('CA-6 : articles les plus récents d’une catégorie', () => {
   const articles = [1, 2, 3, 4, 5].map((id) => article(id, { category_id: id === 4 ? 8 : 7 }));
-  expect(ids(recentArticles(articles, 7))).toEqual([5, 3, 2]);
+  expect(ids(recentArticles(articles, 7))).toEqual([5, 3]);
 });
 
 describe('CA-5 : catégories favorites', () => {
@@ -115,8 +116,8 @@ describe('articleRow', () => {
   it('CA-8 : titre, domaine, type, catégorie et liens vers les générations', () => {
     const row = articleRow(article(1, { generations: { summary: 12, course: 15 } }), category(7, 'Web'));
     expect(row.querySelector('.article-title')?.textContent).toBe('Titre 1');
-    expect(row.querySelector('.article-meta')?.textContent).toMatch(/^exemple\.fr · .*2026.* · Article$/);
-    expect(row.querySelector('.tag')?.textContent).toBe('Web');
+    expect(row.querySelector('.article-meta')?.textContent).toBe(`exemple.fr • ${relativeDay(article(1).created_at)}`);
+    expect([...row.querySelectorAll('.tag')].map((tag) => tag.textContent)).toEqual(['Web', 'Article']);
     expect([...row.querySelectorAll('a.badge')].map((a) => [a.textContent, a.getAttribute('href')]))
       .toEqual([['Résumé', 'generation.html?id=12'], ['Cours', 'generation.html?id=15']]);
   });
@@ -133,3 +134,14 @@ describe('articleRow', () => {
     expect(row.querySelector('a')).toBeNull();
   });
 });
+
+it.each([
+  ['2026-12-15T00:05:00', 'Aujourd’hui'], ['2026-12-14T23:55:00', 'Hier'], ['2026-12-12T12:00:00', 'Il y a 3 jours'],
+  ['2026-12-08T12:00:00', 'La semaine dernière'], ['2026-11-30T12:00:00', 'Il y a 2 semaines'], ['2026-09-10T12:00:00', 'Il y a 3 mois'],
+  ['2024-11-01T12:00:00', 'Il y a 2 ans'], ['2026-12-16T08:00:00', 'Aujourd’hui'],
+])('CA-8 : date relative de %s → %s', (date, expected) => {
+  expect(relativeDay(date, new Date('2026-12-15T10:00:00')).replace("'", '’')).toBe(expected);
+});
+
+it.each([['Développement web', 'code'], ['IA & Data', 'chip'], ['Cybersécurité', 'shield'], ['Cuisine', 'folder'], ['Pianistes', 'folder']])(
+  'icône de la catégorie « %s » : %s', (name, icon) => expect(categoryIcon(name)).toBe(icon));
