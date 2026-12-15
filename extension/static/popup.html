@@ -35,8 +35,22 @@
   </section>
 
   <section id="main-view" hidden>
-    <p id="welcome"></p>
-    <p class="muted">Enregistrement de la page : à venir (B-04).</p>
+    <p id="welcome" class="muted"></p>
+    <form id="page-form" class="stack" hidden>
+      <p id="page-title" class="page-title"></p>
+      <p id="page-domain" class="muted"></p>
+      <label for="page-kind">Type</label>
+      <select id="page-kind">
+        <option value="article">Article</option>
+        <option value="documentation">Documentation</option>
+        <option value="video">Vidéo</option>
+        <option value="post">Post</option>
+      </select>
+      <label for="page-category">Catégorie</label>
+      <select id="page-category"><option value="">Sans catégorie</option></select>
+      <button id="save" type="submit">Enregistrer</button>
+    </form>
+    <p id="save-result" hidden><span id="save-message"></span> <a href="#" id="open-card">Ouvrir la carte</a></p>
     <div class="actions">
       <button id="open-whiteboard" type="button">Ouvrir le whiteboard</button>
       <button id="logout" type="button">Déconnexion</button>

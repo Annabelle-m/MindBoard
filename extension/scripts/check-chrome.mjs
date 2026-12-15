@@ -2,7 +2,10 @@
 // B-01 : service worker démarré, pages sans erreur, GET /health sans CORS.
 // B-02 : inscription, déconnexion, mauvais mot de passe, email déjà pris, connexion, jeton refusé → formulaires.
 // B-03 : injection du script d'extraction dans une vraie page (tests/fixtures/article.html servie sur le port 8081).
+// B-04 : popup « Enregistrer » sur cette page : type modifié, catégorie, « Enregistré », puis « Déjà enregistrée ».
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
+// Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
+// Captures du popup (contrôle visuel) : MINDBOARD_SCREENSHOTS=<dossier> npm run check:chrome
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -12,10 +15,24 @@ import { chromium } from 'playwright';
 import { createFakeApi } from './fake-api.mjs';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
-const server = createFakeApi();
-await new Promise((ok) => server.listen(3000, '127.0.0.1', ok));
+const realApi = process.env.MINDBOARD_REAL_API === '1';
+const shots = process.env.MINDBOARD_SCREENSHOTS;
+const shot = async (tab, name) => {
+  if (!shots) return;
+  await tab.setViewportSize({ width: 360, height: 520 });
+  await tab.screenshot({ path: join(shots, `${name}.png`) });
+};
+const server = realApi ? null : createFakeApi();
+if (server) await new Promise((ok) => server.listen(3000, '127.0.0.1', ok));
+console.log(realApi ? 'API : vraie API sur http://localhost:3000' : 'API : fausse API (scripts/fake-api.mjs)');
+// Email unique : la vraie API garde les comptes d'un essai à l'autre.
+const email = `ana.${Date.now()}@exemple.fr`;
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixtures');
 const pages = createServer((req, res) => {
+  if (req.url.endsWith('.pdf')) {
+    res.writeHead(200, { 'Content-Type': 'application/pdf' });
+    return res.end('%PDF-1.4\n%%EOF\n');
+  }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(readFileSync(join(fixtures, 'article.html')));
 });
@@ -29,12 +46,12 @@ const errors = [];
 let failed = false;
 const check = (label, ok) => { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${label}`); failed ||= !ok; };
 
-async function open(id, page) {
+async function open(id, page, query = '') {
   const tab = await context.newPage();
   tab.on('pageerror', (e) => errors.push(`${page}: ${e.message}`));
   // Les 401/409 attendus apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
   tab.on('console', (m) => m.type() === 'error' && !/status of 40[019]/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
-  await tab.goto(`chrome-extension://${id}/${page}.html`);
+  await tab.goto(`chrome-extension://${id}/${page}.html${query}`);
   await tab.waitForLoadState('load');
   return tab;
 }
@@ -57,13 +74,15 @@ try {
   check('B-01 whiteboard sans jeton : message de connexion', await whiteboard.isVisible('#logged-out'));
 
   const popup = await open(id, 'popup');
-  check('B-02 CA-9 popup sans jeton : formulaire de connexion seul', await popup.isVisible('#login-form') && !(await popup.isVisible('#main-view')));
+  await shot(popup, 'popup-connexion');
+  check('B-02 CA-9 popup sans jeton : formulaire de connexion seul', await popup.isVisible('#login-form')
+    && !(await popup.isVisible('#register-form')) && !(await popup.isVisible('#main-view')));
 
   // Inscription puis connexion automatique.
   await popup.click('#show-register');
   await popup.fill('#register-first-name', 'Ana');
   await popup.fill('#register-last-name', 'Martin');
-  await popup.fill('#register-email', 'Ana@Exemple.fr');
+  await popup.fill('#register-email', email.replace('ana', 'Ana'));
   await popup.fill('#register-password', 'au-moins-8');
   await popup.click('#register-form button[type=submit]');
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
@@ -79,13 +98,13 @@ try {
   await popup.click('#show-register');
   await popup.fill('#register-first-name', 'Ana');
   await popup.fill('#register-last-name', 'Martin');
-  await popup.fill('#register-email', 'ana@exemple.fr');
+  await popup.fill('#register-email', email);
   await popup.fill('#register-password', 'au-moins-8');
   await popup.click('#register-form button[type=submit]');
   check('B-02 CA-11 409 → message dédié', await statusIs(popup, 'Un compte existe déjà avec cet email'));
 
   await popup.click('#show-login');
-  await popup.fill('#login-email', 'ana@exemple.fr');
+  await popup.fill('#login-email', email);
   await popup.fill('#login-password', 'mauvais-mdp');
   await popup.click('#login-form button[type=submit]');
   check('B-02 CA-11 401 → message dédié', await statusIs(popup, 'Email ou mot de passe incorrect'));
@@ -94,6 +113,54 @@ try {
   await popup.click('#login-form button[type=submit]');
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
   check('B-02 CA-9 connexion → actions de la page', await popup.isVisible('#logout'));
+
+  // B-04 : enregistrer la page article depuis le popup (onglet visé par ?tabId=…).
+  const category = await popup.evaluate(async () => {
+    const { token } = await chrome.storage.local.get('token');
+    const res = await fetch('http://localhost:3000/categories', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ name: `Bases de données ${Date.now()}` }),
+    });
+    return (await res.json()).category;
+  });
+  const articleTab = await context.newPage();
+  await articleTab.goto('http://localhost:8081/2026/index-postgresql#intro');
+  const tabId = await popup.evaluate(async () => (await chrome.tabs.query({ url: 'http://localhost/*' })).find((t) => t.url.includes(':8081/'))?.id);
+  const save = await open(id, 'popup', `?tabId=${tabId}`);
+  await save.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
+  check('B-04 popup : titre et type détectés', (await save.textContent('#page-title')) === 'Comprendre les index PostgreSQL'
+    && (await save.inputValue('#page-kind')) === 'article' && (await save.textContent('#page-domain')) === 'localhost');
+  check('B-04 popup : catégories proposées', (await save.locator('#page-category option').allTextContents()).includes(category.name));
+  await shot(save, 'popup-enregistrer');
+  await save.selectOption('#page-kind', 'documentation');
+  await save.selectOption('#page-category', String(category.id));
+  await save.click('#save');
+  await save.waitForSelector('#save-result:not([hidden])', { timeout: 5000 });
+  await shot(save, 'popup-enregistre');
+  const cardId = Number(await save.getAttribute('#open-card', 'data-card'));
+  check('B-04 popup CA-2 : « Enregistré » avec lien vers la carte', (await save.textContent('#save-message')) === 'Enregistré' && cardId > 0);
+  const saved = await save.evaluate(async (cid) => {
+    const { token } = await chrome.storage.local.get('token');
+    return (await (await fetch(`http://localhost:3000/cards/${cid}`, { headers: { Authorization: `Bearer ${token}` } })).json()).card;
+  }, cardId);
+  check('B-04 carte en base : URL sans fragment, type choisi, catégorie, contenu extrait',
+    saved.url === 'http://localhost:8081/2026/index-postgresql' && saved.kind === 'documentation'
+    && saved.category_id === category.id && saved.content.includes('Un index B-tree accélère'));
+
+  const again = await open(id, 'popup', `?tabId=${tabId}`);
+  await again.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
+  await again.click('#save');
+  await again.waitForSelector('#save-result:not([hidden])', { timeout: 5000 });
+  check('B-04 popup CA-3 : « Déjà enregistrée » avec la carte existante',
+    (await again.textContent('#save-message')) === 'Déjà enregistrée' && Number(await again.getAttribute('#open-card', 'data-card')) === cardId);
+
+  // Un PDF servi en local : URL lisible par l'extension, mais refusée avant toute injection.
+  const pdf = await context.newPage();
+  await pdf.goto('http://localhost:8081/rapport.pdf');
+  const blankId = await popup.evaluate(async () => (await chrome.tabs.query({ url: 'http://localhost/*' })).find((t) => t.url.endsWith('.pdf'))?.id);
+  const unsupported = await open(id, 'popup', `?tabId=${blankId}`);
+  check('B-04 popup CA-4 : page non prise en charge', await statusIs(unsupported, "Page non prise en charge : impossible d'en lire le contenu.")
+    && !(await unsupported.isVisible('#page-form')));
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
   await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));
@@ -122,7 +189,7 @@ try {
   check(`aucune erreur dans les pages${errors.length ? ` : ${errors.join(' | ')}` : ''}`, errors.length === 0);
 } finally {
   await context.close();
-  server.close();
+  server?.close();
   pages.close();
 }
 process.exit(failed ? 1 : 0);

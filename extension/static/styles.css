@@ -1,3 +1,5 @@
+/* L'attribut hidden doit toujours l'emporter, même sur un élément en display: flex. */
+[hidden] { display: none !important; }
 :root { font-family: system-ui, sans-serif; color: #1f2328; }
 body { margin: 1rem; }
 body.popup { width: 320px; }
@@ -15,3 +17,7 @@ h2 { font-size: 1rem; margin: 0 0 0.5rem; }
 .stack label { margin: 0.25rem 0 0; }
 .stack button { margin-top: 0.5rem; align-self: flex-start; }
 button:disabled { cursor: wait; opacity: 0.6; }
+select { width: 100%; padding: 0.3rem; }
+.page-title { font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+#page-domain { margin: 0; }
+#save-result { font-weight: 600; }
