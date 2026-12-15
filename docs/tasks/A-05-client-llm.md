@@ -35,6 +35,7 @@ Obtenir un résumé ou un cours au format attendu, même si un fournisseur gratu
 - **La réponse du LLM est une donnée non fiable** : validée avec les mêmes limites que les tables, pour qu'une réponse acceptée puisse toujours être écrite en base.
 - **Délimiteur protégé** : `<source` et `</source` dans une page deviennent `‹source`, pour que la page ne puisse pas sortir de son bloc et passer pour une consigne.
 - **Journaux** : fournisseur, modèle et raison (statut HTTP ou champ non conforme), jamais la clé, la page ou la réponse.
+- **Mistral remplacé par OpenRouter** depuis : voir [E-03](E-03-openrouter.md).
 - **Ordre Gemini lite, Mistral, Groq** et budget réduit à 20 000 caractères pour Groq (demande d'Annabelle, 15 décembre, à confirmer par Tom). Le budget est porté par le fournisseur : au relais, le prompt est reconstruit à la bonne taille.
 - **Schéma JSON strict envoyé au fournisseur** : Gemini lite ajoutait parfois un caractère parasite à la fin de son JSON (3 réponses sur 7). Avec le schéma, 8 réponses sur 8 sont conformes.
 - **Réponses en français**, même pour une page en anglais. La spec ne précisait pas la langue : à confirmer par le binôme.
@@ -43,8 +44,7 @@ Obtenir un résumé ou un cours au format attendu, même si un fournisseur gratu
 ## Reste à faire / validations à reprendre
 
 - [ ] Relecture par l'autre membre.
-- [ ] Chacun met `GEMINI_MODEL=gemini-flash-lite-latest` dans son `.env` (déjà fait chez Annabelle).
-- [ ] **E-03, Mistral** : activer l'offre gratuite « Experiment » sur console.mistral.ai, puis relancer `node scripts/test-llm-keys.mjs`.
+- [ ] Chacun met `GEMINI_MODEL=gemini-3.1-flash-lite` dans son `.env` (déjà fait chez Annabelle).
 
 ## Preuves de recette
 

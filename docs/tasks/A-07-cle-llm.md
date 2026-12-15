@@ -42,6 +42,7 @@ Limite connue : l'API appelle l'adresse `https://` choisie par l'utilisateur, y 
 
 ## Reste à faire / validations à reprendre
 
+- [ ] Fusionner `E-03-openrouter` d'abord : cette branche la contient.
 - [ ] Relecture par l'autre membre, critères CA-8 à CA-13 compris.
 - [ ] Tom vérifie que son `.env` contient une vraie `LLM_KEY_ENCRYPTION_KEY` (`openssl rand -base64 32`), sinon l'API refuse de démarrer.
 - [ ] À la fusion, avec l'accord du binôme : mettre à jour `docs/CURRENTS.md` (A-07 et la validation « Clé API d'un utilisateur »).
@@ -51,6 +52,7 @@ Limite connue : l'API appelle l'adresse `https://` choisie par l'utilisateur, y 
 Contrôle du 15 décembre 2026, macOS, Node 26, PostgreSQL 17 :
 
 - `npm test` : 237 tests passent ; `npm run typecheck` sans erreur.
+- Après récupération de `E-03-openrouter` : 242 tests passent, sous Node 26 et Node 22. Deux conflits réglés (`llm.ts`, `test/helpers/db.ts`) en gardant les deux apports ; le test CA-13 utilise `openrouter` à la place de `mistral`, sans changer la règle vérifiée.
 - Tests éprouvés : avec un IV fixe, sans vérification du tag, en suivant les redirections, en essayant le relais avant l'utilisateur ou en journalisant la clé, au moins un test échoue à chaque fois.
 - Vrai serveur (base de test) et vrai fournisseur : une clé Groq enregistrée comme clé personnelle produit un résumé avec `provider = "user"`. La clé est absente des journaux et du chiffré en base (IV de 12 octets, tag de 16).
 - En SQL direct, PostgreSQL refuse une adresse en `http://`, un IV ou un tag de mauvaise taille, un `key_last4` de 2 caractères et un modèle vide.

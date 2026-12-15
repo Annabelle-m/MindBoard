@@ -14,7 +14,7 @@ export interface ReceivedRequest {
   body: { model: string; messages: { role: string; content: string }[]; response_format?: unknown };
 }
 
-/** Démarre un faux serveur LLM local au format d'OpenAI. Chaque fournisseur a son chemin : /groq, /mistral… */
+/** Démarre un faux serveur LLM local au format d'OpenAI. Chaque fournisseur a son chemin : /groq, /openrouter… */
 export async function startFakeLlm() {
   const requests: ReceivedRequest[] = [];
   const replies: Partial<Record<Name, Reply>> = {};

@@ -93,7 +93,7 @@ Aucune. Le projet repart de zéro le 15 décembre : la base n'existe plus. Sa cr
 
 - [ ] Choisir qui prend la piste A et la piste B ; le noter dans le backlog et dans CURRENTS.md.
 - [ ] Relecture croisée : la piste B relit `api.md` et les specs de la piste A, la piste A relit `extraction.md`, `popup.md` et `whiteboard.md`.
-- [ ] E-03 : chacun crée ses clés Groq, Mistral et Gemini dans son `.env` et lance `node scripts/test-llm-keys.mjs` ; le pilote A note les quotas et compare les trois fournisseurs dans [config/llm.md](../config/llm.md).
+- [ ] E-03 : chacun crée ses clés Gemini, OpenRouter et Groq dans son `.env` et lance `node scripts/test-llm-keys.mjs` ; le pilote A note les quotas et compare les trois fournisseurs dans [config/llm.md](../config/llm.md).
 
 ## Preuves de recette
 

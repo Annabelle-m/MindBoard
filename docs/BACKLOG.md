@@ -95,7 +95,7 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 
 ### E-03 · Clés LLM et essai des fournisseurs (M, pilote A)
 
-- Chacun crée ses clés gratuites Groq, Mistral et Gemini dans son `.env` et les vérifie avec `node scripts/test-llm-keys.mjs`.
+- Chacun crée ses clés gratuites Gemini, OpenRouter et Groq dans son `.env` et les vérifie avec `node scripts/test-llm-keys.mjs`.
 - Le pilote compare les trois sur un long article (résumé puis cours) : qualité, temps de réponse, respect du JSON de D-06, nom exact du modèle Gemini. Résultats dans docs/config/llm.md.
 
 ## Lot 1 — Socle
@@ -171,7 +171,7 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 
 ### A-05 · Client LLM avec relais (M, dépend de A-01, D-06, E-03)
 
-- Un seul client au format d'API d'OpenAI. Ordre : clé de l'utilisateur si elle existe (A-07), puis Gemini, Mistral et Groq (ordre revu le 15 décembre après essais, voir [config/llm.md](config/llm.md)). Budget de contenu propre à chaque fournisseur : 40 000 caractères, 20 000 pour Groq.
+- Un seul client au format d'API d'OpenAI. Ordre : clé de l'utilisateur si elle existe (A-07), puis Gemini, OpenRouter et Groq (ordre revu le 15 décembre après essais, voir [config/llm.md](config/llm.md)). Budget de contenu propre à chaque fournisseur : 40 000 caractères, 20 000 pour Groq.
 - Passage au fournisseur suivant sur toute erreur HTTP, panne réseau, délai dépassé ou JSON non conforme. Si tous échouent, erreur dédiée (→ 503).
 - Le contenu des pages est délimité dans le prompt et présenté comme une donnée.
 - Tests avec un faux serveur LLM local, jamais de vrai appel.
