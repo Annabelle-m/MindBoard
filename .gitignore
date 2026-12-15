@@ -1,0 +1,13 @@
+# Secrets : seul .env.example est versionné
+.env
+.env.*
+!.env.example
+
+# Dépendances et fichiers générés
+node_modules/
+dist/
+coverage/
+*.log
+
+# Système
+.DS_Store
