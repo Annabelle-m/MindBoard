@@ -24,15 +24,31 @@ Obtenir un résumé ou un cours au format attendu, même si un fournisseur gratu
 
 | Critère | Test | État |
 | --- | --- | --- |
-| CA-2 à CA-5, CA-9, CA-18 à CA-21 | `api/test/llm.test.ts` | écrit |
-| CA-14 | `api/test/helpers/fake-llm.ts` ; `testConfig()` vide les vraies clés | écrit |
-| Configuration des fournisseurs | `api/test/config.test.ts` | écrit |
+| CA-2 à CA-5, CA-9, CA-18 à CA-21 | `api/test/llm.test.ts` | passe |
+| CA-14 | `api/test/helpers/fake-llm.ts` ; `testConfig()` vide les vraies clés | passe |
+| Configuration des fournisseurs | `api/test/config.test.ts` | passe |
 
 ## Notes et décisions
 
+- **Pas de bibliothèque OpenAI** : `fetch` suffit pour une seule route, commune aux trois fournisseurs.
+- **Toute erreur HTTP fait passer au suivant**, pas seulement 429 et 5xx. L'essai réel l'a montré : Mistral répond 402 et Groq 413, deux cas que la spec ne prévoyait pas.
+- **La réponse du LLM est une donnée non fiable** : validée avec les mêmes limites que les tables, pour qu'une réponse acceptée puisse toujours être écrite en base.
+- **Délimiteur protégé** : `<source` et `</source` dans une page deviennent `‹source`, pour que la page ne puisse pas sortir de son bloc et passer pour une consigne.
+- **Journaux** : fournisseur, modèle et raison (statut HTTP ou champ non conforme), jamais la clé, la page ou la réponse.
+- **Réponses en français**, même pour une page en anglais. La spec ne précisait pas la langue : à confirmer par le binôme.
+- **Attente maximale** : 30 s par fournisseur, donc environ 90 s si les trois ne répondent pas.
+
 ## Reste à faire / validations à reprendre
 
-- [ ] Développer jusqu'à ce que les tests passent.
 - [ ] Relecture par l'autre membre.
+- [ ] **À décider par le binôme : budget de contenu (CA-20).** Problème observé : 40 000 caractères dépassent la limite gratuite de Groq (413). Si Mistral et Gemini sont indisponibles, un long article donne un 503. Proposition : 20 000 caractères, taille essayée avec succès.
+- [ ] **E-03, Mistral** : activer l'offre gratuite « Experiment » sur console.mistral.ai, puis relancer `node scripts/test-llm-keys.mjs`.
+- [ ] **E-03, Gemini** : réessayer plus tard. Si `gemini-flash-latest` reste surchargé, essayer `GEMINI_MODEL=gemini-flash-lite-latest` dans le `.env`.
 
 ## Preuves de recette
+
+Contrôle du 15 décembre 2026 :
+
+- `npm test` : tous les tests passent, sous macOS avec Node 26 et sous Linux avec Node 22 après `npm ci` ; `npm run typecheck` sans erreur.
+- Tests éprouvés : sans la protection du délimiteur, sans la validation de la réponse ou sans la correction des emojis coupés, des tests échouent.
+- Relais avec de vrais fournisseurs, dans l'ordre inverse : Gemini en délai dépassé, Mistral en 402, puis Groq produit le résumé. Mesures détaillées dans [llm.md](../config/llm.md).

@@ -88,6 +88,14 @@ describe('relais entre fournisseurs', () => {
     expect(called()).toEqual(['groq', 'mistral', 'gemini']);
   });
 
+  it('CA-21 : le champ non conforme est nommé, sans sa valeur', async () => {
+    llm.replies.groq = { text: JSON.stringify({ title: 'REPONSE-DU-LLM', sections: [{ title: '', content: 'REPONSE-DU-LLM' }] }) };
+    llm.replies.mistral = good;
+    await run();
+    expect(JSON.stringify(logs)).toContain('sections.0.title : too_small');
+    expect(JSON.stringify(logs)).not.toContain('REPONSE-DU-LLM');
+  });
+
   it('CA-5 : aucun fournisseur configuré → 503', async () => {
     await expect(run({ providers: [] })).rejects.toMatchObject({ status: 503, code: 'LLM_UNAVAILABLE' });
   });
@@ -99,7 +107,7 @@ describe('relais entre fournisseurs', () => {
     await run({ sources: [{ ...source, content: 'CONTENU-PRIVE' }] });
     const output = JSON.stringify(logs);
     expect(logs).toHaveLength(2);
-    expect(output).toMatch(/groq.*429.*mistral/);
+    expect(output).toMatch(/groq.*429.*mistral.*JSON illisible/);
     expect(output).not.toMatch(/cle-secrete|CONTENU-PRIVE|REPONSE-DU-LLM/);
   });
 });

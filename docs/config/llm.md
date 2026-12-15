@@ -36,9 +36,9 @@ Les offres gratuites limitent le nombre de requêtes et de jetons par minute et 
 
 | Fournisseur | Limites relevées (date) |
 | --- | --- |
-| Groq | à relever en E-03 |
-| Mistral | à relever en E-03 |
-| Gemini | à relever en E-03 |
+| Groq | 8 000 jetons par minute, demande et réponse comprises ; 100 requêtes par période (en-têtes de réponse, 15 décembre) |
+| Mistral | inconnues : 402 tant qu'aucune offre n'est activée sur le compte (15 décembre) |
+| Gemini | non relevées ; modèle souvent surchargé (503) le 15 décembre |
 
 ## Vérifier ses clés
 
@@ -50,4 +50,15 @@ Le script lit le `.env`, envoie une courte demande à chaque fournisseur configu
 
 ## Résultats de l'essai E-03
 
-À compléter par le pilote : qualité, temps de réponse et respect du JSON pour un résumé puis un cours d'un long article, pour chacun des trois fournisseurs.
+Essais du 15 décembre 2026 (Annabelle), avec `api/src/llm.ts` et trois pages de la documentation PostgreSQL mises bout à bout (en anglais, 44 908 caractères) :
+
+| Fournisseur | Contenu envoyé | Résultat |
+| --- | --- | --- |
+| Groq, `openai/gpt-oss-120b` | 40 000 caractères | **refusé (413)** : 8 393 jetons demandés pour une limite de 8 000 par minute |
+| Groq, `openai/gpt-oss-120b` | 20 000 caractères | résumé en 2 s, cours en 3 à 4 s. 3 essais sur 4 conformes ; 1 réponse non conforme, cause inconnue |
+| Mistral, `mistral-small-latest` | — | 402 `You need a subscription to access this API` : clé valide, offre à activer |
+| Gemini, `gemini-flash-latest` | 40 000 caractères | 503 ou plus de 30 s : modèle surchargé |
+| Gemini, `gemini-flash-lite-latest` | 40 000 caractères | un cours conforme en 3 s, un résumé en 503 |
+| Gemini, `gemini-3.5-flash` | 40 000 caractères | un résumé conforme en 26 s, un cours au-delà de 30 s |
+
+Reste à comparer la qualité quand Mistral et Gemini répondront normalement.

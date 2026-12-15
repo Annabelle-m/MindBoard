@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import type { LlmProvider } from './llm.ts';
 
 const port = z.coerce.number().int().min(1).max(65535);
 
@@ -15,6 +16,9 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32),
 });
 
+/** Fournisseurs gratuits, dans l'ordre du relais (docs/config/llm.md). */
+const RELAY = ['groq', 'mistral', 'gemini'] as const;
+
 /** Charge le .env de la racine du dépôt. Les variables déjà définies gardent leur valeur. */
 export function loadRootEnv(): void {
   const path = fileURLToPath(new URL('../../.env', import.meta.url));
@@ -23,15 +27,30 @@ export function loadRootEnv(): void {
 
 /** Valide la configuration. L'erreur nomme les variables en cause, jamais leur valeur. */
 export function loadConfig(env: NodeJS.ProcessEnv) {
+  // Un fournisseur sans clé est ignoré. Avec une clé, son adresse et son modèle deviennent obligatoires.
+  const relay = RELAY.filter((name) => env[`${name.toUpperCase()}_API_KEY`]);
+  const providerSchema = z.object(Object.fromEntries(relay.flatMap((name) => [
+    [`${name.toUpperCase()}_BASE_URL`, z.url({ protocol: /^https?$/ })],
+    [`${name.toUpperCase()}_MODEL`, z.string().min(1)],
+  ])));
+
   const result = envSchema.safeParse(env);
-  if (!result.success) {
-    const names = [...new Set(result.error.issues.map((issue) => issue.path.join('.')))];
+  const providers = providerSchema.safeParse(env);
+  if (!result.success || !providers.success) {
+    const issues = [...(result.error?.issues ?? []), ...(providers.error?.issues ?? [])];
+    const names = [...new Set(issues.map((issue) => issue.path.join('.')))];
     throw new Error(`Configuration invalide. Variables absentes ou incorrectes dans .env : ${names.join(', ')}`);
   }
   const { data } = result;
   return {
     port: data.API_PORT,
     jwtSecret: data.JWT_SECRET,
+    llmProviders: relay.map((name): LlmProvider => ({
+      name,
+      baseUrl: env[`${name.toUpperCase()}_BASE_URL`]!,
+      model: env[`${name.toUpperCase()}_MODEL`]!,
+      apiKey: env[`${name.toUpperCase()}_API_KEY`]!,
+    })),
     database: {
       host: data.POSTGRES_HOST,
       port: data.POSTGRES_PORT,
