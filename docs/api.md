@@ -30,6 +30,8 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide |
 | 500 | `INTERNAL_ERROR` | erreur inattendue (journalisée côté serveur, message générique) |
 
+Pour un 400 `VALIDATION_ERROR` sur le corps, `details` contient une entrée par champ en cause : `{ "field", "issue" }`. Valeurs d'`issue` : `required` (champ absent), `unknown` (champ non prévu), `too_small`, `too_big`, `invalid_format`, `invalid_type`. `details` est absent si le corps n'est pas du JSON lisible.
+
 ## Santé
 
 ### `GET /health`

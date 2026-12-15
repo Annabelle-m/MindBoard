@@ -3,9 +3,9 @@ import { buildApp } from '../src/app.ts';
 import { createPool } from '../src/db.ts';
 import { asOwner, testConfig } from './helpers/db.ts';
 
-const { database } = testConfig();
+const { database, jwtSecret } = testConfig();
 const pool = createPool(database);
-const app = buildApp({ pool });
+const app = buildApp({ pool, jwtSecret });
 
 afterAll(async () => {
   await app.close();
@@ -26,7 +26,7 @@ describe('GET /health', () => {
 
   it('CA-3 : 503 quand la base est injoignable', async () => {
     const deadPool = createPool({ ...database, port: 1 });
-    const deadApp = buildApp({ pool: deadPool });
+    const deadApp = buildApp({ pool: deadPool, jwtSecret });
     const res = await deadApp.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(503);
     expect(res.json()).toEqual({ error: { code: 'DATABASE_UNAVAILABLE', message: expect.any(String) } });

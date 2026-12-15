@@ -1,6 +1,9 @@
 import pg from 'pg';
 import type { Config } from './config.ts';
 
+// Les identifiants (bigint) arrivent en texte par défaut : le contrat d'API les veut en nombres
+pg.types.setTypeParser(pg.types.builtins.INT8, Number);
+
 export function createPool(database: Config['database']): pg.Pool {
   const pool = new pg.Pool({ ...database, connectionTimeoutMillis: 3000 });
   // Sans écouteur, une connexion inactive coupée par PostgreSQL arrêterait tout le processus.

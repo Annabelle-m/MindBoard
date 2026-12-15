@@ -16,6 +16,8 @@ L'utilisateur crée un compte (prénom, nom, email, mot de passe) puis se connec
 - **CA-6** Email inconnu et mauvais mot de passe → même réponse 401 `UNAUTHORIZED` (même code, même message).
 - **CA-7** Route protégée sans jeton, avec un jeton mal signé ou avec un jeton expiré → 401.
 - **CA-8** `GET /me` avec un jeton valide → l'utilisateur du jeton.
+- **CA-12** Jeton valide d'un compte qui n'existe plus (base recréée, par exemple) → 401.
+- **CA-13** `JWT_SECRET` absent ou de moins de 32 caractères → l'API refuse de démarrer.
 - **CA-9** (extension) Sans jeton, le popup affiche les formulaires de connexion et d'inscription ; après une connexion réussie, il affiche les actions de la page.
 - **CA-10** (extension) Une réponse 401 sur n'importe quelle route efface le jeton et ramène à l'écran de connexion.
 - **CA-11** (extension) Messages clairs pour 400 (champ en cause), 401 (« Email ou mot de passe incorrect ») et 409 (« Un compte existe déjà avec cet email »).
