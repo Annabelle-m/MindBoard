@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import { articleRow, relativeDay } from '../src/lib/article-row';
 import {
-  filterArticles, listArticles, pendingArticles, pickFavorites, recentArticles, type Article, type LibraryFilter,
+  filterArticles, groupByCategory, listArticles, pendingArticles, pickFavorites, recentArticles, type Article, type LibraryFilter,
 } from '../src/lib/articles';
 import type { Category } from '../src/lib/board';
 import { categoryIcon } from '../src/lib/icons';
@@ -109,6 +109,26 @@ describe('CA-7 : recherche, filtres et tri', () => {
   it('ne modifie pas la liste reçue', () => {
     find({ sort: 'title' });
     expect(ids(articles)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('CA-21 : articles groupés par catégorie', () => {
+  const categories = [category(7, 'Bases'), category(8, 'Vide'), category(9, 'Web')];
+  const articles = [article(5, { category_id: 9 }), article(4), article(3, { category_id: 7 }), article(2, { category_id: 9 })];
+  const summary = (showEmpty: boolean, list = articles) =>
+    groupByCategory(list, categories, showEmpty).map((group) => [group.category?.name ?? null, ids(group.articles)]);
+
+  it('ordre des catégories et des articles gardé, « Sans catégorie » à la fin', () => {
+    expect(summary(true)).toEqual([['Bases', [3]], ['Vide', []], ['Web', [5, 2]], [null, [4]]]);
+  });
+  it('avec un filtre, seulement les encarts qui ont un résultat', () => {
+    expect(summary(false)).toEqual([['Bases', [3]], ['Web', [5, 2]], [null, [4]]]);
+  });
+  it('pas d’encart « Sans catégorie » vide', () => {
+    expect(summary(true, [article(3, { category_id: 7 })])).toEqual([['Bases', [3]], ['Vide', []], ['Web', []]]);
+  });
+  it('un article d’une catégorie inconnue n’est pas perdu', () => {
+    expect(summary(false, [article(1, { category_id: 99 })])).toEqual([[null, [1]]]);
   });
 });
 

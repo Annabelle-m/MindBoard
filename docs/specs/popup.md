@@ -12,7 +12,7 @@ Le popup agit sur la page courante.
 
 ## Critères d'acceptation
 
-- **CA-1** Sans jeton, seuls les formulaires sont affichés.
+- **CA-1** Sans jeton, seuls les formulaires sont affichés, sans accès aux options.
 - **CA-2** « Enregistrer » sur une page nouvelle → message « Enregistré » et lien vers la carte.
 - **CA-3** Page déjà enregistrée (409) → « Déjà enregistrée » avec lien vers la carte existante.
 - **CA-4** Domaine bloqué (422) → message dédié ; page non prise en charge → message dédié, affiché comme une information et non une erreur, avec la consigne d'ouvrir une page web ; API injoignable → « Serveur injoignable, vérifiez l'URL de l'API dans les options ».

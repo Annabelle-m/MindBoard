@@ -122,6 +122,8 @@ try {
   check('B-02 CA-9 popup sans jeton : formulaire de connexion seul', await popup.isVisible('#login-form')
     && !(await popup.isVisible('#register-form')) && !(await popup.isVisible('#main-view')));
 
+  check('popup CA-1 : pas d\'accès aux options sur l\'écran de connexion', !(await popup.isVisible('.open-options')));
+
   // B-13 CA-20 : bouton œil du mot de passe, connexion puis inscription
   const eyeWorks = async (tab, selector) => {
     const type = () => tab.$eval(selector, (e) => e.type);
@@ -173,6 +175,7 @@ try {
   await popup.click('#login-form button[type=submit]');
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
   check('B-02 CA-9 connexion → actions de la page', await popup.isVisible('#logout'));
+  check('popup : options accessibles une fois connecté', await popup.isVisible('.open-options'));
 
   // B-04 : enregistrer la page article depuis le popup (onglet visé par ?tabId=…).
   const category = await popup.evaluate(async () => {
@@ -673,6 +676,39 @@ try {
 
   await home.goto(`chrome-extension://${id}/library.html`); // sans la recherche « ete », qui cacherait le nouvel article
   await home.waitForSelector('#articles .article-row', { timeout: 5000 });
+
+  // Vue par catégorie : un encart par catégorie, puis « Sans catégorie » ; renommage au crayon.
+  await home.click('#view-grid');
+  const panels = () => home.$$eval('#articles .library-panel', (els) => els.map((el) =>
+    [el.querySelector('h2').textContent, ...[...el.querySelectorAll('.article-row')].map((row) => Number(row.dataset.id))]));
+  const columns = await home.$eval('#articles', (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  check('CA-21 bibliothèque : 3 colonnes, un encart par catégorie avec tous ses articles, puis « Sans catégorie »', columns === 3
+    && JSON.stringify(await panels()) === JSON.stringify([['Alpha'], ['Bêta'], ['Delta'], ['Gamma', own[2].id, own[1].id], ['Sans catégorie', own[4].id, own[3].id]]));
+  await shot(home, 'bibliotheque', { width: 1440, height: 900 });
+  await home.fill('#search', 'ete');
+  check('CA-21 avec une recherche : seulement les encarts qui ont un résultat', JSON.stringify(await panels()) === JSON.stringify([['Sans catégorie', own[3].id]]));
+  await home.fill('#search', '');
+  const alpha = `#articles .library-panel[data-category="${cats[0].id}"]`;
+  const alphaName = async () => (await apiCall(popup, 'GET', '/categories')).body.categories.find((c) => c.id === cats[0].id).name;
+  await home.click(`${alpha} .rename`);
+  await home.fill(`${alpha} input`, 'Gamma');
+  await home.press(`${alpha} input`, 'Enter');
+  const renameRefused = (await statusIs(home, 'Une catégorie porte déjà ce nom.')) && (await home.isVisible(`${alpha} input`));
+  await shot(home, 'bibliotheque-renommer', { width: 1440, height: 900 });
+  await home.press(`${alpha} input`, 'Escape');
+  const renameCancelled = (await home.textContent(`${alpha} h2`)) === 'Alpha' && (await alphaName()) === 'Alpha';
+  await home.click(`${alpha} .rename`);
+  await home.fill(`${alpha} input`, 'Zêta');
+  await home.press(`${alpha} input`, 'Enter');
+  await home.waitForSelector(`${alpha} h2:has-text("Zêta")`, { timeout: 5000 });
+  check('CA-22 crayon : nom déjà pris signalé, Échap annule, Entrée renomme l\'encart, la base et le filtre', renameRefused && renameCancelled
+    && (await alphaName()) === 'Zêta' && (await home.locator('#filter-category option').allTextContents()).includes('Zêta')
+    && (await panels())[3][0] === 'Zêta' && (await home.locator('.library-panel:not([data-category]) .rename').count()) === 0);
+  await home.click(`${alpha} .rename`);
+  await home.fill(`${alpha} input`, 'Alpha');
+  await home.click(`${alpha} button[type=submit]`);
+  await home.waitForSelector(`${alpha} h2:has-text("Alpha")`, { timeout: 5000 });
+  await home.setViewportSize({ width: 1280, height: 720 });
   // Ajout par adresse : localhost est déjà autorisé, donc sans question du navigateur.
   const tabsBefore = context.pages().length;
   await home.click('.add-article');

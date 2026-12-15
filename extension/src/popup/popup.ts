@@ -47,6 +47,7 @@ function showUser(user: User): void {
 async function render(token: string | null): Promise<void> {
   loginView.hidden = token !== null;
   mainView.hidden = token === null;
+  $('options-link').hidden = token === null; // écran de connexion : seulement les formulaires (popup CA-1)
   if (token === null) {
     // Retour aux formulaires : toujours sur la connexion, même après une inscription.
     loginForm.hidden = false;

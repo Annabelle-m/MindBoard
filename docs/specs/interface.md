@@ -7,7 +7,7 @@
 Toutes les pages de l'extension suivent le design : mêmes couleurs, mêmes composants, et une navigation latérale commune : Accueil, Bibliothèque et Whiteboard en haut ; en bas, Paramètres juste au-dessus du compte, puis « Déconnexion ».
 
 - **Accueil** (`home.html`) : salutation, recherche, **fil d'attente** (cartes sans résumé ni cours) et trois catégories favorites.
-- **Bibliothèque** (`library.html`) : toutes les cartes en liste, avec recherche, filtres et tri.
+- **Bibliothèque** (`library.html`) : toutes les cartes rangées dans un encart par catégorie, sur 3 colonnes, ou en liste ; recherche, filtres et tri.
 - **Paramètres** (`options.html`) : adresse de l'API, catégories et clé LLM, avec une navigation interne.
 - **Mon profil** (`profile.html`) : informations du compte, qu'on peut modifier, changement de mot de passe et suppression du compte.
 
@@ -43,7 +43,9 @@ Routes : `/me`, `/cards`, `/categories` et `/generations`, dont `PATCH /me` et `
 - **CA-9** Supprimer depuis la bibliothèque demande une confirmation ; la ligne disparaît sans rechargement.
 - **CA-10** Messages distincts : chargement, aucune carte, aucun résultat, erreur de l'API. Une panne du serveur n'est pas présentée comme une session expirée.
 - **CA-12** « Ajouter un article » : l'utilisateur saisit une adresse (`https://` ajouté si besoin). Le navigateur demande l'accès à ce site, la page est ouverte en arrière-plan, lue, enregistrée, puis son onglet est fermé et l'accès rendu, même en cas d'échec. Refus, page illisible, site bloqué et doublon ont chacun leur message.
-- **CA-13** La bibliothèque s'affiche en liste ou en grille ; le choix est conservé.
+- **CA-13** La bibliothèque s'affiche par catégorie (par défaut) ou en liste ; le choix est conservé.
+- **CA-21** Vue par catégorie : 3 colonnes (2 puis 1 sur une petite fenêtre), un encart par catégorie dans l'ordre alphabétique, avec son nom, son nombre d'articles et **tous** ses articles, puis « Sans catégorie ». Sans recherche ni filtre, une catégorie vide garde son encart ; sinon, seuls les encarts qui ont un résultat s'affichent.
+- **CA-22** Le crayon d'un encart remplace le nom par un champ : Entrée ou ✓ enregistre, Échap ou ✕ annule. Nom déjà pris ou invalide → message, le champ reste ouvert. Succès → encart et filtre à jour sans rechargement. « Sans catégorie » n'a pas de crayon.
 - **CA-14** Paramètres : créer, renommer, recolorer et supprimer une catégorie, avec confirmation avant la suppression.
 - **CA-15** Mon profil affiche le prénom, le nom, l'email et la date d'inscription du compte connecté, dans des champs préremplis.
 - **CA-16** « Enregistrer les modifications » n'envoie que les champs modifiés. Changer l'email fait apparaître « Mot de passe actuel », obligatoire ; remettre l'email d'origine le masque. Succès : message « Modifications enregistrées. », champs et navigation à jour (le nouveau nom apparaît dans le compte). « Annuler » remet les valeurs du compte.
