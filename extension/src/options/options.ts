@@ -6,11 +6,13 @@ import { api, ApiError } from '../lib/api';
 import { formatDate } from '../lib/generations';
 import { deleteLlmKey, getLlmKey, llmKeyErrorMessage, maskedKey, saveLlmKey, type LlmKey } from '../lib/llm-key';
 import { closeMenusOnOutsideClick } from '../lib/article-row';
+import { mountPasswordToggles } from '../lib/password-field';
 import { mountShell } from '../lib/shell';
 import { showCategories } from './categories';
 import { getApiUrl, getToken, normalizeApiUrl, onTokenChange, originPattern, setApiUrl, InvalidApiUrlError } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+mountPasswordToggles();
 const form = $<HTMLFormElement>('api-form');
 const input = $<HTMLInputElement>('api-url');
 const status = $('status');

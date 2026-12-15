@@ -7,17 +7,25 @@ import { $, el, link, say } from './dom';
 import { fillIcons, icon, type IconName } from './icons';
 import { getToken, onTokenChange } from './storage';
 
-const PAGES: { href: string; label: string; icon: IconName }[] = [
+type Page = { href: string; label: string; icon: IconName };
+const PAGES: Page[] = [
   { href: 'home.html', label: 'Accueil', icon: 'home' },
   { href: 'library.html', label: 'Bibliothèque', icon: 'bookmark' },
   { href: 'whiteboard.html', label: 'Whiteboard', icon: 'board' },
-  { href: 'options.html', label: 'Paramètres', icon: 'settings' },
 ];
+// En bas, juste au-dessus du compte. Visible sans session : la page contient l'adresse de l'API.
+const SETTINGS: Page = { href: 'options.html', label: 'Paramètres', icon: 'settings' };
+
+const USER_UPDATED = 'mindboard:user-updated';
+/** À appeler quand le compte change (profil modifié) : la navigation affiche le nouveau nom. */
+export function announceUserUpdated(user: User): void {
+  window.dispatchEvent(new CustomEvent(USER_UPDATED, { detail: user }));
+}
 
 const isCurrent = (href: string) => location.pathname.endsWith(`/${href}`);
 export const initials = (user: User) => (user.first_name.charAt(0) + user.last_name.charAt(0)).toUpperCase();
 
-function navLink({ href, label, icon: name }: (typeof PAGES)[number]): HTMLElement {
+function navLink({ href, label, icon: name }: Page): HTMLElement {
   const a = link(href, 'nav-item', icon(name), el('span', 'label', label));
   a.title = label; // seul repère visible quand la navigation est réduite à ses icônes
   if (isCurrent(href)) a.setAttribute('aria-current', 'page');
@@ -46,10 +54,12 @@ function accountBlock(user: User): HTMLElement[] {
 export async function mountShell(onSession: (user: User | null) => void = () => {}): Promise<void> {
   fillIcons();
   mountAddArticle();
-  const account = el('div', 'nav-account');
+  const session = el('div', 'nav-session'); // compte et déconnexion, seulement avec une session
   $('app-nav').replaceChildren(
     link('home.html', 'brand', icon('logo'), el('span', 'label', 'MindBoard')),
-    el('ul', 'nav-list', ...PAGES.map(navLink)), account);
+    el('ul', 'nav-list', ...PAGES.map(navLink)),
+    el('div', 'nav-account', el('ul', 'nav-list nav-settings', navLink(SETTINGS)), session));
+  window.addEventListener(USER_UPDATED, (event) => session.replaceChildren(...accountBlock((event as CustomEvent<User>).detail)));
 
   const render = async (token: string | null) => {
     let user: User | null = null;
@@ -60,7 +70,7 @@ export async function mountShell(onSession: (user: User | null) => void = () => 
       if (!(e instanceof ApiError && e.status === 401)) return say(boardErrorMessage(e));
     }
     if (token !== (await getToken())) return; // connexion ou déconnexion entre-temps : un autre appel s'en charge
-    account.replaceChildren(...(user ? accountBlock(user) : []));
+    session.replaceChildren(...(user ? accountBlock(user) : []));
     onSession(user);
   };
   onTokenChange((token) => void render(token));

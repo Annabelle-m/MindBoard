@@ -73,6 +73,11 @@ export async function getFavoriteIds(userId: number): Promise<number[]> {
   return ((await chrome.storage.local.get(key))[key] as number[] | undefined) ?? [];
 }
 
+/** Efface les réglages d'affichage d'un compte supprimé. */
+export async function clearAccountData(userId: number): Promise<void> {
+  await chrome.storage.local.remove(favoritesKey(userId));
+}
+
 export async function setFavoriteIds(userId: number, categoryIds: number[]): Promise<void> {
   await chrome.storage.local.set({ [favoritesKey(userId)]: categoryIds });
 }

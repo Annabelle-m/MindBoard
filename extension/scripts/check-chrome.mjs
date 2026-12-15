@@ -64,8 +64,8 @@ const check = (label, ok) => { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${label}`);
 async function open(id, page, query = '') {
   const tab = await context.newPage();
   tab.on('pageerror', (e) => errors.push(`${page}: ${e.message}`));
-  // Les 401, 404, 409 et 503 attendus, et le serveur volontairement injoignable (B-06), apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
-  tab.on('console', (m) => m.type() === 'error' && !/status of (40[0149]|503)|ERR_CONNECTION_REFUSED/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
+  // Les 401, 403, 404, 409 et 503 attendus, et le serveur volontairement injoignable (B-06), apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
+  tab.on('console', (m) => m.type() === 'error' && !/status of (40[01349]|503)|ERR_CONNECTION_REFUSED/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
   await tab.goto(`chrome-extension://${id}/${page}.html${query}`);
   await tab.waitForLoadState('load');
   return tab;
@@ -122,8 +122,24 @@ try {
   check('B-02 CA-9 popup sans jeton : formulaire de connexion seul', await popup.isVisible('#login-form')
     && !(await popup.isVisible('#register-form')) && !(await popup.isVisible('#main-view')));
 
+  // B-13 CA-20 : bouton œil du mot de passe, connexion puis inscription
+  const eyeWorks = async (tab, selector) => {
+    const type = () => tab.$eval(selector, (e) => e.type);
+    const eye = tab.locator(`${selector} ~ .toggle-password`);
+    const hiddenFirst = (await type()) === 'password' && (await eye.getAttribute('aria-label')) === 'Afficher le mot de passe';
+    await tab.fill(selector, 'visible-1234');
+    await eye.click();
+    const shown = (await type()) === 'text' && (await tab.inputValue(selector)) === 'visible-1234'
+      && (await eye.getAttribute('aria-label')) === 'Masquer le mot de passe' && (await eye.getAttribute('aria-pressed')) === 'true';
+    await eye.click();
+    const hiddenAgain = (await type()) === 'password' && (await eye.getAttribute('aria-pressed')) === 'false';
+    await tab.fill(selector, '');
+    return hiddenFirst && shown && hiddenAgain;
+  };
+  check('B-13 CA-20 popup : œil sur le mot de passe de connexion', await eyeWorks(popup, '#login-password'));
   // Inscription puis connexion automatique.
   await popup.click('#show-register');
+  check('B-13 CA-20 popup : œil sur le mot de passe d\'inscription', await eyeWorks(popup, '#register-password'));
   await popup.fill('#register-first-name', 'Ana');
   await popup.fill('#register-last-name', 'Martin');
   await popup.fill('#register-email', email.replace('ana', 'Ana'));
@@ -455,6 +471,7 @@ try {
   await options.waitForFunction(() => document.getElementById('llm-current').textContent !== '', null, { timeout: 5000 });
   check('B-11 connecté, sans clé : formulaire et « Aucune clé »', (await current()).startsWith('Aucune clé enregistrée')
     && (await options.isHidden('#llm-delete')) && (await options.isHidden('#llm-logged-out')));
+  check('B-13 CA-20 paramètres : œil sur la clé d\'API', await eyeWorks(options, '#llm-api-key'));
   // URL en http:// : le champ type=url l'accepte, l'API la refuse.
   await options.fill('#llm-url', 'http://api.exemple.fr/v1');
   await options.fill('#llm-model', 'modele-test');
@@ -650,8 +667,103 @@ try {
 
   const profile = await open(id, 'profile');
   await profile.waitForSelector('#content:not([hidden])', { timeout: 5000 });
-  check('B-12 CA-15 profil : prénom, nom et email du compte', (await profile.textContent('#profile-first-name')) === 'Zoé'
-    && (await profile.textContent('#profile-last-name')) === 'Petit' && (await profile.textContent('#profile-email')).startsWith('zoe.'));
+  check('B-12 CA-15 profil : prénom, nom et email du compte dans des champs préremplis', (await profile.inputValue('#profile-first-name')) === 'Zoé'
+    && (await profile.inputValue('#profile-last-name')) === 'Petit' && (await profile.inputValue('#profile-email')).startsWith('zoe.')
+    && (await profile.textContent('#profile-since')) !== '');
+
+  // B-13 : navigation, modification du profil, mot de passe, suppression du compte
+  const nav = await profile.evaluate(() => {
+    const top = (s) => document.querySelector(s).getBoundingClientRect();
+    return { whiteboardBottom: top('#app-nav > .nav-list li:last-child').bottom, settingsTop: top('.nav-settings a').top, settingsBottom: top('.nav-settings a').bottom, accountTop: top('.account').top };
+  });
+  check('B-13 CA-1 navigation : Paramètres sous Whiteboard et juste au-dessus du compte',
+    nav.whiteboardBottom <= nav.settingsTop && nav.settingsBottom <= nav.accountTop && nav.accountTop - nav.settingsBottom < 40);
+  const say = (selector, text, timeout = 5000) => profile.waitForFunction(([s, t]) => document.querySelector(s)?.textContent === t, [selector, text], { timeout }).then(() => true, () => false);
+  const me = async () => (await apiCall(popup, 'GET', '/me')).body.user;
+  const navName = () => profile.textContent('#app-nav .account strong');
+  const zoeEmail = await profile.inputValue('#profile-email');
+
+  await profile.click('#profile-form button[type=submit]');
+  check('B-13 CA-16 profil sans modification : rien n\'est envoyé', await say('#profile-status', 'Aucune modification à enregistrer.'));
+  await profile.fill('#profile-first-name', 'Zoélie');
+  await profile.click('#profile-form button[type=submit]');
+  check('B-13 CA-16 prénom modifié : message, API et navigation à jour, sans mot de passe',
+    await say('#profile-status', 'Modifications enregistrées.') && (await me()).first_name === 'Zoélie' && (await navName()) === 'Zoélie Petit');
+  await profile.fill('#profile-first-name', 'Autre');
+  await profile.fill('#profile-email', 'autre@exemple.fr');
+  const rowShown = await profile.isVisible('#profile-password-row');
+  await profile.click('#profile-cancel');
+  check('B-13 CA-16 changer l\'email demande le mot de passe ; Annuler remet les valeurs du compte',
+    rowShown && (await profile.isHidden('#profile-password-row')) && (await profile.inputValue('#profile-first-name')) === 'Zoélie'
+    && (await profile.inputValue('#profile-email')) === zoeEmail);
+  const newEmail = zoeEmail.replace('zoe.', 'zoe.nouveau.');
+  await profile.fill('#profile-email', newEmail);
+  await profile.fill('#profile-current-password', 'faux-mot-de-passe');
+  await profile.click('#profile-form button[type=submit]');
+  const stillLogged = (await popup.evaluate(() => chrome.storage.local.get('token'))).token !== undefined;
+  check('B-13 CA-17 mot de passe faux : message sous le formulaire, toujours connecté, email inchangé',
+    await say('#profile-status', 'Mot de passe actuel incorrect') && stillLogged && (await me()).email === zoeEmail);
+  await profile.fill('#profile-current-password', 'au-moins-8');
+  await profile.click('#profile-form button[type=submit]');
+  check('B-13 CA-16 email modifié avec le bon mot de passe', await say('#profile-status', 'Modifications enregistrées.')
+    && (await me()).email === newEmail && (await profile.isHidden('#profile-password-row')) && (await profile.inputValue('#profile-current-password')) === '');
+  await profile.fill('#profile-email', 'ana@');
+  await profile.evaluate(() => document.getElementById('profile-form').noValidate = true);
+  await profile.fill('#profile-current-password', 'au-moins-8');
+  await profile.click('#profile-form button[type=submit]');
+  check('B-13 CA-17 email invalide : « Champs à corriger : email »', await say('#profile-status', 'Champs à corriger : email') && (await me()).email === newEmail);
+  await profile.click('#profile-cancel');
+
+  check('B-13 CA-20 profil : œil sur le mot de passe actuel', await eyeWorks(profile, '#password-current'));
+  await profile.fill('#password-current', 'au-moins-8');
+  await profile.fill('#password-new', 'nouveau-mot-2');
+  await profile.fill('#password-confirm', 'autre-mot-de-passe');
+  await profile.click('#password-form button[type=submit]');
+  const loginWith = (password) => popup.evaluate(async ([email, password]) => (await fetch('http://localhost:3000/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) })).status, [newEmail, password]);
+  check('B-13 CA-18 confirmation différente : refusée avant tout envoi, ancien mot de passe valable',
+    await say('#password-status', 'La confirmation ne correspond pas au nouveau mot de passe') && (await loginWith('au-moins-8')) === 200);
+  await profile.fill('#password-confirm', 'nouveau-mot-2');
+  await profile.click('#password-form button[type=submit]');
+  check('B-13 CA-18 mot de passe changé : message, champs vidés, nouveau valable, ancien refusé',
+    await say('#password-status', 'Mot de passe modifié.') && (await profile.inputValue('#password-new')) === ''
+    && (await loginWith('nouveau-mot-2')) === 200 && (await loginWith('au-moins-8')) === 401);
+
+  // Suppression : un compte jetable, pour garder celui des étapes suivantes
+  const zoeToken = (await popup.evaluate(() => chrome.storage.local.get('token'))).token;
+  const jules = await popup.evaluate(async () => {
+    const post = (path, body) => fetch(`http://localhost:3000${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+    const email = `jules.${Date.now()}@exemple.fr`;
+    await post('/auth/register', { first_name: 'Jules', last_name: 'Jetable', email, password: 'au-moins-8' });
+    const { token } = await post('/auth/login', { email, password: 'au-moins-8' });
+    await chrome.storage.local.set({ token, apiUrl: 'http://localhost:3000' });
+    return { email };
+  });
+  await apiCall(popup, 'POST', '/cards', { url: 'http://localhost:8081/jetable', title: 'Jetable', kind: 'article', content: 'Texte' });
+  const doomed = await open(id, 'profile');
+  await doomed.waitForSelector('#content:not([hidden])', { timeout: 5000 });
+  const doomedSay = (text) => doomed.waitForFunction((t) => document.getElementById('delete-status')?.textContent === t, text, { timeout: 5000 }).then(() => true, () => false);
+  const startHidden = await doomed.isHidden('#delete-form');
+  await doomed.click('#delete-open');
+  await doomed.fill('#delete-password', 'faux-mot-de-passe');
+  await doomed.click('#delete-form button[type=submit]');
+  const refused = await doomedSay('Mot de passe actuel incorrect') && (await apiCall(popup, 'GET', '/me')).status === 200;
+  await doomed.click('#delete-cancel');
+  check('B-13 CA-19 suppression : confirmation demandée, mot de passe faux refusé, Annuler referme',
+    startHidden && refused && (await doomed.isHidden('#delete-form')) && (await doomed.isVisible('#delete-open')) && (await doomed.inputValue('#delete-password')) === '');
+  await doomed.click('#delete-open');
+  check('B-13 CA-20 suppression : œil sur le mot de passe', await eyeWorks(doomed, '#delete-password'));
+  await doomed.fill('#delete-password', 'au-moins-8');
+  await doomed.click('#delete-form button[type=submit]');
+  await doomed.waitForSelector('#logged-out:not([hidden])', { timeout: 5000 });
+  const afterToken = (await popup.evaluate(() => chrome.storage.local.get('token'))).token;
+  const loginAgain = await popup.evaluate(async (email) => (await fetch('http://localhost:3000/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'au-moins-8' }) })).status, jules.email);
+  check('B-13 CA-19 compte supprimé : message, jeton effacé, connexion impossible',
+    (await doomed.textContent('#logged-out')).startsWith('Votre compte a été supprimé') && afterToken === undefined && loginAgain === 401 && (await doomed.isHidden('#content')));
+  await popup.evaluate((t) => chrome.storage.local.set({ token: t }), zoeToken);
+  await profile.reload();
+  await profile.waitForSelector('#content:not([hidden])', { timeout: 5000 });
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
   await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));

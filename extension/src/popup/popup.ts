@@ -6,10 +6,12 @@ import type { Extracted, Kind } from '../lib/page-support';
 import { extractTab } from '../lib/extract-tab';
 import type { GenerateRequest, GenerateResponse, GenerationKind } from '../lib/generate';
 import { fillIcons } from '../lib/icons';
+import { mountPasswordToggles } from '../lib/password-field';
 import { cardLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
 import { getToken, onTokenChange } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+mountPasswordToggles();
 const loginView = $('login-view');
 const mainView = $('main-view');
 const loginForm = $<HTMLFormElement>('login-form');

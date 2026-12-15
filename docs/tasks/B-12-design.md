@@ -37,7 +37,7 @@ Donner la même apparence à toutes les pages de l'extension, et retrouver ses a
 - **Génération depuis l'accueil** : elle tourne dans la page. Si on ferme l'onglet, l'API termine et enregistre le résultat, mais le message n'est pas affiché.
 - **Refait d'après les maquettes** (15 décembre) : la première version ne suivait que le texte du design et ne convenait pas à Annabelle.
 - **« Ajouter un article »** : la page est ouverte dans un onglet en arrière-plan, pour être lue comme depuis le popup. L'accès au site est demandé à ce moment-là, puis rendu : l'extension ne garde aucun accès permanent.
-- **Profil en lecture seule** : le modifier demande une route `PATCH /me` et le droit `UPDATE` sur `users`, que la recette vérifie justement comme interdit.
+- **Profil en lecture seule** : remplacé par la modification du profil dans [B-13](B-13-profil.md) (route `PATCH /me` et droits dans [A-08](A-08-profil.md)).
 - **Miniatures dessinées**, sans image distante : charger l'image d'un site lui signalerait chaque ouverture de la bibliothèque.
 - **Fausse API** : elle réattribuait le numéro d'une carte supprimée ; ses numéros ne sont plus réutilisés.
 - **Couleurs légèrement assombries** : deux couples des maquettes étaient trop peu contrastés (voir la spec).
@@ -46,7 +46,7 @@ Donner la même apparence à toutes les pages de l'extension, et retrouver ses a
 Améliorations proposées au backlog :
 
 - **État des cartes dans `GET /cards`** : l'API ne dit pas quelles cartes ont un résumé ou un cours. L'extension envoie donc une requête par carte, ce qui ralentira avec plusieurs centaines de cartes. Une jointure SQL côté API réglerait la question.
-- **Modification du profil** : route `PATCH /me`, droit `UPDATE` limité à `first_name`, `last_name` et `email`, spec auth et recette à adapter.
+- **Modification du profil** : faite, voir [B-13](B-13-profil.md) et [A-08](A-08-profil.md).
 - **Flashcards et révisions, Notion, notifications** : présentes sur les maquettes, sans rien côté API aujourd'hui.
 
 ## Reste à faire / validations à reprendre

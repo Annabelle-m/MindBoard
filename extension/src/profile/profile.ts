@@ -1,14 +1,146 @@
-// Mon profil (B-12, CA-15) : informations du compte, en lecture seule.
+// Mon profil (B-12 CA-15, B-13 CA-16 à CA-19) : informations modifiables, mot de passe, suppression du compte.
+import type { User } from '../lib/auth';
 import { $ } from '../lib/dom';
-import { initials, mountShell } from '../lib/shell';
+import { mountPasswordToggles } from '../lib/password-field';
+import { changePassword, deleteAccount, profileErrorMessage, updateProfile } from '../lib/profile';
+import { announceUserUpdated, initials, mountShell } from '../lib/shell';
+
+mountPasswordToggles();
+const input = (id: string) => $<HTMLInputElement>(id);
+const profileForm = $<HTMLFormElement>('profile-form');
+const passwordForm = $<HTMLFormElement>('password-form');
+const deleteForm = $<HTMLFormElement>('delete-form');
+const passwordRow = $('profile-password-row');
+const currentPassword = input('profile-current-password');
+
+let current: User | null = null;
+let deleted = false;
+
+type Kind = 'ok' | 'error' | 'muted';
+function say(id: string, message = '', kind: Kind = 'error'): void {
+  const element = $(id);
+  element.textContent = message; // textContent : jamais de HTML venant de l'API
+  element.className = kind;
+}
+
+/** Désactive les boutons du formulaire pendant l'appel : un double clic n'envoie rien de plus. */
+async function busy(form: HTMLFormElement, run: () => Promise<void>): Promise<void> {
+  const buttons = form.querySelectorAll('button');
+  buttons.forEach((b) => (b.disabled = true));
+  try {
+    await run();
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+  }
+}
+
+const emailChanged = () => current !== null && input('profile-email').value.trim().toLowerCase() !== current.email;
+
+/** Le mot de passe actuel n'est demandé que si l'email change (CA-16). */
+function syncPasswordRow(): void {
+  passwordRow.hidden = !emailChanged();
+  currentPassword.required = emailChanged();
+  if (passwordRow.hidden) currentPassword.value = '';
+}
+
+function fill(user: User): void {
+  current = user;
+  $('profile-avatar').textContent = initials(user);
+  input('profile-first-name').value = user.first_name;
+  input('profile-last-name').value = user.last_name;
+  input('profile-email').value = user.email;
+  $('profile-since').textContent = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' }).format(new Date(user.created_at));
+  syncPasswordRow();
+}
+
+input('profile-email').addEventListener('input', syncPasswordRow);
+
+$('profile-cancel').addEventListener('click', () => {
+  if (current) fill(current);
+  say('profile-status');
+});
+
+profileForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!current) return;
+  const changes: Parameters<typeof updateProfile>[0] = {};
+  const firstName = input('profile-first-name').value.trim();
+  const lastName = input('profile-last-name').value.trim();
+  if (firstName !== current.first_name) changes.first_name = firstName;
+  if (lastName !== current.last_name) changes.last_name = lastName;
+  if (emailChanged()) {
+    changes.email = input('profile-email').value.trim();
+    changes.current_password = currentPassword.value;
+  }
+  if (Object.keys(changes).length === 0) return say('profile-status', 'Aucune modification à enregistrer.', 'muted');
+
+  void busy(profileForm, async () => {
+    say('profile-status');
+    try {
+      const user = await updateProfile(changes);
+      fill(user);
+      announceUserUpdated(user);
+      say('profile-status', 'Modifications enregistrées.', 'ok');
+    } catch (e) {
+      say('profile-status', profileErrorMessage(e));
+    }
+  });
+});
+
+passwordForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const next = input('password-new').value;
+  if (next !== input('password-confirm').value) {
+    return say('password-status', 'La confirmation ne correspond pas au nouveau mot de passe');
+  }
+  void busy(passwordForm, async () => {
+    say('password-status');
+    try {
+      await changePassword(input('password-current').value, next);
+      passwordForm.reset();
+      say('password-status', 'Mot de passe modifié.', 'ok');
+    } catch (e) {
+      say('password-status', profileErrorMessage(e));
+    }
+  });
+});
+
+function closeDelete(): void {
+  deleteForm.reset();
+  deleteForm.hidden = true;
+  $('delete-open').hidden = false;
+  say('delete-status');
+}
+$('delete-open').addEventListener('click', () => {
+  deleteForm.hidden = false;
+  $('delete-open').hidden = true;
+  input('delete-password').focus();
+});
+$('delete-cancel').addEventListener('click', closeDelete);
+
+deleteForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!current) return;
+  const { id } = current;
+  void busy(deleteForm, async () => {
+    say('delete-status');
+    // Avant l'appel : le jeton disparaît pendant deleteAccount, et la page doit déjà savoir pourquoi
+    deleted = true;
+    try {
+      await deleteAccount(id, input('delete-password').value);
+    } catch (e) {
+      deleted = false;
+      say('delete-status', profileErrorMessage(e));
+    }
+  });
+});
 
 await mountShell((user) => {
   $('logged-out').hidden = user !== null;
   $('content').hidden = user === null;
-  if (!user) return;
-  $('profile-avatar').textContent = initials(user);
-  $('profile-first-name').textContent = user.first_name;
-  $('profile-last-name').textContent = user.last_name;
-  $('profile-email').textContent = user.email;
-  $('profile-since').textContent = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' }).format(new Date(user.created_at));
+  if (user) return fill(user);
+  current = null;
+  $('logged-out').textContent = deleted
+    ? 'Votre compte a été supprimé. Toutes vos données ont été effacées.'
+    : "Session absente ou expirée : connectez-vous depuis le popup de l'extension.";
 });

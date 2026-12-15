@@ -259,6 +259,11 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 
 - La consigne annonce des événements aléatoires. Les tâches **S** et **C** servent de variable d'ajustement. Chaque événement et la réponse choisie sont notés dans la section Reprise de CURRENTS.md.
 
+### B-13 · Profil modifiable, navigation et mot de passe visible (M, ajoutée le 15 décembre, dépend de B-12, A-08)
+
+- Navigation : Paramètres juste au-dessus du compte. Page Mon profil : modifier prénom, nom et email, changer son mot de passe, supprimer son compte. Bouton « œil » sur chaque mot de passe.
+- Spec : [interface.md](specs/interface.md) CA-1 et CA-15 à CA-20.
+
 ## Lot 6 — Idées pour plus tard (C)
 
 - **I-01** · Transcription des vidéos YouTube comme contenu de la carte, quand elle est disponible.
