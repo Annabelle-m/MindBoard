@@ -18,4 +18,9 @@ Mode sélection (B-10, priorité S) : on sélectionne plusieurs cartes, l'ordre 
 - **CA-6** Supprimer une carte demande une confirmation, puis la retire de l'affichage.
 - **CA-7** Le détail d'une carte liste ses résumés et cours ; un clic ouvre la vue de la génération.
 - **CA-8** (B-10) Sélectionner les cartes C, A, B puis « Cours » → la génération a les sources dans l'ordre C, A, B.
+- **CA-10** « Ranger les cartes » place une colonne par catégorie (dans l'ordre alphabétique), puis les cartes non rangées, les plus récentes en haut, et enregistre les positions. « Annuler » remet l'ancienne disposition. Le bouton est mis en avant quand des cartes se recouvrent.
+- **CA-12** « Comment ça marche ? » affiche un texte qui explique à quoi sert le whiteboard, en trois étapes (organiser, choisir, apprendre). Il s'ouvre tout seul à la première visite ; « J'ai compris » le referme, et le navigateur s'en souvient.
+- **CA-14** Changer la catégorie dans le détail affiche, en haut à droite de l'écran, une confirmation « Modification effectuée » avec la nouvelle catégorie ; elle disparaît seule au bout de 5 secondes, ou avec sa croix. En cas d'échec, pas de confirmation : le message d'erreur habituel.
+- **CA-13** Un crayon, en haut à droite de chaque carte, ouvre son détail dans le panneau de droite, et un second clic le referme ; un clic sur la carte l'ouvre aussi.
+- **CA-11** Une carte montre l'image de son article ([interface](interface.md), CA-29). Le détail propose « Résumé » et « Cours » pour cette carte seule. La sélection s'affiche dans une barre flottante, avec les mêmes actions pour plusieurs cartes.
 - **CA-9** Tout texte venant d'une page ou du LLM est inséré avec `textContent`, ou en Markdown assaini par DOMPurify.

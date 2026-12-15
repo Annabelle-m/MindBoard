@@ -9,7 +9,7 @@ Toutes les pages de l'extension suivent le design : mêmes couleurs, mêmes comp
 - **Connexion** (`login.html`) : connexion et inscription ; c'est là que mène « Déconnexion » depuis une page ([auth](auth.md), CA-24).
 - **Accueil** (`home.html`) : salutation, recherche, **fil d'attente** (cartes sans résumé ni cours) et trois catégories favorites.
 - **Bibliothèque** (`library.html`) : toutes les cartes rangées dans un encart par catégorie, sur 3 colonnes, ou en liste ; recherche, filtres et tri.
-- **Paramètres** (`options.html`) : adresse de l'API, catégories et clé LLM, avec une navigation interne.
+- **Paramètres** (`options.html`) : à gauche, les catégories ; à droite, le choix de l'IA (service gratuit ou clé personnelle), puis l'état du serveur.
 - **Mon profil** (`profile.html`) : informations du compte, qu'on peut modifier, changement de mot de passe et suppression du compte.
 
 Chaque champ de mot de passe de l'extension a un bouton « œil » qui l'affiche ou le masque.
@@ -26,8 +26,8 @@ Routes : `/me`, `/cards`, `/categories` et `/generations`, dont `PATCH /me` et `
 | Flashcards, Révisions, Notion, notifications, photo, type de compte | non affichés | l'API ne les gère pas, et le design interdit les états simulés |
 | Langue, thème, format par défaut | non affichés | aucun de ces réglages n'existe |
 | Second tag d'un article (« React », « LLM »…) | type de la carte (Article, Vidéo…) | les tags n'existent pas |
-| Photo en miniature | dessin à la couleur de la catégorie | une image distante signalerait la lecture au site |
-| Icône de catégorie | déduite du nom, dossier sinon | la base n'enregistre que le nom et la couleur |
+| Photo en miniature | image annoncée par la page (ou miniature YouTube), sinon dessin à la couleur de la catégorie | choix d'Annabelle le 15 décembre : l'image est chargée depuis son site, sans lui dire d'où vient la demande |
+| Icône de catégorie | automatique selon le nom, choisie dans une galerie, ou aucune ; choix gardé par le navigateur | la base n'enregistre que le nom et la couleur |
 | Orange des boutons (environ `#D95204`) | `#CF4A04` | texte blanc lisible : contraste de 4,53 au lieu de 4,07 (minimum : 4,5) |
 | Orange du texte (environ `#C23F06`) | `#B83C08` | contraste de 4,71 au lieu de 4,34 sur le fond pêche |
 
@@ -38,7 +38,15 @@ Routes : `/me`, `/cards`, `/categories` et `/generations`, dont `PATCH /me` et `
 - **CA-3** Le fil d'attente contient exactement les cartes sans résumé ni cours, les plus récentes d'abord. L'accueil en montre 3, puis « Voir tout » mène à la bibliothèque filtrée.
 - **CA-4** « Résumé » ou « Cours » dans le fil : attente affichée, boutons de la ligne désactivés, un seul envoi. Succès → la carte quitte le fil et un lien ouvre le résultat. Échec → message, et la carte reste avec ses boutons réactivés.
 - **CA-5** L'utilisateur choisit et ordonne jusqu'à trois catégories favorites, toutes différentes. Le choix est propre à son compte et conservé dans le navigateur. Sans choix, ou si une favorite a été supprimée, les premières catégories par nom complètent.
-- **CA-6** Une carte de catégorie affiche son nom, son nombre de cartes et les 2 plus récentes, et mène à la bibliothèque filtrée.
+- **CA-6** Les catégories de l'accueil ont le même affichage que dans la bibliothèque (CA-21, CA-22) : 3 colonnes, nom, nombre d'articles, crayon pour renommer et tous les articles, les plus récents d'abord. L'accueil ne montre que les catégories choisies (CA-5).
+- **CA-30** Bibliothèque : les catégories sont des pastilles avec leur nombre d'articles. En choisir une montre ses articles en grandes cartes ; le nom d'un encart y mène aussi. « Aucun article trouvé » propose « Tout afficher », qui retire recherche et filtres.
+- **CA-29** Chaque article montre l'image de sa page : miniature déduite de l'adresse pour YouTube, sinon `og:image` ou `twitter:image`, relevée à l'enregistrement et gardée par le navigateur. Adresses https seulement, sans référent, chargées au défilement. Sans image, ou si elle ne se charge plus, le dessin à la couleur de la catégorie reste.
+- **CA-28** « Nouvelle catégorie », dans la bibliothèque : un nom suffit (icône déduite du nom, première couleur libre). Entrée ou « Créer » enregistre, Échap ou « Annuler » referme. L'encart apparaît sans rechargement ; nom déjà pris → message, le champ reste ouvert.
+- **CA-27** Le menu « ⋮ » d'un article (accueil et bibliothèque) propose « Déplacer vers », qui déplie au clic toutes les catégories et « Sans catégorie » ; celle de l'article est cochée. Un clic sur une catégorie déplace l'article sans rechargement et le confirme ; en cas d'échec, message et article inchangé.
+- **CA-26** Icône d'une catégorie : « Automatique » (déduite des mots du nom, dossier sinon), « Aucune », ou une icône de la galerie, au choix dans Paramètres, à la création comme à la modification. Le choix est propre au compte, conservé dans le navigateur, et s'applique à l'accueil, à la bibliothèque et aux paramètres.
+- **CA-25** Paramètres : créer une catégorie ne demande que son nom (icône déduite du nom, première couleur libre). Un clic sur une ligne ouvre sa personnalisation (nom, couleur, icône), avec un aperçu en direct ; la corbeille la supprime après confirmation. L'IA utilisée porte la mention « Utilisé » ; les champs de la clé personnelle sont repliés. L'état du serveur (« Connecté » ou « Injoignable ») est toujours visible ; l'URL de l'API, configurable, est repliée et se déplie si le serveur est injoignable.
+- **CA-24** La recherche et « Ajouter un article » sont à droite d'une même barre, en haut de toutes les pages (connexion exclue), avec le titre de la page à gauche ; la barre reste visible quand la page défile. Dans la bibliothèque, la recherche filtre directement ; ailleurs, Entrée ouvre la bibliothèque avec la recherche. Sur une fenêtre de moins de 700 px, la barre défile avec la page.
+- **CA-23** Sur l'accueil, le fil d'attente prend toute la largeur de la page, quelle que soit la taille de la fenêtre.
 - **CA-7** La recherche ignore majuscules et accents et porte sur le titre, le domaine et la catégorie. Elle se combine avec les filtres (catégorie ou non rangées ; en attente, résumé, cours) et le tri (récentes, anciennes, titre).
 - **CA-8** Chaque ligne affiche titre, domaine, date relative (« Aujourd'hui », « Hier », « Il y a 3 jours »), type, catégorie et état : « En attente », « Résumé », « Cours ». Les deux derniers ouvrent la génération la plus récente de ce type.
 - **CA-9** Supprimer depuis la bibliothèque demande une confirmation ; la ligne disparaît sans rechargement.
@@ -51,7 +59,7 @@ Routes : `/me`, `/cards`, `/categories` et `/generations`, dont `PATCH /me` et `
 - **CA-15** Mon profil affiche le prénom, le nom, l'email et la date d'inscription du compte connecté, dans des champs préremplis.
 - **CA-16** « Enregistrer les modifications » n'envoie que les champs modifiés. Changer l'email fait apparaître « Mot de passe actuel », obligatoire ; remettre l'email d'origine le masque. Succès : message « Modifications enregistrées. », champs et navigation à jour (le nouveau nom apparaît dans le compte). « Annuler » remet les valeurs du compte.
 - **CA-17** Erreurs de modification affichées sous le formulaire : mot de passe faux (403) → « Mot de passe actuel incorrect » ; email pris (409) → « Un compte existe déjà avec cet email » ; champ invalide (400) → « Champs à corriger : … ».
-- **CA-18** Changer son mot de passe : actuel, nouveau (8 caractères au moins) et confirmation. Une confirmation différente est refusée avant tout envoi. Succès : message, champs vidés.
-- **CA-19** Supprimer son compte demande d'abord une confirmation (ce qui sera effacé, irréversible) et le mot de passe ; « Annuler » referme sans rien envoyer. Mot de passe faux : message, compte conservé. Succès : jeton et réglages locaux du compte effacés, puis « Votre compte a été supprimé. »
+- **CA-18** Prénom et nom sont sur une même ligne, puis l'email, puis le mot de passe, masqué (l'extension ne le connaît pas). « Modifier » ouvre les champs pour le changer : actuel, nouveau (8 caractères au moins) et confirmation. Une confirmation différente est refusée avant tout envoi. Succès : message, champs vidés.
+- **CA-19** « Supprimer mon compte » ouvre une fenêtre « Êtes-vous sûr de vouloir supprimer votre compte ? » avec « Oui » et « Non », et demande le mot de passe, exigé par l'API ; « Non » referme sans rien envoyer. Mot de passe faux : message, compte conservé. Succès : jeton et réglages locaux du compte effacés, puis « Votre compte a été supprimé. »
 - **CA-20** Chaque champ de mot de passe (connexion et inscription du popup, profil, clé d'API des paramètres) a un bouton œil : masqué par défaut ; un clic l'affiche, un second le masque ; son nom accessible indique l'action (« Afficher le mot de passe », « Masquer le mot de passe ») et `aria-pressed` l'état. Le champ se remasque à l'envoi du formulaire.
 - **CA-11** Tout texte venant d'une page est inséré avec `textContent` ; une URL qui n'est ni http ni https ne devient pas un lien.

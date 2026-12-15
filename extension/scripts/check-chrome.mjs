@@ -111,6 +111,8 @@ try {
 
   const options = await open(id, 'options');
   check('B-01 options : URL par défaut', (await options.inputValue('#api-url')) === 'http://localhost:3000');
+  check('paramètres CA-25 : URL de l\'API repliée dans les réglages avancés', await options.isHidden('#api-url'));
+  await options.click('#api-details summary');
   await options.click('#test-api');
   check('B-01 options : GET /health via http://localhost:3000', await statusIs(options, 'API joignable.'));
 
@@ -285,6 +287,11 @@ try {
   })).body.card;
   const wb = await open(id, 'whiteboard');
   await wb.waitForSelector(`.card[data-id="${second.id}"]`, { timeout: 5000 });
+  const guideShown = await wb.isVisible('#guide');
+  await wb.click('#guide-close');
+  await wb.reload();
+  await wb.waitForSelector(`.card[data-id="${second.id}"]`, { timeout: 5000 });
+  check('whiteboard CA-12 explication ouverte à la première visite, puis refermée pour de bon', guideShown && (await wb.isHidden('#guide')));
   const first = await cardBox(wb, cardId);
   check('B-05 CA-1 carte rangée : titre, domaine, type, couleur de sa catégorie',
     first.title === 'Comprendre les index PostgreSQL' && first.meta === 'localhost · Documentation' && first.color === 'rgb(107, 114, 128)');
@@ -298,6 +305,11 @@ try {
   // B-06 : déplacement.
   await wb.click(`.card[data-id="${cardId}"]`);
   check('B-06 un clic sans mouvement ouvre le détail', (await wb.textContent('#detail-title')) === 'Comprendre les index PostgreSQL');
+  await wb.click('#detail-close');
+  await wb.click(`.card[data-id="${second.id}"] .card-edit`);
+  const pencilOpens = (await wb.isVisible('#detail')) && (await wb.textContent('#detail-title')) === second.title;
+  await wb.click(`.card[data-id="${second.id}"] .card-edit`);
+  check('whiteboard CA-13 le crayon d\'une carte ouvre son détail, puis le referme', pencilOpens && (await wb.isHidden('#detail')));
   await drag(wb, second.id, 150, 100);
   await wb.waitForFunction(() => !document.querySelector('.card.dragging'));
   await wb.waitForTimeout(300);
@@ -330,6 +342,9 @@ try {
   await wb.click(`.card[data-id="${second.id}"]`);
   await wb.selectOption('#detail-category', String(webId));
   await wb.waitForFunction((id) => document.querySelector(`#category-list li[data-id="${id}"] .count`)?.textContent === '1', webId);
+  const confirmed = (await wb.textContent('.toast')).includes(web);
+  await wb.click('.toast-close');
+  check('whiteboard CA-14 changement de catégorie confirmé en haut à droite, message refermé par sa croix', confirmed && (await wb.locator('.toast').count()) === 0);
   check('B-07 ranger une carte : couleur de la catégorie sans rechargement, compteur à jour, enregistré',
     (await cardBox(wb, second.id)).color === 'rgb(255, 0, 0)'
     && (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card.category_id === webId);
@@ -531,6 +546,7 @@ try {
   await options.waitForFunction(() => document.getElementById('llm-current').textContent !== '', null, { timeout: 5000 });
   check('B-11 connecté, sans clé : formulaire et « Aucune clé »', (await current()).startsWith('Aucune clé enregistrée')
     && (await options.isHidden('#llm-delete')) && (await options.isHidden('#llm-logged-out')));
+  await options.click('#llm-details summary');
   check('B-13 CA-20 paramètres : œil sur la clé d\'API', await eyeWorks(options, '#llm-api-key'));
   // URL en http:// : le champ type=url l'accepte, l'API la refuse.
   await options.fill('#llm-url', 'http://api.exemple.fr/v1');
@@ -555,6 +571,7 @@ try {
   check('B-11 après rechargement : clé masquée, URL et modèle préremplis, champ de la clé vide',
     (await current()).startsWith('Clé ••••1234') && (await options.inputValue('#llm-url')) === 'https://api.exemple.fr/v1'
     && (await options.inputValue('#llm-model')) === 'modele-test' && (await options.inputValue('#llm-api-key')) === '');
+  await options.click('#llm-details summary'); // replié au rechargement
   await options.fill('#llm-model', 'autre-modele');
   await options.fill('#llm-api-key', 'sk-autre-cle-9876');
   await options.click('#llm-save');
@@ -646,7 +663,7 @@ try {
     rowBusy && made.length === 1 && made[0].kind === 'course' && (await home.getAttribute('#status a', 'href')) === `generation.html?id=${made[0].id}`
     && JSON.stringify(await queue()) === JSON.stringify([own[4].id, own[2].id, own[1].id]));
 
-  const favorites = () => home.$$eval('#favorites .category-card h3', (els) => els.map((el) => el.textContent).join('|'));
+  const favorites = () => home.$$eval('#favorites .library-panel h3', (els) => els.map((el) => el.textContent).join('|'));
   const byDefault = await favorites();
   await home.click('#choose-favorites');
   await home.selectOption('#favorite-1', String(cats[2].id));
@@ -657,13 +674,51 @@ try {
   await home.selectOption('#favorite-3', String(cats[3].id));
   await home.click('#favorites-form button[type=submit]');
   await home.reload();
-  await home.waitForSelector('#favorites .category-card', { timeout: 5000 });
+  await home.waitForSelector('#favorites .library-panel', { timeout: 5000 });
   check('B-12 CA-5 favorites : trois premières par défaut, doublon refusé, choix et ordre retrouvés après rechargement',
     byDefault === 'Alpha|Bêta|Delta' && duplicateRefused && (await favorites()) === 'Gamma|Alpha|Delta');
-  const gamma = home.locator('#favorites .category-card').first();
-  check('B-12 CA-6 carte de catégorie : nombre, deux récentes, lien vers la bibliothèque filtrée',
-    (await gamma.textContent()).includes('3 articles') && (await gamma.locator('li').count()) === 2
-    && (await gamma.locator('.see-all').getAttribute('href')) === `library.html?category=${cats[2].id}`);
+  const gamma = home.locator('#favorites .library-panel').first();
+  const gammaRows = await gamma.locator('.article-row').evaluateAll((els) => els.map((el) => Number(el.dataset.id)));
+  check('B-12 CA-6 accueil : même encart que la bibliothèque, avec tous ses articles, sur 3 colonnes',
+    (await gamma.textContent()).includes('3 articles') && JSON.stringify(gammaRows) === JSON.stringify([own[2].id, own[1].id, own[0].id])
+    && (await home.$eval('#favorites', (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)) === 3);
+  await gamma.locator('.rename').click();
+  await home.fill('#favorites .rename-form input', 'Gamma bis');
+  await home.press('#favorites .rename-form input', 'Enter');
+  await home.waitForSelector('#favorites h3:has-text("Gamma bis")', { timeout: 5000 });
+  const renamedHere = (await favorites()) === 'Gamma bis|Alpha|Delta'
+    && (await apiCall(popup, 'GET', '/categories')).body.categories.some((c) => c.id === cats[2].id && c.name === 'Gamma bis');
+  await apiCall(popup, 'PATCH', `/categories/${cats[2].id}`, { name: 'Gamma' });
+  check('B-12 CA-6 accueil : le crayon renomme la catégorie, qui garde sa place', renamedHere);
+  const widths = [];
+  for (const width of [1280, 1512, 1920, 2560]) {
+    await home.setViewportSize({ width, height: 860 });
+    widths.push(await home.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const page = getComputedStyle(document.querySelector('.page'));
+      const right = innerWidth - parseFloat(page.paddingRight);
+      const left = box('#app-nav').right + parseFloat(page.paddingLeft);
+      const queue = document.getElementById('queue').closest('section').getBoundingClientRect();
+      return Math.abs(queue.right - right) < 20 && Math.abs(queue.left - left) < 2;
+    }));
+  }
+  check('B-12 CA-23 accueil : le fil d\'attente prend toute la largeur, de 1280 à 2560 px', widths.every(Boolean));
+  const barStays = [];
+  for (const page of ['home', 'library', 'profile', 'options', 'generation', 'whiteboard']) {
+    const tab = await open(id, page, page === 'generation' ? `?id=${made[0].id}` : '');
+    await tab.setViewportSize({ width: 1280, height: 420 });
+    await tab.waitForSelector('#app-nav .account', { timeout: 5000 });
+    await tab.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    barStays.push(await tab.evaluate(() => ['#search', '.add-article'].every((s) => {
+      const box = document.querySelector(s).getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= 100 && box.right <= innerWidth;
+    })));
+    await tab.close();
+  }
+  check('B-12 CA-24 recherche et « Ajouter un article » visibles en haut de chaque page, même après défilement', barStays.every(Boolean));
+  await home.setViewportSize({ width: 1512, height: 860 });
+  await shot(home, 'accueil', { width: 1512, height: 1000 });
+  await home.setViewportSize({ width: 1280, height: 720 });
 
   // La recherche de l'accueil mène à la bibliothèque.
   await home.fill('#search', 'ete');
@@ -674,17 +729,17 @@ try {
   check('B-12 CA-7, CA-11 recherche depuis l\'accueil, sans accent ; titre HTML affiché en texte', JSON.stringify(await listedRows(home)) === JSON.stringify([own[3].id])
     && (await home.textContent('#articles .article-title')) === '<b>Été</b> en base' && (await home.inputValue('#search')) === 'ete');
   await home.fill('#search', '');
-  await home.selectOption('#filter-category', String(cats[2].id));
+  await home.click(`#filter-category [data-category="${cats[2].id}"]`);
   await home.selectOption('#sort', 'oldest');
   const oldest = JSON.stringify(await listedRows(home)) === JSON.stringify([own[0].id, own[1].id, own[2].id]);
   await home.check('#filter-status input[value=course]', { force: true });
   check('B-12 CA-7, CA-10 filtres combinés, tri, puis « aucun résultat »', oldest && (await listedRows(home)).length === 0 && (await home.isVisible('#no-result')));
-  await home.selectOption('#filter-category', 'all');
+  await home.click('#filter-category [data-category="all"]');
   check('B-12 CA-8 état « Cours » : lien vers la génération', (await home.getAttribute('#articles a.badge', 'href')) === `generation.html?id=${made[0].id}`);
 
   await home.check('#filter-status input[value=all]', { force: true });
   const target = `#articles .article-row[data-id="${own[0].id}"]`;
-  await home.click(`${target} summary`);
+  await home.click(`${target} .menu > summary`);
   home.once('dialog', (d) => d.dismiss());
   await home.click(`${target} .delete`);
   const keptRow = await home.isVisible(target);
@@ -730,13 +785,33 @@ try {
   await home.press(`${alpha} input`, 'Enter');
   await home.waitForSelector(`${alpha} h2:has-text("Zêta")`, { timeout: 5000 });
   check('CA-22 crayon : nom déjà pris signalé, Échap annule, Entrée renomme l\'encart, la base et le filtre', renameRefused && renameCancelled
-    && (await alphaName()) === 'Zêta' && (await home.locator('#filter-category option').allTextContents()).includes('Zêta')
+    && (await alphaName()) === 'Zêta' && (await home.locator('#filter-category .name').allTextContents()).includes('Zêta')
     && (await panels())[3][0] === 'Zêta' && (await home.locator('.library-panel:not([data-category]) .rename').count()) === 0);
   await home.click(`${alpha} .rename`);
   await home.fill(`${alpha} input`, 'Alpha');
   await home.click(`${alpha} button[type=submit]`);
   await home.waitForSelector(`${alpha} h2:has-text("Alpha")`, { timeout: 5000 });
   await home.setViewportSize({ width: 1280, height: 720 });
+  // Création d'une catégorie depuis la bibliothèque, puis suppression pour la suite du parcours.
+  await home.click('#new-category');
+  await home.fill('#new-category-name', 'Alpha');
+  await home.press('#new-category-name', 'Enter');
+  const createRefused = (await statusIs(home, 'Une catégorie porte déjà ce nom.')) && (await home.isVisible('#new-category-form'));
+  await home.fill('#new-category-name', 'Voyages');
+  await home.press('#new-category-name', 'Enter');
+  await home.waitForSelector('#articles .library-panel h2:has-text("Voyages")', { timeout: 5000 });
+  const voyages = (await apiCall(popup, 'GET', '/categories')).body.categories.find((c) => c.name === 'Voyages');
+  check('CA-28 nouvelle catégorie depuis la bibliothèque : doublon signalé, encart ajouté, en base aussi', createRefused && Boolean(voyages) && (await home.isHidden('#new-category-form')));
+  await apiCall(popup, 'DELETE', `/categories/${voyages.id}`);
+  // Déplacement d'un article depuis son menu « ⋮ ».
+  const movedRow = `#articles .article-row[data-id="${own[3].id}"]`;
+  await home.click(`${movedRow} .menu > summary`);
+  const listFolded = await home.isHidden(`${movedRow} .move-list`);
+  await home.click(`${movedRow} .move-group > summary`);
+  await home.click(`${movedRow} .move:has-text("Delta")`);
+  await home.waitForSelector(`#articles .library-panel[data-category="${cats[3].id}"] .article-row[data-id="${own[3].id}"]`, { timeout: 5000 });
+  check('CA-27 « Déplacer vers » : article rangé dans la catégorie choisie, en base aussi',
+    listFolded && (await apiCall(popup, 'GET', `/cards/${own[3].id}`)).body.card.category_id === cats[3].id && (await statusIs(home, 'Article déplacé vers « Delta ».')));
   // Ajout par adresse : localhost est déjà autorisé, donc sans question du navigateur.
   const tabsBefore = context.pages().length;
   await home.click('.add-article');
@@ -758,12 +833,9 @@ try {
   const settings = await open(id, 'options');
   await settings.waitForSelector('#settings-categories li', { timeout: 5000 });
   const names = () => settings.$$eval('#settings-categories .name', (els) => els.map((el) => el.textContent).join('|'));
-  await settings.click('#create-category');
-  await settings.fill('#category-dialog-name', 'Zeta');
-  await settings.fill('#category-dialog-color', '#3366cc');
-  await settings.click('#category-dialog button[type=submit]');
+  await settings.fill('#quick-category-name', 'Zeta');
+  await settings.press('#quick-category-name', 'Enter');
   await settings.waitForSelector('#settings-categories li:has-text("Zeta")', { timeout: 5000 });
-  await settings.click('#settings-categories li:has-text("Zeta") summary');
   await settings.click('#settings-categories li:has-text("Zeta") .edit');
   await settings.fill('#category-dialog-name', 'Alpha');
   await settings.click('#category-dialog button[type=submit]');
@@ -773,7 +845,6 @@ try {
   await settings.waitForSelector('#settings-categories li:has-text("Omega")', { timeout: 5000 });
   const renamed = await names();
   settings.once('dialog', (d) => d.accept());
-  await settings.click('#settings-categories li:has-text("Omega") summary');
   await settings.click('#settings-categories li:has-text("Omega") .delete');
   await settings.waitForSelector('#settings-categories li:has-text("Omega")', { state: 'detached', timeout: 5000 });
   check('B-12 CA-14 catégories dans les paramètres : créer, nom déjà pris, renommer, supprimer',
@@ -797,10 +868,10 @@ try {
   const navName = () => profile.textContent('#app-nav .account strong');
   const zoeEmail = await profile.inputValue('#profile-email');
 
-  await profile.click('#profile-form button[type=submit]');
+  await profile.click('#profile-save');
   check('B-13 CA-16 profil sans modification : rien n\'est envoyé', await say('#profile-status', 'Aucune modification à enregistrer.'));
   await profile.fill('#profile-first-name', 'Zoélie');
-  await profile.click('#profile-form button[type=submit]');
+  await profile.click('#profile-save');
   check('B-13 CA-16 prénom modifié : message, API et navigation à jour, sans mot de passe',
     await say('#profile-status', 'Modifications enregistrées.') && (await me()).first_name === 'Zoélie' && (await navName()) === 'Zoélie Petit');
   await profile.fill('#profile-first-name', 'Autre');
@@ -813,21 +884,22 @@ try {
   const newEmail = zoeEmail.replace('zoe.', 'zoe.nouveau.');
   await profile.fill('#profile-email', newEmail);
   await profile.fill('#profile-current-password', 'faux-mot-de-passe');
-  await profile.click('#profile-form button[type=submit]');
+  await profile.click('#profile-save');
   const stillLogged = (await popup.evaluate(() => chrome.storage.local.get('token'))).token !== undefined;
   check('B-13 CA-17 mot de passe faux : message sous le formulaire, toujours connecté, email inchangé',
     await say('#profile-status', 'Mot de passe actuel incorrect') && stillLogged && (await me()).email === zoeEmail);
   await profile.fill('#profile-current-password', 'au-moins-8');
-  await profile.click('#profile-form button[type=submit]');
+  await profile.click('#profile-save');
   check('B-13 CA-16 email modifié avec le bon mot de passe', await say('#profile-status', 'Modifications enregistrées.')
     && (await me()).email === newEmail && (await profile.isHidden('#profile-password-row')) && (await profile.inputValue('#profile-current-password')) === '');
   await profile.fill('#profile-email', 'ana@');
   await profile.evaluate(() => document.getElementById('profile-form').noValidate = true);
   await profile.fill('#profile-current-password', 'au-moins-8');
-  await profile.click('#profile-form button[type=submit]');
+  await profile.click('#profile-save');
   check('B-13 CA-17 email invalide : « Champs à corriger : email »', await say('#profile-status', 'Champs à corriger : email') && (await me()).email === newEmail);
   await profile.click('#profile-cancel');
 
+  await profile.click('#password-open');
   check('B-13 CA-20 profil : œil sur le mot de passe actuel', await eyeWorks(profile, '#password-current'));
   await profile.fill('#password-current', 'au-moins-8');
   await profile.fill('#password-new', 'nouveau-mot-2');
