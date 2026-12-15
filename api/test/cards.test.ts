@@ -257,3 +257,29 @@ describe('PUT /cards/:id/content', () => {
     expect((await read(tom, id)).content).toBe('À Tom.');
   });
 });
+
+describe('CA-16 : place d’une nouvelle carte', () => {
+  const add = async (user: Session, n: number, change: object = {}) => {
+    const { id, pos_x, pos_y } = await createCard(user, { url: `https://exemple.fr/place-${n}`, ...change });
+    return { id, at: [pos_x, pos_y] };
+  };
+
+  it('quatre par ligne, puis la ligne suivante', async () => {
+    const places = [];
+    for (let n = 0; n < 6; n++) places.push((await add(ana, n)).at);
+    expect(places).toEqual([[0, 0], [264, 0], [528, 0], [792, 0], [0, 240], [264, 240]]);
+  });
+
+  it('évite une carte déplacée librement, et reprend la place d’une carte supprimée', async () => {
+    const first = await add(ana, 1, { pos_x: 150, pos_y: 100 }); // recouvre les places 1 et 2 des deux premières lignes
+    expect((await add(ana, 2)).at).toEqual([528, 0]);
+    await ana.request('DELETE', `/cards/${first.id}`);
+    expect((await add(ana, 3)).at).toEqual([0, 0]);
+  });
+
+  it('les cartes d’un autre ne comptent pas, et une position envoyée est respectée', async () => {
+    await add(tom, 1);
+    expect((await add(ana, 1)).at).toEqual([0, 0]);
+    expect((await add(ana, 2, { pos_x: 10, pos_y: 10 })).at).toEqual([10, 10]);
+  });
+});

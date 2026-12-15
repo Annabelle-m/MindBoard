@@ -61,8 +61,8 @@ const createBody = z.strictObject({
   // La longueur maximale est contrôlée à part : elle donne un 413 et non un 400
   content,
   category_id: id.nullable().default(null),
-  pos_x: position.default(0),
-  pos_y: position.default(0),
+  pos_x: position.optional(),
+  pos_y: position.optional(),
 });
 
 const updateBody = z.strictObject({
@@ -72,6 +72,17 @@ const updateBody = z.strictObject({
   pos_x: position.optional(),
   pos_y: position.optional(),
 });
+
+/**
+ * Première place du whiteboard qui ne recouvre aucune carte de l'utilisateur ($1). Places numérotées ligne par ligne,
+ * 4 par ligne, tous les 264 × 240 pixels : une carte (240 × 216, .card de l'extension) et 24 pixels d'écart.
+ */
+const FREE_PLACE = `free_place AS (
+  SELECT place.x, place.y
+  FROM generate_series(0, 1663) AS n, LATERAL (SELECT n % 4 * 264 AS x, n / 4 * 240 AS y) AS place
+  WHERE NOT EXISTS (
+    SELECT 1 FROM cards WHERE user_id = $1 AND abs(pos_x - place.x) < 250 AND abs(pos_y - place.y) < 226)
+  ORDER BY n LIMIT 1)`;
 
 const contentBody = z.strictObject({ content });
 
@@ -99,12 +110,17 @@ export function cardRoutes(app: FastifyInstance, { pool }: { pool: Pool }) {
     refuseLongContent(body.content);
     await refuseBlockedDomain(body.url.domain);
 
+    // Sans position, la carte prend la première place libre (CA-16). Une position partielle est complétée par 0.
+    const placed = body.pos_x !== undefined || body.pos_y !== undefined;
     try {
       const { rows } = await pool.query<Card & { content: string }>(
-        `INSERT INTO cards (user_id, url, domain, title, kind, content, category_id, pos_x, pos_y)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${CARD_COLUMNS}, content`,
+        `WITH ${FREE_PLACE}
+         INSERT INTO cards (user_id, url, domain, title, kind, content, category_id, pos_x, pos_y)
+         VALUES ($1, $2, $3, $4, $5, $6, $7,
+           COALESCE($8, (SELECT x FROM free_place), 0), COALESCE($9, (SELECT y FROM free_place), 0))
+         RETURNING ${CARD_COLUMNS}, content`,
         [request.user.id, body.url.href, body.url.domain, body.title, body.kind, body.content,
-          body.category_id, body.pos_x, body.pos_y],
+          body.category_id, placed ? body.pos_x ?? 0 : null, placed ? body.pos_y ?? 0 : null],
       );
       return reply.status(201).send({ card: rows[0] });
     } catch (error) {

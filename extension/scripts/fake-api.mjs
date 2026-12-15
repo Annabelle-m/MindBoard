@@ -16,6 +16,14 @@ export function createFakeApi() {
   const KINDS = ['article', 'documentation', 'video', 'post'];
   const error = (status, code, message, details) => [status, { error: { code, message, ...(details && { details }) } }];
 
+  /** Comme la vraie API : sans position, la première place libre, 4 par ligne (cartes CA-16). */
+  function freePlace(userId) {
+    for (let n = 0; ; n++) {
+      const [x, y] = [(n % 4) * 264, Math.floor(n / 4) * 240];
+      if (!cards.some((c) => c.user_id === userId && Math.abs(c.pos_x - x) < 250 && Math.abs(c.pos_y - y) < 226)) return { pos_x: x, pos_y: y };
+    }
+  }
+
   function route(method, path, headers, body, query = '') {
     if (method === 'GET' && path === '/health') return [200, { status: 'ok' }];
 
@@ -148,7 +156,7 @@ export function createFakeApi() {
       if (existing) return error(409, 'CARD_EXISTS', 'Cette page est déjà enregistrée.', { card_id: existing.id });
       const card = {
         id: nextId++, user_id: current.id, url: url.href, domain, title: body.title, kind: body.kind,
-        category_id: categoryId, pos_x: body.pos_x ?? 0, pos_y: body.pos_y ?? 0, created_at: new Date().toISOString(), content: body.content,
+        category_id: categoryId, ...(body.pos_x === undefined && body.pos_y === undefined ? freePlace(current.id) : { pos_x: body.pos_x ?? 0, pos_y: body.pos_y ?? 0 }), created_at: new Date().toISOString(), content: body.content,
       };
       cards.push(card);
       const { user_id, ...out } = card;

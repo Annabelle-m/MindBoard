@@ -110,7 +110,8 @@ Toutes les cartes de l'utilisateur, sans leur contenu, triées par `created_at` 
 
 - `url` : `http` ou `https`, 2 048 caractères au plus. L'API retire le fragment (`#intro`), met le domaine en minuscules, retire son éventuel point final (`linkedin.com.`) et calcule `domain`. Un hôte hors du format `a-z 0-9 . -` (adresse IPv6, par exemple) est refusé (400).
 - `title` : 1 à 300 caractères. `kind` : `article`, `documentation`, `video` ou `post`. `content` : 1 à 100 000 caractères.
-- `category_id`, `pos_x`, `pos_y` : facultatifs (par défaut : `null`, donc sans catégorie, et position 0, 0). Positions entières de 0 à 100 000.
+- `category_id` : facultatif (par défaut : `null`, donc sans catégorie).
+- `pos_x`, `pos_y` : facultatifs. Sans position, la carte prend la première place libre du whiteboard (4 par ligne, de gauche à droite puis de haut en bas), sans recouvrir une carte de l'utilisateur. Positions entières de 0 à 100 000.
 - **201** `{ "card": CardDetail }` · **400** · **404** (catégorie d'un autre) · **409** `CARD_EXISTS` · **413** · **422** `DOMAIN_BLOCKED`
 
 ### `GET /cards/:id`
