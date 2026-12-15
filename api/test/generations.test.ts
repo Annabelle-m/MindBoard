@@ -7,10 +7,10 @@ import { testConfig } from './helpers/db.ts';
 import { startFakeLlm } from './helpers/fake-llm.ts';
 import { createSession, type Session } from './helpers/session.ts';
 
-const { database, jwtSecret } = testConfig();
+const { database, jwtSecret, llmEncryptionKey } = testConfig();
 const llm = await startFakeLlm();
 const pool = createPool(database);
-const app = buildApp({ pool, jwtSecret, llmProviders: [llm.provider('gemini'), llm.provider('groq')] });
+const app = buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders: [llm.provider('gemini'), llm.provider('groq')] });
 let ana: Session;
 let tom: Session;
 

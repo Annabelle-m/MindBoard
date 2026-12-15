@@ -61,6 +61,14 @@ describe('relais entre fournisseurs', () => {
     expect((await run({ providers: [dead, llm.provider('mistral')] })).provider).toBe('mistral');
   });
 
+  it('cle-api CA-13 : une redirection n’est pas suivie, le suivant prend le relais', async () => {
+    llm.replies.groq = { status: 307, location: `${llm.provider('gemini').baseUrl}/chat/completions` };
+    llm.replies.gemini = good;
+    llm.replies.mistral = good;
+    expect((await run()).provider).toBe('mistral');
+    expect(called()).toEqual(['groq', 'mistral']);
+  });
+
   const section = { title: 'T', content: 'C' };
   it.each<[string, string]>([
     ['texte libre', 'Voici votre cours !'],

@@ -4,13 +4,17 @@ import { loadConfig, loadRootEnv, type Config } from '../../src/config.ts';
 loadRootEnv();
 
 export const TEST_JWT_SECRET = 'secret-reserve-aux-tests-automatises';
+const TEST_LLM_ENCRYPTION_KEY = Buffer.alloc(32, 'cle-maitre-de-test').toString('base64');
 
 /**
  * Configuration de l'API (compte veille_api), dirigée vers la base de test.
  * Les clés LLM sont vidées : aucun test ne peut appeler un vrai fournisseur (génération CA-14).
  */
 export function testConfig(): Config {
-  return loadConfig({ ...process.env, GROQ_API_KEY: '', MISTRAL_API_KEY: '', GEMINI_API_KEY: '', POSTGRES_DB: process.env.POSTGRES_TEST_DB, JWT_SECRET: TEST_JWT_SECRET });
+  return loadConfig({
+    ...process.env, GROQ_API_KEY: '', MISTRAL_API_KEY: '', GEMINI_API_KEY: '',
+    POSTGRES_DB: process.env.POSTGRES_TEST_DB, JWT_SECRET: TEST_JWT_SECRET, LLM_KEY_ENCRYPTION_KEY: TEST_LLM_ENCRYPTION_KEY,
+  });
 }
 
 /** Exécute une fonction avec le rôle propriétaire, sur la base de test. */

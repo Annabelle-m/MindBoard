@@ -4,9 +4,9 @@ import { createPool } from '../src/db.ts';
 import { testConfig } from './helpers/db.ts';
 import { createSession, type Session } from './helpers/session.ts';
 
-const { database, jwtSecret } = testConfig();
+const { database, jwtSecret, llmEncryptionKey } = testConfig();
 const pool = createPool(database);
-const app = buildApp({ pool, jwtSecret });
+const app = buildApp({ pool, jwtSecret, llmEncryptionKey });
 let ana: Session;
 let tom: Session;
 

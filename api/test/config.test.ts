@@ -3,13 +3,18 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.ts';
 
-const valid = { POSTGRES_DB: 'mindboard', API_DB_USER: 'veille_api', API_DB_PASSWORD: 'un-mot-de-passe', JWT_SECRET: 'x'.repeat(32) };
+const masterKey = Buffer.alloc(32, 7);
+const valid = {
+  POSTGRES_DB: 'mindboard', API_DB_USER: 'veille_api', API_DB_PASSWORD: 'un-mot-de-passe', JWT_SECRET: 'x'.repeat(32),
+  LLM_KEY_ENCRYPTION_KEY: masterKey.toString('base64'),
+};
 
 describe('CA-1 : configuration validée au démarrage', () => {
   it('accepte une configuration complète et applique les valeurs par défaut', () => {
     expect(loadConfig(valid)).toEqual({
       port: 3000,
       jwtSecret: 'x'.repeat(32),
+      llmEncryptionKey: masterKey,
       llmProviders: [],
       database: {
         host: '127.0.0.1', port: 5432, database: 'mindboard', user: 'veille_api', password: 'un-mot-de-passe',
@@ -36,6 +41,11 @@ describe('CA-1 : configuration validée au démarrage', () => {
   it.each([undefined, 'change-me', 'x'.repeat(31)])('auth CA-13 : refuse JWT_SECRET = %s', (secret) => {
     expect(() => loadConfig({ ...valid, JWT_SECRET: secret })).toThrow(/JWT_SECRET/);
   });
+
+  it.each([undefined, 'change-me', 'x'.repeat(32), Buffer.alloc(16).toString('base64'), Buffer.alloc(33).toString('base64')])(
+    'cle-api CA-12 : refuse LLM_KEY_ENCRYPTION_KEY = %s', (key) => {
+      expect(() => loadConfig({ ...valid, LLM_KEY_ENCRYPTION_KEY: key })).toThrow(/LLM_KEY_ENCRYPTION_KEY/);
+    });
 
   it('A-05 : fournisseurs LLM dans l’ordre du relais, ignorés sans clé', () => {
     const { llmProviders } = loadConfig({

@@ -11,10 +11,12 @@ export async function createSession(app: App, name: string) {
   });
   const login = await app.inject({ method: 'POST', url: '/auth/login', payload: credentials });
   const { token, user } = login.json();
+  const headers = { authorization: `Bearer ${token}` };
   return {
     id: user.id as number,
+    headers,
     request: (method: Method, url: string, payload?: object) =>
-      app.inject({ method, url, payload, headers: { authorization: `Bearer ${token}` } }),
+      app.inject({ method, url, payload, headers }),
   };
 }
 

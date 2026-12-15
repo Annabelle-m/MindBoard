@@ -175,7 +175,7 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 { "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini", "api_key": "sk-…" }
 ```
 
-- Crée ou remplace la clé. `base_url` : `https://` uniquement, 500 caractères au plus. `model` : 1 à 200 caractères. `api_key` : 8 à 500 caractères.
+- Crée ou remplace la clé ; les trois champs sont obligatoires. `base_url` : `https://` uniquement, 500 caractères au plus, sans identifiant, requête (`?`) ni fragment (`#`) ; les `/` finaux sont retirés. `model` : 1 à 200 caractères. `api_key` : 8 à 500 caractères ASCII visibles, sans espace.
 - **200** `{ "llm_key": { "base_url", "model", "key_last4", "updated_at" } }` · **400**
 
 ### `DELETE /me/llm-key`
