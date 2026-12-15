@@ -4,7 +4,7 @@
 
 Projet au démarrage : rien n'est encore utilisable côté utilisateur. Objectif : une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL.
 
-Le projet a été redémarré le 15 décembre : la base du 14 décembre n'existe plus. Elle est recréée par la tâche [A-00](tasks/A-00-base-de-donnees.md) (en cours de relecture) : PostgreSQL démarre avec Docker Compose, crée le rôle `veille_api` et les 8 tables du [schéma relationnel](schema.md). Les décisions du lot 0 sont proposées dans [lot-0-cadrage.md](tasks/lot-0-cadrage.md).
+Le projet a été redémarré le 15 décembre : la base du 14 décembre n'existe plus. Elle est recréée par la tâche [A-00](tasks/A-00-base-de-donnees.md) (en cours de relecture) : PostgreSQL démarre avec Docker Compose, crée le rôle `veille_api` et les 8 tables du [schéma relationnel](schema.md). Le lot 0 est bouclé ([lot-0-cadrage.md](tasks/lot-0-cadrage.md)) : décisions D-01 à D-06 retenues, specs dans [specs/](specs/), contrat d'API dans [api.md](api.md). Reste à créer les clés LLM (E-03).
 
 Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), [backlog](BACKLOG.md), tâches dans [docs/tasks/](tasks/), README à écrire (E-04).
 
@@ -16,11 +16,11 @@ Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), 
 
 - **Stack** : extension WebExtensions (Manifest V3) pour Chrome et Firefox, API Node/TypeScript, PostgreSQL sous Docker Compose. Outils précis de l'API et de l'extension : décisions D-01 et D-02 du backlog.
 
-- **LLM** (choisi le 14 décembre, à revérifier en E-03 ; `docs/config/llm.md` et `scripts/test-llm-keys.mjs` sont à recréer) : trois fournisseurs gratuits en relais, au format d'API d'OpenAI. LLM 1 : `openai/gpt-oss-120b` chez Groq ; LLM 2 : `mistral-small-latest` ; LLM 3 : `gemini-flash-latest`. Un utilisateur peut brancher son compte payant avec sa clé API, chiffrée en base et jamais renvoyée au navigateur. Détails : [docs/config/llm.md](config/llm.md). `node scripts/test-llm-keys.mjs` vérifie les clés du `.env`.
+- **LLM** (choisi le 14 décembre, à revérifier en E-03) : trois fournisseurs gratuits en relais, au format d'API d'OpenAI. LLM 1 : `openai/gpt-oss-120b` chez Groq ; LLM 2 : `mistral-small-latest` ; LLM 3 : `gemini-flash-latest`. Un utilisateur peut brancher son compte payant avec sa clé API, chiffrée en base et jamais renvoyée au navigateur. Détails : [docs/config/llm.md](config/llm.md). `node scripts/test-llm-keys.mjs` vérifie les clés du `.env`.
 
 - **Base de données** : `cp .env.example .env` (remplacer les « change-me »), puis `docker compose up -d`. Recette SQL : `bash scripts/recette/recette-bdd.sh`. Les scripts de `db/init/` ne s'exécutent qu'à l'initialisation d'un volume vide ; après une modification, recréer le volume avec `docker compose down -v` (efface les données). `.gitattributes` force LF sur les `.sh` et `.sql`, sinon ils échouent dans le conteneur.
 
-- **Schéma** : D-04 (`cards.content`) et D-05 (`kind = 'post'`) sont intégrés directement dans le nouveau schéma, sous réserve de validation du lot 0.
+- **Schéma** : D-04 (`cards.content`) et D-05 (`kind = 'post'`) sont intégrés dans le schéma. Supprimer une carte garde les générations qui la citent (décision du 15 décembre).
 
 - **Contrôle du 15 décembre 2026 (PostgreSQL 17, environnement Linux de l'agent)** : recette A-00 passée (contraintes, droits de `veille_api`, transaction annulée, persistance). Détails et preuves dans [A-00](tasks/A-00-base-de-donnees.md).
 
@@ -35,7 +35,7 @@ Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), 
 | A — API et base | _à compléter_ |
 | B — Extension | _à compléter_ |
 
-Prochaines tâches : relire A-00, puis lot 0 du backlog (décisions D-01 à D-06, specs E-01, contrat d'API E-02, clés LLM E-03).
+Prochaines tâches : clés LLM (E-03), puis en parallèle A-01 (squelette de l'API) et B-01 (squelette de l'extension).
 
 ## TODO
 

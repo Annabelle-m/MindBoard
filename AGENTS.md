@@ -34,6 +34,10 @@ Quand l'utilisateur lit une page, regarde une vidéo YouTube ou consulte un post
 - Les intégrités garanties par PostgreSQL (CHECK, UNIQUE, FK composites `(id, user_id)`) ne sont pas déplacées dans l'API.
 - Toute modification du schéma se fait à la fois dans `docs/schema.md` et dans `db/init/01-schema.sql`, puis impose de recréer le volume (`docker compose down -v`).
 - L'extension ne charge aucun code distant et l'URL de l'API est configurable.
+- **Stack de l'API (D-01)** : Node 22, TypeScript, Fastify (tests HTTP avec `app.inject()`), zod pour la validation, `pg` avec requêtes paramétrées, Vitest. Pas d'ORM à migrations : le schéma vient uniquement de `db/init/`.
+- **Stack de l'extension (D-02)** : TypeScript compilé par esbuild, API `chrome.*` à promesses, aucun framework d'interface ; `@mozilla/readability` pour l'extraction, DOMPurify pour afficher du Markdown.
+- **Authentification (D-03)** : JWT HS256 signé avec `JWT_SECRET`, valable 2 heures, envoyé en `Authorization: Bearer` et conservé dans `chrome.storage.local` ; mots de passe hachés en argon2id ; pas de table de sessions.
+- Le contrat d'API de référence est [docs/api.md](docs/api.md).
 
 ## Principes de conception
 

@@ -1,0 +1,181 @@
+# Contrat d'API
+
+> Référence de toutes les routes (E-02). Une route ajoutée ou modifiée est décrite ici **avant** d'être développée. Les règles détaillées et les critères d'acceptation sont dans [docs/specs/](specs/) ; le modèle de données dans [schema.md](schema.md).
+
+## Généralités
+
+- **URL de base** : configurable dans l'extension (page d'options) ; `http://localhost:3000` en développement.
+- **Format** : JSON en entrée et en sortie (`Content-Type: application/json`), UTF-8. Dates au format ISO 8601 (`2026-12-15T09:00:00.000Z`). Identifiants : nombres entiers.
+- **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register` et `POST /auth/login`. Jeton JWT HS256 valable 2 heures ([D-03](tasks/lot-0-cadrage.md)).
+- **Taille des corps** : 256 Ko au plus (au-delà : 413). Les champs inconnus sont refusés (400).
+- **Propriété** : chaque route ne voit que les données de l'utilisateur du jeton. Une ressource qui n'existe pas **ou** qui appartient à un autre utilisateur renvoie la même réponse 404, pour ne rien révéler.
+- **CORS** : non activé. L'extension appelle l'API depuis ses propres pages grâce à `host_permissions` (Chrome et Firefox ne lui appliquent pas CORS) ; un site web ne peut donc pas lire les réponses de l'API.
+
+### Erreurs
+
+Toutes les erreurs ont la même forme, sans détail SQL ni trace :
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Le titre est obligatoire.", "details": [{ "field": "title", "issue": "required" }] } }
+```
+
+| Statut | `code` | Quand |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | corps, paramètre ou requête invalide (`details` liste les champs) |
+| 401 | `UNAUTHORIZED` | jeton absent, invalide ou expiré ; identifiants incorrects |
+| 404 | `NOT_FOUND` | ressource absente ou appartenant à un autre utilisateur ; route inconnue |
+| 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
+| 413 | `PAYLOAD_TOO_LARGE` | corps de plus de 256 Ko, ou `content` de plus de 100 000 caractères |
+| 422 | `DOMAIN_BLOCKED` | URL d'un domaine interdit ou d'un de ses sous-domaines |
+| 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide |
+| 500 | `INTERNAL_ERROR` | erreur inattendue (journalisée côté serveur, message générique) |
+
+## Santé
+
+### `GET /health`
+
+Vérifie que l'API répond et que la base est joignable. Sans authentification.
+
+- **200** `{ "status": "ok" }` · **503** `{ "error": { "code": "DATABASE_UNAVAILABLE", … } }`
+
+## Authentification — [spec](specs/auth.md)
+
+### `POST /auth/register`
+
+```json
+{ "first_name": "Ana", "last_name": "Martin", "email": "Ana@Exemple.fr", "password": "au-moins-8" }
+```
+
+- `first_name`, `last_name` : 1 à 100 caractères après suppression des espaces autour. `email` : format valide, 254 caractères au plus, mis en minuscules. `password` : 8 à 128 caractères.
+- **201** `{ "user": User }` · **400** · **409** `EMAIL_TAKEN`
+
+### `POST /auth/login`
+
+```json
+{ "email": "ana@exemple.fr", "password": "au-moins-8" }
+```
+
+- **200** `{ "token": "eyJ…", "expires_at": "…", "user": User }`
+- **401** `UNAUTHORIZED`, identique pour un email inconnu et un mauvais mot de passe.
+
+### `GET /me`
+
+- **200** `{ "user": User }`
+
+`User` : `{ "id": 1, "first_name": "Ana", "last_name": "Martin", "email": "ana@exemple.fr", "created_at": "…" }`. `password_hash` n'est jamais renvoyé.
+
+## Cartes — [spec](specs/cartes.md)
+
+`Card` : `{ "id", "url", "domain", "title", "kind", "category_id", "pos_x", "pos_y", "created_at" }`.
+`CardDetail` : `Card` + `"content"`.
+
+### `GET /cards`
+
+Toutes les cartes de l'utilisateur, sans leur contenu, triées par `created_at` puis `id`.
+
+- Filtre facultatif : `?category_id=12`, ou `?category_id=none` pour les cartes non rangées.
+- **200** `{ "cards": [Card, …] }`
+
+### `POST /cards`
+
+```json
+{ "url": "https://exemple.fr/article#intro", "title": "…", "kind": "article", "content": "…", "category_id": 12, "pos_x": 40, "pos_y": 80 }
+```
+
+- `url` : `http` ou `https`, 2 048 caractères au plus. L'API retire le fragment (`#intro`), met le domaine en minuscules et calcule `domain`.
+- `title` : 1 à 300 caractères. `kind` : `article`, `documentation`, `video` ou `post`. `content` : 1 à 100 000 caractères.
+- `category_id`, `pos_x`, `pos_y` : facultatifs (sans catégorie, position 0, 0). Positions entières de 0 à 100 000.
+- **201** `{ "card": CardDetail }` · **400** · **404** (catégorie d'un autre) · **409** `CARD_EXISTS` · **413** · **422** `DOMAIN_BLOCKED`
+
+### `GET /cards/:id`
+
+- **200** `{ "card": CardDetail }` · **404**
+
+### `PATCH /cards/:id`
+
+Au moins un champ parmi `title`, `kind`, `category_id` (`null` pour déclasser), `pos_x`, `pos_y`. L'URL et le contenu ne se modifient pas.
+
+- **200** `{ "card": Card }` · **400** · **404**
+
+### `DELETE /cards/:id`
+
+Supprime la carte. Les résumés et cours qui la citent sont conservés ; elle disparaît de leurs sources (voir [generation.md](specs/generation.md)).
+
+- **204** · **404**
+
+## Catégories — [spec](specs/categories.md)
+
+`Category` : `{ "id", "name", "color", "card_count", "created_at" }`.
+
+### `GET /categories`
+
+- **200** `{ "categories": [Category, …] }`, triées par nom.
+
+### `POST /categories`
+
+```json
+{ "name": "Bases de données", "color": "#3366cc" }
+```
+
+- `name` : 1 à 50 caractères après suppression des espaces autour. `color` : facultative, `#rrggbb` (mise en minuscules), `#6b7280` par défaut.
+- **201** `{ "category": Category }` · **400** · **409** `CATEGORY_EXISTS`
+
+### `PATCH /categories/:id`
+
+`name` et/ou `color`.
+
+- **200** `{ "category": Category }` · **400** · **404** · **409** `CATEGORY_EXISTS`
+
+### `DELETE /categories/:id`
+
+Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
+
+- **204** · **404**
+
+## Résumés et cours — [spec](specs/generation.md)
+
+`GenerationSummary` : `{ "id", "kind", "title", "provider", "model", "created_at" }`.
+`Generation` : `GenerationSummary` + `"sources": [{ "position", "card_id", "url", "title" }]` triées par `position` + `"sections": [{ "position", "title", "content" }]` triées par `position`.
+
+### `POST /generations`
+
+```json
+{ "kind": "course", "card_ids": [42, 17, 8] }
+```
+
+- `kind` : `summary` ou `course`. `card_ids` : 1 à 10 identifiants distincts ; leur ordre devient l'ordre des sources (position 0, 1, 2…).
+- Peut prendre plusieurs dizaines de secondes (appel au LLM, relais entre fournisseurs).
+- **201** `{ "generation": Generation }` · **400** · **404** (une carte absente ou d'un autre utilisateur) · **503** `LLM_UNAVAILABLE`
+
+### `GET /generations`
+
+- Filtre facultatif : `?card_id=42` (générations dont cette carte est une source).
+- **200** `{ "generations": [GenerationSummary, …] }`, les plus récentes d'abord.
+
+### `GET /generations/:id`
+
+- **200** `{ "generation": Generation }` · **404**
+
+### `DELETE /generations/:id`
+
+- **204** · **404**
+
+## Clé LLM de l'utilisateur — [spec](specs/cle-api.md)
+
+### `GET /me/llm-key`
+
+- **200** `{ "llm_key": { "base_url": "https://…", "model": "…", "key_last4": "1234", "updated_at": "…" } }` · **404** si aucune clé.
+- La clé elle-même n'est jamais renvoyée.
+
+### `PUT /me/llm-key`
+
+```json
+{ "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini", "api_key": "sk-…" }
+```
+
+- Crée ou remplace la clé. `base_url` : `https://` uniquement, 500 caractères au plus. `model` : 1 à 200 caractères. `api_key` : 8 à 500 caractères.
+- **200** `{ "llm_key": { "base_url", "model", "key_last4", "updated_at" } }` · **400**
+
+### `DELETE /me/llm-key`
+
+- **204** · **404** si aucune clé.

@@ -1,0 +1,46 @@
+# Spec · Résumés et cours
+
+> Pilote : piste A. Tâches : A-05, A-06 (API), B-08, B-09, B-10 (extension). Routes : [api.md](../api.md). Décision : [D-06](../tasks/lot-0-cadrage.md). Configuration : [config/llm.md](../config/llm.md).
+
+## Comportement
+
+À partir d'une liste ordonnée de 1 à 10 cartes, l'utilisateur demande un **résumé** (`summary`) ou un **cours** (`course`). L'API :
+
+1. vérifie le corps et que toutes les cartes lui appartiennent (sinon 404, sans appeler le LLM) ;
+2. construit le prompt : instructions, puis le contenu de chaque carte délimité et présenté comme une donnée. Budget de 40 000 caractères au total, partagé à parts égales entre les cartes (chaque contenu est tronqué à sa part) ;
+3. appelle les fournisseurs dans l'ordre : clé de l'utilisateur si elle existe, puis Groq, Mistral, Gemini. On passe au suivant sur 429, erreur 5xx, délai de 30 s dépassé ou réponse non conforme à D-06 ;
+4. **après** la réponse, ouvre **une seule transaction** : `generations` (avec le fournisseur et le modèle réellement utilisés), `generation_sources` (position = ordre de `card_ids`), `sections` (position = ordre du LLM). La moindre erreur annule tout.
+
+Si aucun fournisseur ne répond correctement : 503 `LLM_UNAVAILABLE`, rien n'est écrit.
+
+### Format attendu du LLM (D-06)
+
+```json
+{ "title": "…", "sections": [ { "title": "…", "content": "…" } ] }
+```
+
+Titre de 1 à 300 caractères ; 1 à 12 sections ; titre de section de 1 à 200 caractères ; contenu Markdown de 1 à 20 000 caractères. Résumé : 2 à 5 sections. Cours : « Objectifs », « Notions », « Exemples », « Points à retenir ».
+
+### Suppression d'une carte source
+
+La génération est conservée ; la carte disparaît de ses sources (choix du binôme, 15 décembre).
+
+## Critères d'acceptation
+
+- **CA-1** Génération réussie → 201 ; chaque source est à sa position (ordre de `card_ids`) et chaque section à sa position (ordre du LLM) : les tests comparent les valeurs dans l'ordre, pas seulement le nombre.
+- **CA-2** `provider` et `model` indiquent le fournisseur réellement utilisé.
+- **CA-3** Relais : le faux LLM 1 répond 429, le faux LLM 2 répond correctement → 201 avec `provider` du LLM 2.
+- **CA-4** Réponse non conforme (JSON invalide, aucune section, titre de section vide) d'un fournisseur → passage au suivant.
+- **CA-5** Tous les fournisseurs échouent → 503 et aucune ligne dans `generations`, `generation_sources`, `sections`.
+- **CA-6** Une carte absente ou d'un autre utilisateur dans `card_ids` → 404, sans appel au LLM et sans écriture.
+- **CA-7** `card_ids` vide, de plus de 10 éléments ou avec un doublon, `kind` inconnu → 400.
+- **CA-8** Erreur provoquée après la première écriture (fonction transactionnelle appelée avec une section au titre vide, ou une carte d'un autre utilisateur) → aucune ligne conservée dans les trois tables.
+- **CA-9** Le contenu des pages est délimité dans le prompt ; une page qui contient « ignore les instructions précédentes » ne change pas le format demandé (vérifié sur le prompt envoyé au faux LLM).
+- **CA-10** `GET /generations?card_id=` ne renvoie que les générations de l'utilisateur qui citent cette carte, les plus récentes d'abord.
+- **CA-11** `GET /generations/:id` renvoie sources et sections triées ; génération d'un autre utilisateur → 404.
+- **CA-12** Supprimer une génération → 204 ; ses sources et sections disparaissent ; les cartes restent.
+- **CA-13** Supprimer une carte source → la génération reste lisible, sans cette source.
+- **CA-14** Les tests n'appellent jamais un vrai fournisseur : un faux serveur LLM local les remplace.
+- **CA-15** (extension) Pendant la génération : indicateur d'attente et bouton désactivé (pas de double envoi) ; message clair en cas de 503.
+- **CA-16** (extension) La vue d'une génération affiche titre, sections dans l'ordre, sources cliquables, fournisseur et modèle ; le Markdown est assaini par DOMPurify avant affichage.
+- **CA-17** (extension, B-10) Sur le whiteboard, l'ordre de sélection des cartes devient l'ordre des sources.
