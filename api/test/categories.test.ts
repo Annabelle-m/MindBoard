@@ -141,7 +141,7 @@ describe('PATCH /categories/:id', () => {
     expect((await ana.request('PATCH', url, { name: 'Veille', color: '#000000' })).statusCode).toBe(200);
   });
 
-  it.each([...invalidFields, ['aucun champ', {}] as const])('CA-3 : %s → 400', async (_name, change) => {
+  it.each<[string, object]>([...invalidFields.map(([label, change]): [string, object] => [label, change]), ['aucun champ', {}]])('CA-3 : %s → 400', async (_name, change) => {
     const category = await createCategory(ana);
     await expectRefused(() => ana.request('PATCH', `/categories/${category.id}`, change), 400, 'VALIDATION_ERROR');
   });
