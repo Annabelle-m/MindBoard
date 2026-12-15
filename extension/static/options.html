@@ -2,22 +2,28 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>MindBoard · Options</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindBoard · Paramètres</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body class="options">
-  <h1>Options</h1>
+<body class="app">
+  <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <main class="page options">
+  <header class="page-header"><h1>Paramètres</h1></header>
+  <section class="panel">
+  <h2>Connexion à l'API</h2>
   <form id="api-form">
     <label for="api-url">URL de l'API</label>
     <input id="api-url" type="url" required placeholder="http://localhost:3000">
     <div class="actions">
-      <button type="submit">Enregistrer</button>
+      <button type="submit" class="primary">Enregistrer</button>
       <button id="test-api" type="button">Tester la connexion</button>
     </div>
   </form>
   <p id="status" role="status"></p>
+  </section>
 
-  <section id="llm-section">
+  <section id="llm-section" class="panel">
     <h2>Clé LLM personnelle</h2>
     <p class="muted">Facultatif. Avec votre propre fournisseur compatible avec l'API d'OpenAI, vos résumés et cours passent d'abord par lui, puis par le relais gratuit s'il échoue. La clé est envoyée à l'API, qui la chiffre ; l'extension ne la garde pas.</p>
     <p id="llm-logged-out" hidden>Connectez-vous depuis le popup de l'extension pour enregistrer une clé.</p>
@@ -31,13 +37,14 @@
         <label for="llm-api-key">Clé API</label>
         <input id="llm-api-key" type="password" required minlength="8" maxlength="500" autocomplete="off" spellcheck="false">
         <div class="actions">
-          <button id="llm-save" type="submit">Enregistrer la clé</button>
+          <button id="llm-save" type="submit" class="primary">Enregistrer la clé</button>
           <button id="llm-delete" type="button" class="danger" hidden>Supprimer la clé</button>
         </div>
       </form>
       <p id="llm-status" role="status"></p>
     </div>
   </section>
+  </main>
   <script type="module" src="options.js"></script>
 </body>
 </html>

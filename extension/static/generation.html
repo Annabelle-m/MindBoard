@@ -2,11 +2,13 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MindBoard · Génération</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body class="generation-page">
-  <p><a href="whiteboard.html">← Whiteboard</a></p>
+<body class="app">
+  <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <main class="page generation-page">
   <p id="status" role="status"></p>
   <article id="generation" hidden>
     <p id="generation-kind" class="kind-label"></p>
@@ -19,6 +21,7 @@
     </section>
     <div id="sections"></div>
   </article>
+  </main>
   <script type="module" src="generation.js"></script>
 </body>
 </html>

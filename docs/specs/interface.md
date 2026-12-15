@@ -35,5 +35,5 @@ Aucune route n'est ajoutée à l'API : tout vient de `/me`, `/cards`, `/categori
 - **CA-7** La recherche ignore majuscules et accents et porte sur le titre, le domaine et la catégorie. Elle se combine avec les filtres (catégorie ou non rangées ; en attente, résumé, cours) et le tri (récentes, anciennes, titre).
 - **CA-8** Chaque ligne affiche titre, domaine, date, type, catégorie et état : « En attente », « Résumé », « Cours ». Les deux derniers ouvrent la génération la plus récente de ce type.
 - **CA-9** Supprimer depuis la bibliothèque demande une confirmation ; la ligne disparaît sans rechargement.
-- **CA-10** Messages distincts : chargement, aucune carte, aucun résultat, erreur de l'API.
+- **CA-10** Messages distincts : chargement, aucune carte, aucun résultat, erreur de l'API. Une panne du serveur n'est pas présentée comme une session expirée.
 - **CA-11** Tout texte venant d'une page est inséré avec `textContent` ; une URL qui n'est ni http ni https ne devient pas un lien.

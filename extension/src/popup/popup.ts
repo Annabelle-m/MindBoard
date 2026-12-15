@@ -198,10 +198,12 @@ $('show-login').addEventListener('click', (e) => { e.preventDefault(); toggleFor
 
 $('logout').addEventListener('click', () => void logout());
 
-$('open-whiteboard').addEventListener('click', async () => {
-  await chrome.tabs.create({ url: chrome.runtime.getURL('whiteboard.html') });
-  window.close();
-});
+for (const [button, page] of [['open-home', 'home.html'], ['open-whiteboard', 'whiteboard.html']]) {
+  $(button).addEventListener('click', async () => {
+    await chrome.tabs.create({ url: chrome.runtime.getURL(page) });
+    window.close();
+  });
+}
 for (const link of document.querySelectorAll('.open-options')) {
   link.addEventListener('click', (e) => { e.preventDefault(); void chrome.runtime.openOptionsPage(); });
 }

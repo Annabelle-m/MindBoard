@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindBoard · Accueil</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="app">
+  <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <main class="page">
+    <p id="logged-out" class="notice" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
+    <p id="loading" class="muted" hidden><span class="spinner" aria-hidden="true"></span> Chargement…</p>
+    <p id="status" role="status"></p>
+    <div id="content" hidden>
+      <form class="search" action="library.html" role="search">
+        <input id="search" name="q" type="search" placeholder="Rechercher un article, un site, une catégorie…" aria-label="Rechercher dans la bibliothèque">
+      </form>
+      <header class="page-header">
+        <h1 id="greeting"></h1>
+        <p class="muted">Apprenez aujourd'hui. Retenez pour demain.</p>
+      </header>
+
+      <section class="panel" aria-labelledby="queue-title">
+        <div class="section-header">
+          <h2 id="queue-title">Fil d'attente <span id="queue-count" class="count-badge"></span></h2>
+          <a id="queue-all" href="library.html?status=pending">Voir tout</a>
+        </div>
+        <ul id="queue" class="article-list"></ul>
+        <p id="queue-empty" class="muted" hidden>Votre fil d'attente est vide. Pour enregistrer un article, ouvrez-le puis cliquez sur l'icône MindBoard de la barre d'outils.</p>
+      </section>
+
+      <section aria-labelledby="favorites-title">
+        <div class="section-header">
+          <h2 id="favorites-title">Mes catégories</h2>
+          <button id="choose-favorites" type="button">Choisir mes catégories</button>
+        </div>
+        <div id="favorites" class="category-grid"></div>
+        <p id="favorites-empty" class="notice" hidden>Aucune catégorie pour le moment. Créez-en une depuis le <a href="whiteboard.html">whiteboard</a>.</p>
+      </section>
+    </div>
+
+    <dialog id="favorites-dialog" aria-labelledby="favorites-dialog-title">
+      <form id="favorites-form" class="stack">
+        <h2 id="favorites-dialog-title">Mes catégories sur l'accueil</h2>
+        <div id="favorites-fields" class="stack"></div>
+        <p id="favorites-error" class="error" role="alert" hidden>Choisissez des catégories différentes.</p>
+        <div class="actions">
+          <button type="submit" class="primary">Enregistrer</button>
+          <button id="favorites-cancel" type="button">Annuler</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <script type="module" src="home.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@
 import { api, ApiError } from '../lib/api';
 import { formatDate } from '../lib/generations';
 import { deleteLlmKey, getLlmKey, llmKeyErrorMessage, maskedKey, saveLlmKey, type LlmKey } from '../lib/llm-key';
+import { mountShell } from '../lib/shell';
 import { getApiUrl, getToken, normalizeApiUrl, onTokenChange, originPattern, setApiUrl, InvalidApiUrlError } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -122,6 +123,7 @@ llmDelete.addEventListener('click', async () => {
   }
 });
 
+void mountShell();
 onTokenChange((token) => void renderLlm(token));
 input.value = await getApiUrl();
 await renderLlm(await getToken());

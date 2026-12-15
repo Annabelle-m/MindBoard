@@ -495,7 +495,7 @@ try {
     && (await apiCall(popup, 'GET', '/me/llm-key')).status === 404 && (await options.isHidden('#llm-delete')));
 
   // B-12 : navigation, accueil et bibliothèque. Compte neuf, pour partir d'un état connu.
-  const navLabels = (tab) => tab.$$eval('#app-nav a .label', (els) => els.map((el) => el.textContent).join('|'));
+  const navLabels = (tab) => tab.$$eval('#app-nav .nav-list .label', (els) => els.map((el) => el.textContent).join('|'));
   const currentPage = (tab) => tab.$eval('#app-nav [aria-current=page] .label', (el) => el.textContent);
   const NAV = 'Accueil|Bibliothèque|Whiteboard|Paramètres';
   check('B-12 CA-1 navigation identique sur le whiteboard, les paramètres et la vue d\'une génération',

@@ -64,3 +64,15 @@ export function onTokenChange(callback: (token: string | null) => void): void {
     }
   });
 }
+
+// --- Catégories favorites de l'accueil (B-12) : préférence d'affichage, propre à chaque compte ---
+const favoritesKey = (userId: number) => `favorites:${userId}`;
+
+export async function getFavoriteIds(userId: number): Promise<number[]> {
+  const key = favoritesKey(userId);
+  return ((await chrome.storage.local.get(key))[key] as number[] | undefined) ?? [];
+}
+
+export async function setFavoriteIds(userId: number, categoryIds: number[]): Promise<void> {
+  await chrome.storage.local.set({ [favoritesKey(userId)]: categoryIds });
+}
