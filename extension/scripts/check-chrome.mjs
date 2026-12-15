@@ -7,6 +7,8 @@
 // B-06 : glisser-déposer enregistré et retrouvé après rechargement ; échec de l'API → carte remise en place.
 // B-07 : catégories depuis le whiteboard : créer, ranger, filtrer, renommer, recolorer, nom déjà pris, supprimer.
 // B-08 : « Résumer » et « Cours » depuis le popup : carte créée ou réutilisée, attente, double clic, 503, onglet ouvert.
+// B-09 : vue d'une génération (sources, fournisseur, Markdown assaini) ; résumés et cours d'une carte dans le whiteboard.
+// B-10 : whiteboard : plusieurs cartes sélectionnées (Maj+clic), l'ordre de sélection devient l'ordre des sources ; 503.
 // Avec la vraie API, lancer aussi le faux LLM (scripts/fake-llm.mjs) et l'API avec GEMINI_BASE_URL=http://127.0.0.1:4010.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 // Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
@@ -33,7 +35,9 @@ console.log(realApi ? 'API : vraie API sur http://localhost:3000' : 'API : fauss
 // Email unique : la vraie API garde les comptes d'un essai à l'autre.
 const email = `ana.${Date.now()}@exemple.fr`;
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixtures');
+let pixelHits = 0; // image piégée de la réponse du faux LLM : ne doit jamais être chargée (B-09)
 const pages = createServer((req, res) => {
+  if (req.url.startsWith('/pixel')) pixelHits++;
   if (req.url.startsWith('/llm-indisponible')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end('<html><head><title>Panne simulée</title></head><body><p>LLM indisponible : page de test.</p></body></html>');
@@ -58,8 +62,8 @@ const check = (label, ok) => { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${label}`);
 async function open(id, page, query = '') {
   const tab = await context.newPage();
   tab.on('pageerror', (e) => errors.push(`${page}: ${e.message}`));
-  // Les 401, 404 et 409 attendus, et le serveur volontairement injoignable (B-06), apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
-  tab.on('console', (m) => m.type() === 'error' && !/status of 40[0149]|ERR_CONNECTION_REFUSED/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
+  // Les 401, 404, 409 et 503 attendus, et le serveur volontairement injoignable (B-06), apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
+  tab.on('console', (m) => m.type() === 'error' && !/status of (40[0149]|503)|ERR_CONNECTION_REFUSED/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
   await tab.goto(`chrome-extension://${id}/${page}.html${query}`);
   await tab.waitForLoadState('load');
   return tab;
@@ -339,7 +343,29 @@ try {
     && (await genPage.$$eval('#sections h2', (els) => els.map((e) => e.textContent))).join('|') === created.sections.map((x) => x.title).join('|'));
   const perCard = (await apiCall(popup, 'GET', `/generations?card_id=${genCard.id}`)).body.generations;
   check('B-08 CA-6 un deuxième clic pendant la génération n\'a rien envoyé', perCard.length === 1);
-  await shot(genPage, 'generation', { width: 900, height: 600 });
+  await shot(genPage, 'generation', { width: 900, height: 900 });
+
+  // B-09 : vue complète. La réponse du faux LLM contient une section piégée (script, image, lien javascript:).
+  const view = await genPage.evaluate(() => ({
+    kind: document.getElementById('generation-kind').textContent,
+    meta: document.getElementById('generation-meta').textContent,
+    sources: [...document.querySelectorAll('#sources li')].map((li) => {
+      const [title, card] = li.querySelectorAll('a');
+      return [title.textContent, title.getAttribute('href'), title.target, card.getAttribute('href')];
+    }),
+    sections: [...document.querySelectorAll('#sections > section h2')].map((h) => h.textContent),
+    strong: document.querySelectorAll('#sections strong').length,
+    dangerous: document.querySelectorAll('#sections img, #sections script, #sections [onerror]').length,
+    links: [...document.querySelectorAll('#sections a')].map((a) => [a.textContent, a.getAttribute('href'), a.target]),
+    title: document.title,
+  }));
+  check('B-09 CA-16 titre, type, fournisseur et modèle, sources cliquables dans l\'ordre, sections dans l\'ordre',
+    view.kind === 'Résumé' && view.meta.includes(`Généré par ${created.provider} (modèle ${created.model})`)
+    && JSON.stringify(view.sources) === JSON.stringify(created.sources.map((x) => [x.title, x.url, '_blank', `whiteboard.html?card=${x.card_id}`]))
+    && view.sections.join('|') === created.sections.map((x) => x.title).join('|') && view.strong > 0);
+  check('B-09 CA-16 Markdown assaini : ni script, ni image, lien javascript: neutralisé, rien n\'a été exécuté ni chargé',
+    view.dangerous === 0 && view.title === `MindBoard · ${created.title}` && pixelHits === 0
+    && JSON.stringify(view.links) === JSON.stringify([['documentation', 'https://www.postgresql.org/docs/', '_blank'], ['lien piégé', null, '_blank']]));
 
   const gen2 = await open(id, 'popup', `?tabId=${tabId}`);
   await gen2.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
@@ -352,6 +378,19 @@ try {
     (await apiCall(popup, 'GET', '/cards')).body.cards.length === cardsBefore + 1 && courseGen.kind === 'course'
     && courseGen.sources[0].card_id === genCard.id);
 
+  // B-09 : depuis la carte du whiteboard, liste de ses résumés et cours, les plus récents d'abord.
+  const wbGen = await open(id, 'whiteboard', `?card=${genCard.id}`);
+  await wbGen.waitForFunction(() => document.querySelectorAll('#detail-generations li').length === 2, null, { timeout: 5000 });
+  const listed = await wbGen.$$eval('#detail-generations li', (lis) => lis.map((li) => [li.querySelector('a').getAttribute('href'), li.querySelector('a').textContent, li.querySelector('.muted').textContent.split(' · ')[0]]));
+  check('B-09 whiteboard : la carte liste son cours puis son résumé, avec un lien vers chacun',
+    JSON.stringify(listed) === JSON.stringify([[`generation.html?id=${courseId}`, courseGen.title, 'Cours'], [`generation.html?id=${genId}`, created.title, 'Résumé']]));
+  const fromBoard = context.waitForEvent('page', { predicate: (p) => p.url().endsWith(`/generation.html?id=${courseId}`), timeout: 10_000 });
+  await wbGen.click('#detail-generations li:first-child a');
+  const courseView = await fromBoard;
+  await courseView.waitForSelector('#generation:not([hidden])', { timeout: 10_000 });
+  check('B-09 whiteboard : le lien ouvre le cours dans un onglet', (await courseView.textContent('#generation-kind')) === 'Cours');
+  await shot(wbGen, 'whiteboard-generations', { width: 1100, height: 650 });
+
   // 503 : page dont le contenu fait échouer le faux LLM.
   const downTab = await context.newPage();
   await downTab.goto('http://localhost:8081/llm-indisponible');
@@ -361,6 +400,50 @@ try {
   await down.click('#summarize');
   check('B-08 CA-7 503 : message dédié, boutons réactivés',
     await statusIs(down, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000).then(async (ok) => ok && !(await down.isDisabled('#summarize')) && !(await down.isVisible('#generating'))));
+
+  // B-10 : trois cartes, sélectionnées dans un ordre différent de leur ordre de création.
+  const mk = async (n, x, y, content = 'Contenu de test pour la génération multi-cartes.') => (await apiCall(popup, 'POST', '/cards', {
+    url: `https://exemple.fr/b10-${Date.now()}-${n}`, title: `Carte B-10 n° ${n}`, kind: 'article', content, pos_x: x, pos_y: y,
+  })).body.card;
+  const [c1, c2, c3] = [await mk(1, 300, 40), await mk(2, 600, 40), await mk(3, 900, 40)];
+  const cDown = await mk(4, 300, 300, 'LLM indisponible : page de test.');
+  const multi = await open(id, 'whiteboard');
+  await multi.waitForSelector(`.card[data-id="${c3.id}"]`, { timeout: 5000 });
+  const badges = () => multi.$$eval('.card.picked', (els) => els.map((el) => [Number(el.dataset.id), el.querySelector('.pick-order').textContent]).sort((a, b) => a[1] - b[1]));
+  check('B-10 aucune sélection : barre de sélection masquée', await multi.isHidden('#selection-bar'));
+  for (const c of [c3, c1, c2]) await multi.click(`.card[data-id="${c.id}"]`, { modifiers: ['Shift'] });
+  await multi.click(`.card[data-id="${c1.id}"]`, { modifiers: ['Control'] }); // retirée : c2 remonte
+  await multi.click(`.card[data-id="${c1.id}"]`, { modifiers: ['Shift'] }); // réajoutée à la fin
+  check('B-10 Maj/Ctrl+clic : numéros dans l\'ordre de sélection, une carte retirée puis réajoutée passe à la fin, détail non ouvert',
+    JSON.stringify(await badges()) === JSON.stringify([[c3.id, '1'], [c2.id, '2'], [c1.id, '3']])
+    && (await multi.textContent('#selection-count')) === '3 cartes sélectionnées, dans l\'ordre des numéros' && (await multi.isHidden('#detail')));
+  await shot(multi, 'whiteboard-selection', { width: 1300, height: 650 });
+
+  const multiOpened = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id='), timeout: 120_000 });
+  await multi.click('#selection-course');
+  const multiWaiting = (await multi.isVisible('#selection-generating')) && (await multi.isDisabled('#selection-summary'))
+    && (await multi.isDisabled('#selection-course'));
+  const multiPage = await multiOpened;
+  const multiId = Number(new URL(multiPage.url()).searchParams.get('id'));
+  const multiGen = (await apiCall(popup, 'GET', `/generations/${multiId}`)).body.generation;
+  await multiPage.waitForSelector('#generation:not([hidden])', { timeout: 10_000 });
+  check('B-10 CA-15 pendant la génération : indicateur et boutons désactivés', multiWaiting);
+  check('B-10 CA-17 cours de 3 cartes : sources dans l\'ordre de sélection, dans l\'API et dans la vue',
+    multiGen.kind === 'course' && JSON.stringify(multiGen.sources.map((x) => [x.position, x.card_id])) === JSON.stringify([[0, c3.id], [1, c2.id], [2, c1.id]])
+    && (await multiPage.$$eval('#sources li a:first-child', (as) => as.map((a) => a.textContent))).join('|') === [c3, c2, c1].map((c) => c.title).join('|'));
+  check('B-10 après la génération : sélection vidée, message de réussite',
+    await statusIs(multi, 'Cours prêt : ouvert dans un nouvel onglet.', 5000).then(async (ok) => ok && (await multi.isHidden('#selection-bar')) && (await badges()).length === 0));
+
+  // Sélection depuis le détail de la carte, puis 503 : la sélection est gardée pour réessayer.
+  await multi.click(`.card[data-id="${cDown.id}"]`);
+  await multi.click('#detail-pick');
+  await multi.click(`.card[data-id="${c2.id}"]`, { modifiers: ['Shift'] });
+  const pickedFromDetail = JSON.stringify(await badges()) === JSON.stringify([[cDown.id, '1'], [c2.id, '2']])
+    && (await multi.textContent('#detail-pick')) === 'Retirer de la sélection';
+  await multi.click('#selection-summary');
+  check('B-10 « Ajouter à la sélection » depuis le détail ; 503 : message dédié, sélection gardée, boutons réactivés',
+    pickedFromDetail && await statusIs(multi, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000).then(async (ok) => ok
+      && (await badges()).length === 2 && !(await multi.isDisabled('#selection-summary')) && (await multi.isHidden('#selection-generating'))));
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
   await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));

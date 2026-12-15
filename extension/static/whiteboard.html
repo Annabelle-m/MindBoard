@@ -9,6 +9,13 @@
   <header class="topbar">
     <h1>MindBoard</h1>
     <p id="status" role="status"></p>
+    <div id="selection-bar" class="selection-bar" hidden>
+      <span id="selection-count"></span>
+      <button id="selection-summary" type="button">Résumer</button>
+      <button id="selection-course" type="button">Cours</button>
+      <button id="selection-clear" type="button">Vider la sélection</button>
+      <span id="selection-generating" class="generating" hidden><span class="spinner"></span>Génération en cours, cela peut prendre une minute…</span>
+    </div>
   </header>
   <p id="logged-out" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
 
@@ -28,6 +35,7 @@
         </div>
         <button type="submit">Ajouter</button>
       </form>
+      <p class="muted hint">Pour un résumé ou un cours de plusieurs cartes : Maj+clic (ou Ctrl+clic) sur chaque carte, dans l'ordre voulu, puis « Résumer » ou « Cours » en haut.</p>
     </aside>
 
     <main id="board-scroll">
@@ -46,6 +54,10 @@
       <p><a id="detail-link" target="_blank" rel="noopener noreferrer">Ouvrir la page</a></p>
       <label for="detail-category">Catégorie</label>
       <select id="detail-category"></select>
+      <h3>Résumés et cours</h3>
+      <p id="detail-generations-status" class="muted"></p>
+      <ul id="detail-generations" class="generation-list"></ul>
+      <button id="detail-pick" type="button"></button>
       <button id="detail-delete" type="button" class="danger">Supprimer la carte</button>
     </aside>
   </div>

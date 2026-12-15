@@ -6,9 +6,17 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="generation-page">
+  <p><a href="whiteboard.html">← Whiteboard</a></p>
   <p id="status" role="status"></p>
   <article id="generation" hidden>
+    <p id="generation-kind" class="kind-label"></p>
     <h1 id="generation-title"></h1>
+    <p id="generation-meta" class="muted"></p>
+    <section id="sources-block">
+      <h2>Sources</h2>
+      <ol id="sources"></ol>
+      <p id="sources-empty" class="muted" hidden>Les cartes sources ont été supprimées depuis.</p>
+    </section>
     <div id="sections"></div>
   </article>
   <script type="module" src="generation.js"></script>
