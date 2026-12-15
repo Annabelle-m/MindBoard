@@ -10,62 +10,66 @@
 </head>
 <body class="app">
   <nav id="app-nav" aria-label="Navigation principale"></nav>
-  <main class="page">
-    <header class="library-header">
-      <div>
-        <h1>Bibliothèque</h1>
-        <p>Retrouvez tous vos articles, organisés par catégorie.</p>
-      </div>
-      <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
-    </header>
+  <div class="shell">
+  <header class="topbar">
+    <h1 class="topbar-title">Bibliothèque</h1>
+    <form id="search-form" class="search" role="search">
+      <span data-icon="search"></span>
+      <input id="search" type="search" placeholder="Article, site ou catégorie…" aria-label="Rechercher">
+    </form>
+    <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
+  </header>
+  <main class="page wide">
     <p id="logged-out" class="notice" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
     <p id="loading" class="notice" hidden><span class="spinner" aria-hidden="true"></span> Chargement…</p>
     <div id="content" hidden>
-      <form id="search-form" role="search">
-        <div class="search">
-          <span data-icon="search"></span>
-          <input id="search" type="search" placeholder="Rechercher un article, un site, une catégorie…" aria-label="Rechercher">
+      <div class="category-nav">
+        <div id="filter-category" class="category-chips" role="group" aria-label="Choisir une catégorie"></div>
+        <button id="new-category" type="button" class="category-chip add"><span data-icon="plus"></span>Nouvelle catégorie</button>
+        <form id="new-category-form" class="new-category-form" hidden>
+          <input id="new-category-name" required maxlength="50" placeholder="Nom de la catégorie" aria-label="Nom de la nouvelle catégorie" autocomplete="off">
+          <button type="submit" class="primary">Créer</button>
+          <button id="new-category-cancel" type="button">Annuler</button>
+        </form>
+      </div>
+      <form id="filter-form" class="library-toolbar" aria-label="Filtres et tri">
+        <div id="filter-status" class="segmented" role="radiogroup" aria-label="État des articles">
+          <label><input type="radio" name="status" value="all" checked><span>Tous</span></label>
+          <label><input type="radio" name="status" value="pending"><span><span data-icon="clock"></span>En attente</span></label>
+          <label><input type="radio" name="status" value="summary"><span><span data-icon="doc"></span>Avec résumé</span></label>
+          <label><input type="radio" name="status" value="course"><span><span data-icon="bolt"></span>Avec cours</span></label>
         </div>
-        <div class="filter-bar">
-          <label for="filter-category">Catégorie</label>
-          <span class="select"><span data-icon="tiles"></span>
-            <select id="filter-category">
-              <option value="all">Toutes les catégories</option>
-              <option value="none">Sans catégorie</option>
-            </select>
-          </span>
-          <span class="separator"></span>
-          <span id="status-label">Type</span>
-          <div id="filter-status" class="segmented" role="radiogroup" aria-labelledby="status-label">
-            <label><input type="radio" name="status" value="all" checked><span>Tous</span></label>
-            <label><input type="radio" name="status" value="pending"><span><span data-icon="clock"></span>En attente</span></label>
-            <label><input type="radio" name="status" value="summary"><span><span data-icon="doc"></span>Résumé</span></label>
-            <label><input type="radio" name="status" value="course"><span><span data-icon="bolt"></span>Cours</span></label>
-          </div>
-          <span class="separator"></span>
-          <label for="sort">Trier par</label>
-          <span class="select"><span data-icon="calendar"></span>
-            <select id="sort">
-              <option value="recent">Date (plus récent)</option>
-              <option value="oldest">Date (plus ancien)</option>
-              <option value="title">Titre</option>
-            </select>
-          </span>
-          <div class="segmented view" role="group" aria-label="Affichage">
-            <button id="view-grid" type="button" aria-label="Par catégorie" title="Par catégorie"><span data-icon="tiles"></span></button>
-            <button id="view-list" type="button" aria-label="Liste" title="Liste"><span data-icon="list"></span></button>
-          </div>
+        <p id="result-count" aria-live="polite"></p>
+        <span class="select">
+          <select id="sort" aria-label="Trier par">
+            <option value="recent">Plus récents</option>
+            <option value="oldest">Plus anciens</option>
+            <option value="title">Titre, de A à Z</option>
+          </select>
+        </span>
+        <div class="segmented view" role="group" aria-label="Affichage">
+          <button id="view-grid" type="button" aria-label="Par catégorie" title="Par catégorie"><span data-icon="tiles"></span></button>
+          <button id="view-list" type="button" aria-label="Liste" title="Liste"><span data-icon="list"></span></button>
         </div>
       </form>
       <section aria-label="Articles">
-        <p id="result-count" aria-live="polite"></p>
         <div id="articles"></div>
-        <p id="no-result" class="notice" hidden>Aucun article ne correspond à ces critères. Modifiez la recherche ou les filtres.</p>
-        <p id="empty" class="notice" hidden>Votre bibliothèque est vide. Ajoutez un article, ou ouvrez une page puis cliquez sur l'icône MindBoard de la barre d'outils.</p>
+        <div id="no-result" class="library-empty" hidden>
+          <span class="section-icon" data-icon="search"></span>
+          <h2>Aucun article trouvé</h2>
+          <p>Essayez un autre mot, une autre catégorie ou un autre état.</p>
+          <button id="reset-filters" type="button">Tout afficher</button>
+        </div>
+        <div id="empty" class="library-empty" hidden>
+          <span class="section-icon" data-icon="bookmark"></span>
+          <h2>Votre bibliothèque est vide</h2>
+          <p>Ajoutez un article, ou ouvrez une page puis cliquez sur l'icône MindBoard de la barre d'outils.</p>
+        </div>
       </section>
     </div>
     <p id="status" role="status"></p>
   </main>
+  </div>
   <script type="module" src="library.js"></script>
 </body>
 </html>

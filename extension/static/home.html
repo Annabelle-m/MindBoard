@@ -10,14 +10,16 @@
 </head>
 <body class="app">
   <nav id="app-nav" aria-label="Navigation principale"></nav>
-  <main class="page">
-    <div class="top">
-      <form class="search" action="library.html" role="search">
-        <span data-icon="search"></span>
-        <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
-      </form>
-      <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
-    </div>
+  <div class="shell">
+  <header class="topbar">
+    <p class="topbar-title">Accueil</p>
+    <form class="search" action="library.html" role="search">
+      <span data-icon="search"></span>
+      <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
+    </form>
+    <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
+  </header>
+  <main class="page wide">
     <header class="hero">
       <h1 id="greeting">Bonjour 👋</h1>
       <p>Apprenez aujourd'hui. Retenez pour demain.</p>
@@ -45,7 +47,7 @@
           <h2 id="favorites-title">Mes catégories</h2>
           <button id="choose-favorites" type="button" class="pill"><span data-icon="sliders"></span>Choisir mes catégories</button>
         </div>
-        <div id="favorites" class="category-grid"></div>
+        <div id="favorites" class="panel-grid"></div>
         <p id="favorites-empty" class="notice" hidden>Aucune catégorie pour le moment. Créez-en une dans les <a href="options.html#categories">paramètres</a>.</p>
       </section>
     </div>
@@ -63,6 +65,7 @@
       </form>
     </dialog>
   </main>
+  </div>
   <script type="module" src="home.js"></script>
 </body>
 </html>

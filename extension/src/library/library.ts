@@ -3,28 +3,30 @@
 import { articleMenu, articleRow, closeMenusOnOutsideClick } from '../lib/article-row';
 import { filterArticles, groupByCategory, listArticles, type Article, type CategoryGroup, type LibraryFilter } from '../lib/articles';
 import type { User } from '../lib/auth';
-import { boardErrorMessage, GRAY, updateCategory, type Category } from '../lib/board';
+import { boardErrorMessage, createCategory, type Category } from '../lib/board';
+import { nextColor } from '../lib/category-colors';
+import { shownIcon } from '../lib/category-icons';
+import { categoryPanel } from '../lib/category-panel';
 import { $, el, say } from '../lib/dom';
-import { categoryIcon, icon, type IconName } from '../lib/icons';
+import { icon, type IconName } from '../lib/icons';
 import { listCategories } from '../lib/save-card';
 import { mountShell } from '../lib/shell';
 
 const VIEW_KEY = 'library-layout';
 const search = $<HTMLInputElement>('search');
-const categorySelect = $<HTMLSelectElement>('filter-category');
 const statusInputs = [...$('filter-status').querySelectorAll('input')];
 const sortSelect = $<HTMLSelectElement>('sort');
 
 let user: User | null = null;
 let articles: Article[] = [];
 let categories: Category[] = [];
+let chosen: LibraryFilter['category'] = 'all';
 let view: 'grid' | 'list' = localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
 
 function currentFilter(): LibraryFilter {
-  const category = categorySelect.value;
   return {
     search: search.value,
-    category: category === 'all' || category === 'none' ? category : Number(category),
+    category: chosen,
     status: statusInputs.find((input) => input.checked)!.value as LibraryFilter['status'],
     sort: sortSelect.value as LibraryFilter['sort'],
   };
@@ -37,76 +39,60 @@ function render(): void {
   $('empty').hidden = articles.length > 0;
   $('no-result').hidden = articles.length === 0 || found.length > 0;
   $('articles').classList.toggle('grid', view === 'grid');
+  $('articles').classList.toggle('focus', chosen !== 'all'); // une seule catégorie : ses articles en grandes cartes
+  renderChips();
   if (view === 'list') {
     $('articles').replaceChildren(el('ul', 'article-list boxed', ...found.map(row)));
     return;
   }
-  const unfiltered = filter.search.trim() === '' && filter.category === 'all' && filter.status === 'all';
-  $('articles').replaceChildren(...groupByCategory(found, categories, unfiltered).map(panel));
+  const unfiltered = filter.search.trim() === '' && filter.status === 'all';
+  const shown = typeof chosen === 'number' ? categories.filter((c) => c.id === chosen) : chosen === 'none' ? [] : categories;
+  $('articles').replaceChildren(...groupByCategory(found, shown, unfiltered).map(panel));
+}
+
+/** Une pastille par catégorie, avec son nombre d'articles : un clic n'affiche qu'elle (CA-7). */
+function renderChips(): void {
+  const count = (id: number | null) => articles.filter((article) => article.category_id === id).length;
+  const chip = (value: LibraryFilter['category'], name: string, total: number, image: IconName | null, color?: string) => {
+    const button = el('button', 'category-chip', ...(image ? [icon(image)] : []), el('span', 'name', name), el('span', 'count', String(total)));
+    button.type = 'button';
+    button.dataset.category = String(value);
+    button.setAttribute('aria-pressed', String(value === chosen));
+    if (color) button.style.setProperty('--category', color);
+    button.addEventListener('click', () => choose(value));
+    return button;
+  };
+  const loose = count(null);
+  $('filter-category').replaceChildren(
+    chip('all', 'Toutes', articles.length, 'tiles'),
+    ...categories.map((c) => chip(c.id, c.name, count(c.id), shownIcon(c), c.color)),
+    ...(loose || chosen === 'none' ? [chip('none', 'Sans catégorie', loose, 'folder')] : []));
+}
+
+function choose(category: LibraryFilter['category']): void {
+  chosen = category;
+  render();
+  $('filter-category').querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus(); // les pastilles viennent d'être recréées
 }
 
 const row = (article: Article): HTMLLIElement =>
   articleRow(article, categories.find((c) => c.id === article.category_id),
-    articleMenu(article, () => removed(article), (e) => say(boardErrorMessage(e))));
+    articleMenu(article, {
+      categories,
+      onMoved: (name) => {
+        say(`Article déplacé vers « ${name} ».`, 'ok');
+        render();
+      },
+      onDeleted: () => removed(article),
+      onError: (e) => say(boardErrorMessage(e)),
+    }));
 
-/** Encart d'une catégorie : nom, nombre, crayon, puis tous ses articles (CA-21). */
-function panel({ category, articles: own }: CategoryGroup): HTMLElement {
-  const name = category?.name ?? 'Sans catégorie';
-  const header = el('header', '', el('span', 'category-icon', icon(category ? categoryIcon(name) : 'folder')),
-    el('div', '', el('h2', '', name), el('p', 'muted', `${own.length} article${own.length > 1 ? 's' : ''}`)));
-  const box = el('section', 'library-panel', header,
-    own.length ? el('ul', 'article-list', ...own.map(row)) : el('p', 'muted panel-empty', 'Aucun article dans cette catégorie.'));
-  box.style.setProperty('--category', category?.color ?? GRAY);
-  box.setAttribute('aria-label', name);
-  if (category) {
-    box.dataset.category = String(category.id);
-    header.append(iconButton('pencil', `Renommer la catégorie « ${name} »`, 'rename', () => editName(header, category)));
-  }
-  return box;
-}
+const panel = (group: CategoryGroup): HTMLElement => categoryPanel(group, { heading: 'h2', row, onRenamed: refreshCategories });
 
-function iconButton(name: IconName, label: string, className: string, onClick?: () => void): HTMLButtonElement {
-  const button = el('button', `icon-button ${className}`, icon(name));
-  button.type = onClick ? 'button' : 'submit';
-  button.title = label;
-  button.setAttribute('aria-label', label);
-  if (onClick) button.addEventListener('click', onClick);
-  return button;
-}
-
-/** Remplace l'en-tête de l'encart par un champ. Entrée enregistre, Échap annule (CA-22). */
-function editName(header: HTMLElement, category: Category): void {
-  const input = el('input');
-  input.value = category.name;
-  input.required = true;
-  input.maxLength = 50;
-  input.setAttribute('aria-label', 'Nom de la catégorie');
-  const save = iconButton('check', 'Enregistrer', 'save-name');
-  const cancel = () => {
-    say();
-    form.replaceWith(header);
-    header.querySelector<HTMLButtonElement>('.rename')?.focus();
-  };
-  const form = el('form', 'rename-form', input, save, iconButton('close', 'Annuler', 'cancel', cancel));
-  form.addEventListener('keydown', (event) => { if (event.key === 'Escape') cancel(); });
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (save.disabled) return;
-    if (input.value.trim() === category.name) return cancel();
-    save.disabled = true;
-    try {
-      await updateCategory(category.id, { name: input.value });
-      categories = await listCategories(); // l'ordre alphabétique peut changer
-      fillCategories(categorySelect.value);
-      say('Catégorie renommée.', 'ok');
-      render();
-    } catch (e) {
-      say(boardErrorMessage(e)); // le champ reste ouvert pour corriger
-      save.disabled = false;
-    }
-  });
-  header.replaceWith(form);
-  input.select();
+/** Après une création ou un renommage. */
+async function refreshCategories(): Promise<void> {
+  categories = await listCategories(); // l'ordre alphabétique peut changer
+  render();
 }
 
 function removed(article: Article): void {
@@ -115,18 +101,48 @@ function removed(article: Article): void {
   render();
 }
 
+// --- Nouvelle catégorie : un nom suffit, l'icône suit le nom et la couleur est la prochaine libre (CA-28) ---
+const newForm = $<HTMLFormElement>('new-category-form');
+const newName = $<HTMLInputElement>('new-category-name');
+function showNewForm(visible: boolean): void {
+  newForm.reset();
+  newForm.hidden = !visible;
+  $('new-category').hidden = visible;
+  (visible ? newName : $('new-category')).focus();
+}
+$('new-category').addEventListener('click', () => showNewForm(true));
+$('new-category-cancel').addEventListener('click', () => showNewForm(false));
+newForm.addEventListener('keydown', (event) => { if (event.key === 'Escape') showNewForm(false); });
+newForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = newForm.querySelector('button')!;
+  if (submit.disabled) return;
+  submit.disabled = true;
+  try {
+    const created = await createCategory({ name: newName.value, color: nextColor(categories) });
+    chosen = 'all';
+    await refreshCategories();
+    showNewForm(false);
+    say(`Catégorie « ${created.name} » créée.`, 'ok');
+    const box = $('articles').querySelector(`[data-category="${created.id}"]`);
+    box?.classList.add('new');
+    box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  } catch (e) {
+    say(boardErrorMessage(e)); // le champ reste ouvert pour corriger
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 closeMenusOnOutsideClick();
 search.addEventListener('input', render);
-for (const select of [categorySelect, $('filter-status'), sortSelect]) select.addEventListener('change', render);
-$('search-form').addEventListener('submit', (event) => event.preventDefault());
-
-/** Garde « Toutes » et « Non rangées », puis ajoute les catégories du compte. Une valeur inconnue revient à « Toutes ». */
-function fillCategories(wanted: string): void {
-  categorySelect.length = 2;
-  for (const category of categories) categorySelect.add(new Option(category.name, String(category.id)));
-  categorySelect.value = wanted;
-  if (categorySelect.selectedIndex < 0) categorySelect.value = 'all';
-}
+$('reset-filters').addEventListener('click', () => {
+  search.value = '';
+  statusInputs[0]!.checked = true;
+  choose('all');
+});
+for (const select of [$('filter-status'), sortSelect]) select.addEventListener('change', render);
+for (const form of ['search-form', 'filter-form']) $(form).addEventListener('submit', (event) => event.preventDefault());
 
 const params = new URLSearchParams(location.search);
 search.value = params.get('q') ?? '';
@@ -158,7 +174,9 @@ await mountShell(async (current) => {
     const loaded = await Promise.all([listArticles(), listCategories()]);
     if (user !== current) return; // le compte a changé pendant le chargement
     [articles, categories] = loaded;
-    fillCategories(params.get('category') ?? 'all');
+    // Catégorie de l'adresse ; inconnue ou absente : toutes
+    const wanted = params.get('category');
+    chosen = wanted === 'none' ? 'none' : categories.find((c) => String(c.id) === wanted)?.id ?? 'all';
     render();
     $('content').hidden = false;
   } catch (e) {

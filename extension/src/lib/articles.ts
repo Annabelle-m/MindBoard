@@ -2,12 +2,14 @@
 // Spec : docs/specs/interface.md.
 import { api } from './api';
 import { listCards, type Card, type Category } from './board';
+import { imagesFor } from './card-images';
 import type { GenerationKind } from './generate';
 import { listGenerations, type GenerationSummary } from './generations';
 
 export interface Article extends Card {
   /** Identifiant de la génération la plus récente de chaque type. Vide : la carte est en attente. */
   generations: Partial<Record<GenerationKind, number>>;
+  image?: string | null;
 }
 
 /** GET /cards ne dit pas quelles cartes ont un résumé ou un cours : on le demande carte par carte. */
@@ -15,8 +17,9 @@ export async function listArticles(): Promise<Article[]> {
   const [cards, { generations }] = await Promise.all([
     listCards(), api<{ generations: GenerationSummary[] }>('/generations'),
   ]);
-  if (generations.length === 0) return cards.map((card) => ({ ...card, generations: {} }));
-  return Promise.all(cards.map(async (card) => ({ ...card, generations: latestByKind(await listGenerations(card.id)) })));
+  const images = await imagesFor(cards.map((card) => card.url));
+  if (generations.length === 0) return cards.map((card, i) => ({ ...card, generations: {}, image: images[i] }));
+  return Promise.all(cards.map(async (card, i) => ({ ...card, image: images[i], generations: latestByKind(await listGenerations(card.id)) })));
 }
 
 /** L'API renvoie les plus récentes d'abord : la première de chaque type est la bonne. */
@@ -31,9 +34,6 @@ const newestFirst = (a: Article, b: Article) => b.created_at.localeCompare(a.cre
 
 /** Fil d'attente : cartes sans résumé ni cours (CA-3). */
 export const pendingArticles = (articles: Article[]) => articles.filter(isPending).sort(newestFirst);
-
-export const recentArticles = (articles: Article[], categoryId: number) =>
-  articles.filter((article) => article.category_id === categoryId).sort(newestFirst).slice(0, 2);
 
 export const MAX_FAVORITES = 3;
 

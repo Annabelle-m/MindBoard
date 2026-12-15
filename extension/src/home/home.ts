@@ -1,12 +1,13 @@
 // Accueil (B-12, spec docs/specs/interface.md) : fil d'attente et catégories favorites.
 import { articleMenu, articleRow, closeMenusOnOutsideClick, GENERATION_ICONS } from '../lib/article-row';
-import { listArticles, pendingArticles, pickFavorites, recentArticles, type Article } from '../lib/articles';
+import { filterArticles, listArticles, pendingArticles, pickFavorites, type Article } from '../lib/articles';
 import type { User } from '../lib/auth';
 import { boardErrorMessage, type Category } from '../lib/board';
+import { categoryPanel } from '../lib/category-panel';
 import { $, el, link, say } from '../lib/dom';
 import { generationLink, type GenerationKind } from '../lib/generate';
 import { generateFromCards, generationKindLabel, generationsErrorMessage } from '../lib/generations';
-import { categoryIcon, icon } from '../lib/icons';
+import { icon } from '../lib/icons';
 import { listCategories } from '../lib/save-card';
 import { mountShell } from '../lib/shell';
 import { getFavoriteIds, setFavoriteIds } from '../lib/storage';
@@ -29,7 +30,20 @@ function renderQueue(): void {
   $('queue-empty').hidden = pending.length > 0;
   $('queue-all').hidden = pending.length <= QUEUE_SIZE;
   $('queue').replaceChildren(...pending.slice(0, QUEUE_SIZE).map((article) =>
-    articleRow(article, categoryOf(article), ...generateActions(article), articleMenu(article, () => removed(article), (e) => say(boardErrorMessage(e))))));
+    articleRow(article, categoryOf(article), ...generateActions(article), menu(article))));
+}
+
+const menu = (article: Article) => articleMenu(article, {
+  categories,
+  onMoved: (name) => moved(name),
+  onDeleted: () => removed(article),
+  onError: (e) => say(boardErrorMessage(e)),
+});
+
+function moved(name: string): void {
+  say(`Article déplacé vers « ${name} ».`, 'ok');
+  renderQueue();
+  renderFavorites();
 }
 
 function removed(article: Article): void {
@@ -68,25 +82,28 @@ async function generate(article: Article, kind: GenerationKind): Promise<void> {
   } finally {
     generating.delete(article.id);
     renderQueue();
+    renderFavorites(); // l'état « En attente » y est aussi affiché
   }
 }
 
 function renderFavorites(): void {
   $('favorites-empty').hidden = categories.length > 0;
   $('choose-favorites').hidden = categories.length < 2;
-  $('favorites').replaceChildren(...pickFavorites(categories, favoriteIds).map(categoryCard));
+  $('favorites').replaceChildren(...pickFavorites(categories, favoriteIds).map(favoritePanel));
 }
 
-function categoryCard(category: Category): HTMLElement {
-  const total = articles.filter((article) => article.category_id === category.id).length;
-  const recent = recentArticles(articles, category.id).map((article) => articleRow(article, category));
-  const card = el('article', 'category-card',
-    el('header', '', el('span', 'category-icon', icon(categoryIcon(category.name))),
-      el('div', '', el('h3', '', category.name), el('p', 'muted', `${total} article${total > 1 ? 's' : ''}`))),
-    el('ul', 'article-list compact', ...recent),
-    link(`library.html?category=${category.id}`, 'see-all', 'Voir tous les articles', icon('arrow')));
-  card.style.setProperty('--category', category.color);
-  return card;
+/** Même encart que dans la bibliothèque, avec tous les articles de la catégorie (CA-6). */
+function favoritePanel(category: Category): HTMLElement {
+  const own = filterArticles(articles, categories, { search: '', category: category.id, status: 'all', sort: 'recent' });
+  return categoryPanel({ category, articles: own }, { heading: 'h3', row, onRenamed });
+}
+
+const row = (article: Article): HTMLLIElement => articleRow(article, categoryOf(article), menu(article));
+
+async function onRenamed(): Promise<void> {
+  categories = await listCategories();
+  renderQueue();
+  renderFavorites();
 }
 
 /** Une liste par rang : l'ordre se choisit au clavier comme à la souris, sans glisser-déposer. */
