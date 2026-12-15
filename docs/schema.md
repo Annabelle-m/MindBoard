@@ -95,7 +95,7 @@ Remplie par [db/init/02-seed.sql](../db/init/02-seed.sql). Un domaine bloque aus
 | `user_id` | `bigint` | FK → `users`, cascade |
 | `kind` | `text` | `summary` ou `course` |
 | `title` | `text` | 1 à 300 caractères |
-| `provider` | `text` | `user`, `groq`, `mistral` ou `gemini` : fournisseur réellement utilisé |
+| `provider` | `text` | `user`, `gemini`, `openrouter` ou `groq` : fournisseur réellement utilisé |
 | `model` | `text` | 1 à 200 caractères |
 | `created_at` | `timestamptz` | `now()` par défaut |
 

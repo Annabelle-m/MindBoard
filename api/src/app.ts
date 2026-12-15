@@ -6,6 +6,7 @@ import { cardRoutes } from './cards.ts';
 import { categoryRoutes } from './categories.ts';
 import { ApiError, handleError, serializeError } from './errors.ts';
 import { generationRoutes } from './generations.ts';
+import { llmKeyRoutes } from './llm-keys.ts';
 import type { LlmProvider } from './llm.ts';
 
 const BODY_LIMIT = 512 * 1024;
@@ -13,6 +14,8 @@ const BODY_LIMIT = 512 * 1024;
 interface AppOptions {
   pool: Pool;
   jwtSecret: string;
+  /** Clé maître qui chiffre les clés LLM des utilisateurs (32 octets). */
+  llmEncryptionKey: Buffer;
   /** Fournisseurs LLM, dans l'ordre d'essai. Sans eux, toute génération répond 503. */
   llmProviders?: LlmProvider[];
   /** Destination des journaux. Sans elle, l'application ne journalise rien (tests). */
@@ -20,7 +23,7 @@ interface AppOptions {
 }
 
 /** Construit l'application sans ouvrir de port : les tests l'appellent avec app.inject(). */
-export function buildApp({ pool, jwtSecret, llmProviders = [], logStream }: AppOptions) {
+export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [], logStream }: AppOptions) {
   const app = Fastify({
     bodyLimit: BODY_LIMIT,
     logger: logStream ? { stream: logStream, serializers: { err: serializeError } } : false,
@@ -50,7 +53,8 @@ export function buildApp({ pool, jwtSecret, llmProviders = [], logStream }: AppO
     secured.get('/me', async (request) => ({ user: request.user }));
     cardRoutes(secured, { pool });
     categoryRoutes(secured, { pool });
-    generationRoutes(secured, { pool, llmProviders });
+    llmKeyRoutes(secured, { pool, encryptionKey: llmEncryptionKey });
+    generationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders });
   });
 
   return app;

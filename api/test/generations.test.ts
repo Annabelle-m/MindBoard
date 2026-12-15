@@ -7,10 +7,10 @@ import { testConfig } from './helpers/db.ts';
 import { startFakeLlm } from './helpers/fake-llm.ts';
 import { createSession, type Session } from './helpers/session.ts';
 
-const { database, jwtSecret } = testConfig();
+const { database, jwtSecret, llmEncryptionKey } = testConfig();
 const llm = await startFakeLlm();
 const pool = createPool(database);
-const app = buildApp({ pool, jwtSecret, llmProviders: [llm.provider('gemini'), llm.provider('groq')] });
+const app = buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders: [llm.provider('gemini'), llm.provider('groq')] });
 let ana: Session;
 let tom: Session;
 
@@ -167,6 +167,12 @@ describe('CA-8 : transaction annulée après la première écriture', () => {
     const foreign = await createCard(tom, 'b');
     await expect(save([own.id, foreign.id])).rejects.toMatchObject({ constraint: 'generation_sources_card_fk' });
     expect(await countRows()).toEqual(NOTHING);
+  });
+
+  it.each(['user', 'gemini', 'openrouter', 'groq'] as const)('la base accepte le fournisseur « %s »', async (provider) => {
+    const card = await createCard(ana, 'a');
+    await save([card.id], { provider });
+    expect((await pool.query('SELECT provider FROM generations')).rows).toEqual([{ provider }]);
   });
 
   it('après une annulation, la connexion est rendue et la même écriture corrigée réussit', async () => {

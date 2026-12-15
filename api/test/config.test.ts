@@ -3,13 +3,18 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.ts';
 
-const valid = { POSTGRES_DB: 'mindboard', API_DB_USER: 'veille_api', API_DB_PASSWORD: 'un-mot-de-passe', JWT_SECRET: 'x'.repeat(32) };
+const masterKey = Buffer.alloc(32, 7);
+const valid = {
+  POSTGRES_DB: 'mindboard', API_DB_USER: 'veille_api', API_DB_PASSWORD: 'un-mot-de-passe', JWT_SECRET: 'x'.repeat(32),
+  LLM_KEY_ENCRYPTION_KEY: masterKey.toString('base64'),
+};
 
 describe('CA-1 : configuration validée au démarrage', () => {
   it('accepte une configuration complète et applique les valeurs par défaut', () => {
     expect(loadConfig(valid)).toEqual({
       port: 3000,
       jwtSecret: 'x'.repeat(32),
+      llmEncryptionKey: masterKey,
       llmProviders: [],
       database: {
         host: '127.0.0.1', port: 5432, database: 'mindboard', user: 'veille_api', password: 'un-mot-de-passe',
@@ -37,11 +42,16 @@ describe('CA-1 : configuration validée au démarrage', () => {
     expect(() => loadConfig({ ...valid, JWT_SECRET: secret })).toThrow(/JWT_SECRET/);
   });
 
+  it.each([undefined, 'change-me', 'x'.repeat(32), Buffer.alloc(16).toString('base64'), Buffer.alloc(33).toString('base64')])(
+    'cle-api CA-12 : refuse LLM_KEY_ENCRYPTION_KEY = %s', (key) => {
+      expect(() => loadConfig({ ...valid, LLM_KEY_ENCRYPTION_KEY: key })).toThrow(/LLM_KEY_ENCRYPTION_KEY/);
+    });
+
   it('A-05 : fournisseurs LLM dans l’ordre du relais, ignorés sans clé', () => {
     const { llmProviders } = loadConfig({
       ...valid,
       GEMINI_API_KEY: 'cle-g', GEMINI_BASE_URL: 'https://gemini.exemple/v1', GEMINI_MODEL: 'modele-g',
-      MISTRAL_API_KEY: '', MISTRAL_BASE_URL: 'https://mistral.exemple/v1', MISTRAL_MODEL: 'modele-m',
+      OPENROUTER_API_KEY: '', OPENROUTER_BASE_URL: 'https://openrouter.exemple/v1', OPENROUTER_MODEL: 'modele-o',
       GROQ_API_KEY: 'cle-q', GROQ_BASE_URL: 'https://groq.exemple/v1', GROQ_MODEL: 'modele-q',
     });
     expect(llmProviders).toEqual([
@@ -50,11 +60,14 @@ describe('CA-1 : configuration validée au démarrage', () => {
     ]);
   });
 
-  it('A-05 : avec les trois clés, l’ordre est Gemini, Mistral, Groq', () => {
-    const keys = Object.fromEntries(['GROQ', 'GEMINI', 'MISTRAL'].flatMap((name) => [
+  it('A-05 : avec les trois clés, l’ordre est Gemini, OpenRouter, Groq', () => {
+    const keys = Object.fromEntries(['GROQ', 'GEMINI', 'OPENROUTER'].flatMap((name) => [
       [`${name}_API_KEY`, 'cle'], [`${name}_BASE_URL`, 'https://llm.exemple/v1'], [`${name}_MODEL`, 'modele'],
     ]));
-    expect(loadConfig({ ...valid, ...keys }).llmProviders.map((provider) => provider.name)).toEqual(['gemini', 'mistral', 'groq']);
+    const { llmProviders } = loadConfig({ ...valid, ...keys });
+    expect(llmProviders.map((provider) => provider.name)).toEqual(['gemini', 'openrouter', 'groq']);
+    // Sans réflexion préalable : les modèles gratuits d'OpenRouter dépassent sinon les 30 secondes
+    expect(llmProviders.map((provider) => provider.extraBody)).toEqual([undefined, { reasoning: { enabled: false } }, undefined]);
   });
 
   it('A-05 : une clé sans adresse ni modèle est refusée', () => {

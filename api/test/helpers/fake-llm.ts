@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { LlmProvider } from '../../src/llm.ts';
 
-type FixedReply = { status: number } | { text: string } | 'no-answer';
+type FixedReply = { status: number; location?: string } | { text: string } | 'no-answer';
 /** Réponse d'un faux fournisseur : statut d'erreur, texte du message, absence de réponse, ou fonction exécutée à l'appel. */
 export type Reply = FixedReply | (() => Promise<FixedReply>);
 type Name = LlmProvider['name'];
@@ -14,7 +14,7 @@ export interface ReceivedRequest {
   body: { model: string; messages: { role: string; content: string }[]; response_format?: unknown };
 }
 
-/** Démarre un faux serveur LLM local au format d'OpenAI. Chaque fournisseur a son chemin : /groq, /mistral… */
+/** Démarre un faux serveur LLM local au format d'OpenAI. Chaque fournisseur a son chemin : /groq, /openrouter… */
 export async function startFakeLlm() {
   const requests: ReceivedRequest[] = [];
   const replies: Partial<Record<Name, Reply>> = {};
@@ -31,6 +31,7 @@ export async function startFakeLlm() {
     res.setHeader('content-type', 'application/json');
     if ('status' in reply) {
       res.statusCode = reply.status;
+      if (reply.location) res.setHeader('location', reply.location);
       res.end(JSON.stringify({ error: { message: 'erreur simulée' } }));
     } else {
       res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: reply.text } }] }));

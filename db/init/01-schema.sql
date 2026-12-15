@@ -119,7 +119,7 @@ CREATE TABLE generations (
   CONSTRAINT generations_id_user_key UNIQUE (id, user_id),
   CONSTRAINT generations_kind_check  CHECK (kind IN ('summary', 'course')),
   CONSTRAINT generations_title_len   CHECK (char_length(btrim(title)) BETWEEN 1 AND 300),
-  CONSTRAINT generations_provider_check CHECK (provider IN ('user', 'groq', 'mistral', 'gemini')),
+  CONSTRAINT generations_provider_check CHECK (provider IN ('user', 'groq', 'openrouter', 'gemini')),
   CONSTRAINT generations_model_len   CHECK (char_length(btrim(model)) BETWEEN 1 AND 200)
 );
 

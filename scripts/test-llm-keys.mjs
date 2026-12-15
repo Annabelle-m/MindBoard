@@ -10,11 +10,13 @@ if (!existsSync('.env')) {
 }
 process.loadEnvFile('.env');
 
-const providers = ['GROQ', 'MISTRAL', 'GEMINI'].map((name) => ({
+const providers = ['GEMINI', 'OPENROUTER', 'GROQ'].map((name) => ({
   name: name.toLowerCase(),
   baseUrl: process.env[`${name}_BASE_URL`],
   model: process.env[`${name}_MODEL`],
   key: process.env[`${name}_API_KEY`],
+  // Même option que l'API (api/src/config.ts)
+  extra: name === 'OPENROUTER' ? { reasoning: { enabled: false } } : {},
 }));
 
 const prompt = [
@@ -37,7 +39,7 @@ function respectsFormat(text) {
 let failures = 0;
 for (const p of providers) {
   if (!p.key) {
-    console.log(`- ${p.name.padEnd(8)} ignoré (pas de clé dans .env)`);
+    console.log(`- ${p.name.padEnd(10)} ignoré (pas de clé dans .env)`);
     continue;
   }
   const start = Date.now();
@@ -45,23 +47,23 @@ for (const p of providers) {
     const res = await fetch(`${p.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.key}` },
-      body: JSON.stringify({ model: p.model, messages: prompt, temperature: 0.3, response_format: { type: 'json_object' } }),
+      body: JSON.stringify({ model: p.model, messages: prompt, temperature: 0.3, response_format: { type: 'json_object' }, ...p.extra }),
       signal: AbortSignal.timeout(30_000),
     });
     const seconds = ((Date.now() - start) / 1000).toFixed(1);
     if (!res.ok) {
       failures++;
-      console.log(`✗ ${p.name.padEnd(8)} HTTP ${res.status} en ${seconds} s (${p.model})`);
+      console.log(`✗ ${p.name.padEnd(10)} HTTP ${res.status} en ${seconds} s (${p.model})`);
       continue;
     }
     const body = await res.json();
     const text = body.choices?.[0]?.message?.content ?? '';
     const ok = respectsFormat(text);
     if (!ok) failures++;
-    console.log(`${ok ? '✓' : '✗'} ${p.name.padEnd(8)} ${seconds} s, modèle ${body.model ?? p.model}, format D-06 ${ok ? 'respecté' : 'NON respecté'}`);
+    console.log(`${ok ? '✓' : '✗'} ${p.name.padEnd(10)} ${seconds} s, modèle ${body.model ?? p.model}, format D-06 ${ok ? 'respecté' : 'NON respecté'}`);
   } catch (err) {
     failures++;
-    console.log(`✗ ${p.name.padEnd(8)} ${err.name === 'TimeoutError' ? 'délai de 30 s dépassé' : err.message}`);
+    console.log(`✗ ${p.name.padEnd(10)} ${err.name === 'TimeoutError' ? 'délai de 30 s dépassé' : err.message}`);
   }
 }
 process.exit(failures > 0 ? 1 : 0);

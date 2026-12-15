@@ -14,10 +14,12 @@ const envSchema = z.object({
   API_DB_USER: z.string().min(1),
   API_DB_PASSWORD: z.string().min(1),
   JWT_SECRET: z.string().min(32),
+  // 32 octets en base64, soit 43 caractères et un « = »
+  LLM_KEY_ENCRYPTION_KEY: z.string().regex(/^[A-Za-z0-9+/]{43}=$/).transform((key) => Buffer.from(key, 'base64')),
 });
 
 /** Fournisseurs gratuits, dans l'ordre du relais (docs/config/llm.md). */
-const RELAY = ['gemini', 'mistral', 'groq'] as const;
+const RELAY = ['gemini', 'openrouter', 'groq'] as const;
 const CONTENT_BUDGET = 40_000;
 /** L'offre gratuite de Groq refuse les demandes de plus de 8 000 jetons par minute, réponse comprise. */
 const GROQ_CONTENT_BUDGET = 20_000;
@@ -48,12 +50,15 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   return {
     port: data.API_PORT,
     jwtSecret: data.JWT_SECRET,
+    llmEncryptionKey: data.LLM_KEY_ENCRYPTION_KEY,
     llmProviders: relay.map((name): LlmProvider => ({
       name,
       baseUrl: env[`${name.toUpperCase()}_BASE_URL`]!,
       model: env[`${name.toUpperCase()}_MODEL`]!,
       apiKey: env[`${name.toUpperCase()}_API_KEY`]!,
       contentBudget: name === 'groq' ? GROQ_CONTENT_BUDGET : CONTENT_BUDGET,
+      // Sans cette option, les modèles gratuits « réfléchissent » au-delà du délai de 30 secondes
+      ...(name === 'openrouter' && { extraBody: { reasoning: { enabled: false } } }),
     })),
     database: {
       host: data.POSTGRES_HOST,

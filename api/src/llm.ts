@@ -5,13 +5,15 @@ import { text } from './validation.ts';
 const TIMEOUT_MS = 30_000;
 
 export interface LlmProvider {
-  /** Nom enregistré dans generations.provider. « user » : clé personnelle de l'utilisateur (A-07). */
-  name: 'user' | 'groq' | 'mistral' | 'gemini';
+  /** Nom enregistré dans generations.provider. « user » : clé personnelle de l'utilisateur (llm-keys.ts). */
+  name: 'user' | 'groq' | 'openrouter' | 'gemini';
   baseUrl: string;
   model: string;
   apiKey: string;
   /** Caractères de contenu envoyés au plus, partagés à parts égales entre les cartes. */
   contentBudget: number;
+  /** Options propres à ce fournisseur, ajoutées à la demande. */
+  extraBody?: Record<string, unknown>;
 }
 
 export type GenerationKind = 'summary' | 'course';
@@ -78,7 +80,10 @@ async function askProvider(provider: LlmProvider, messages: Message[], timeoutMs
       messages,
       temperature: 0.3,
       response_format: { type: 'json_schema', json_schema: { name: 'generation', strict: true, schema: ANSWER_SCHEMA } },
+      ...provider.extraBody,
     }),
+    // Une redirection pourrait envoyer le contenu des cartes vers une adresse en http://
+    redirect: 'error',
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {
