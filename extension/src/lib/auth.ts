@@ -8,6 +8,8 @@ export interface User {
   last_name: string;
   email: string;
   created_at: string;
+  /** Absent avec une API antérieure à l'espace admin : traité comme false. */
+  is_admin?: boolean;
 }
 
 export interface RegisterFields {

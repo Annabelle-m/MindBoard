@@ -30,6 +30,7 @@ erDiagram
 | `first_name`, `last_name` | `text` | `NOT NULL`, 1 à 100 caractères hors espaces |
 | `email` | `text` | `NOT NULL`, **unique** (`users_email_key`), en minuscules (`users_email_lowercase`), format `x@y.z` |
 | `password_hash` | `text` | `NOT NULL`, non vide (hash argon2id, jamais renvoyé par l'API) |
+| `is_admin` | `boolean` | `NOT NULL`, `false` par défaut ; seul le rôle propriétaire l'écrit ([espace admin](specs/admin.md)) |
 | `created_at` | `timestamptz` | `NOT NULL`, `now()` par défaut |
 
 Supprimer un utilisateur supprime en cascade ses catégories, cartes, générations (avec leurs sources et sections) et sa clé LLM.
@@ -139,9 +140,9 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 
 | Table | Droits de `veille_api` |
 | --- | --- |
-| `users` | `SELECT`, `INSERT`, `DELETE`, et `UPDATE` limité à `first_name`, `last_name`, `email` et `password_hash` (`id` et `created_at` ne se modifient pas) |
+| `users` | `SELECT`, `DELETE`, `INSERT` et `UPDATE` limités à `first_name`, `last_name`, `email` et `password_hash` (`id` et `created_at` ne se modifient pas ; `is_admin` ne s'écrit pas, ni à l'inscription ni après) |
 | `user_llm_keys`, `categories`, `cards` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
-| `blocked_domains` | `SELECT` |
+| `blocked_domains` | `SELECT`, `INSERT`, `DELETE` (espace admin) |
 | `generations` | `SELECT`, `INSERT`, `DELETE` |
 | `generation_sources`, `sections` | `SELECT`, `INSERT` (supprimées en cascade par PostgreSQL) |
 

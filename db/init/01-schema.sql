@@ -15,6 +15,8 @@ CREATE TABLE users (
   -- L'API enregistre l'email en minuscules : « Ana@x.fr » et « ana@x.fr » sont le même compte
   email         text NOT NULL,
   password_hash text NOT NULL,
+  -- Écrit seulement par le rôle propriétaire (npm run create-admins) : veille_api n'y a aucun droit d'écriture
+  is_admin      boolean NOT NULL DEFAULT false,
   created_at    timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT users_email_key        UNIQUE (email),
   CONSTRAINT users_email_lowercase  CHECK (email = lower(email)),
@@ -157,13 +159,15 @@ CREATE TABLE sections (
 -- Droits de veille_api : le strict nécessaire, table par table
 -- (les suppressions en cascade sont faites par PostgreSQL, sans droit DELETE sur les tables filles)
 -- ---------------------------------------------------------------------------
--- users : l'API crée, lit, supprime un compte, et ne modifie que ces quatre colonnes (id et created_at restent figés)
-GRANT SELECT, INSERT, DELETE         ON users              TO veille_api;
+-- users : l'API crée, lit, supprime un compte, et n'écrit que ces quatre colonnes
+-- (id et created_at restent figés ; is_admin n'est écrit que par le rôle propriétaire)
+GRANT SELECT, DELETE                 ON users              TO veille_api;
+GRANT INSERT (first_name, last_name, email, password_hash) ON users TO veille_api;
 GRANT UPDATE (first_name, last_name, email, password_hash) ON users TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON user_llm_keys      TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON categories         TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cards              TO veille_api;
-GRANT SELECT                         ON blocked_domains    TO veille_api;
+GRANT SELECT, INSERT, DELETE         ON blocked_domains    TO veille_api; -- espace admin
 GRANT SELECT, INSERT, DELETE         ON generations        TO veille_api;
 GRANT SELECT, INSERT                 ON generation_sources TO veille_api;
 GRANT SELECT, INSERT                 ON sections           TO veille_api;

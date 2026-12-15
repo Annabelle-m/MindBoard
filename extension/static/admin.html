@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindBoard · Administration</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="app">
+  <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <main class="page">
+    <div class="top">
+      <form class="search" action="library.html" role="search">
+        <span data-icon="search"></span>
+        <input id="search" name="q" type="search" placeholder="Rechercher un article…" aria-label="Rechercher dans la bibliothèque">
+      </form>
+      <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
+    </div>
+    <header class="hero">
+      <h1>Administration</h1>
+      <p>Suivez l'usage de MindBoard, gérez les comptes et les domaines interdits.</p>
+    </header>
+    <p id="logged-out" class="notice" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
+    <p id="forbidden" class="notice" hidden>Accès réservé aux administrateurs.</p>
+    <div id="content" hidden>
+      <section class="panel" aria-labelledby="stats-title">
+        <h2 id="stats-title">Vue d'ensemble</h2>
+        <dl id="stats" class="admin-stats"></dl>
+      </section>
+
+      <section class="panel stack" aria-labelledby="users-title">
+        <h2 id="users-title">Utilisateurs</h2>
+        <p class="muted">Les comptes administrateurs ne peuvent pas être supprimés depuis cette page.</p>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">Inscription</th><th scope="col">Articles</th><th scope="col">Résumés et cours</th><th scope="col"><span class="muted">Actions</span></th></tr>
+            </thead>
+            <tbody id="users"></tbody>
+          </table>
+        </div>
+        <p id="users-status" role="status"></p>
+      </section>
+
+      <section class="panel stack" aria-labelledby="domains-title">
+        <h2 id="domains-title">Domaines interdits</h2>
+        <p class="muted">Un domaine interdit bloque aussi ses sous-domaines. Les articles déjà enregistrés sont conservés.</p>
+        <ul id="domains" class="admin-domains"></ul>
+        <form id="domain-form" class="admin-domain-form" autocomplete="off">
+          <div>
+            <label for="domain-name">Domaine</label>
+            <input id="domain-name" required maxlength="253" placeholder="exemple.fr">
+          </div>
+          <div>
+            <label for="domain-reason">Raison</label>
+            <input id="domain-reason" required maxlength="300" placeholder="Conditions d'utilisation : réutilisation interdite">
+          </div>
+          <button type="submit" class="primary"><span data-icon="plus"></span>Interdire</button>
+        </form>
+        <p id="domains-status" role="status"></p>
+      </section>
+    </div>
+    <p id="status" role="status"></p>
+  </main>
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

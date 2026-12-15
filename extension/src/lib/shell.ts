@@ -13,6 +13,8 @@ const PAGES: Page[] = [
   { href: 'library.html', label: 'Bibliothèque', icon: 'bookmark' },
   { href: 'whiteboard.html', label: 'Whiteboard', icon: 'board' },
 ];
+// Ajoutée à la liste principale pour un admin seulement (spec docs/specs/admin.md, CA-14). L'API refuse de toute façon un non-admin.
+const ADMIN: Page = { href: 'admin.html', label: 'Administration', icon: 'shield' };
 // En bas, juste au-dessus du compte. Visible sans session : la page contient l'adresse de l'API.
 const SETTINGS: Page = { href: 'options.html', label: 'Paramètres', icon: 'settings' };
 
@@ -58,9 +60,11 @@ export async function mountShell(onSession: (user: User | null) => void = () => 
   logo.src = 'icons/icon-128.png';
   logo.alt = ''; // décoratif : le nom est écrit à côté
   const session = el('div', 'nav-session'); // compte et déconnexion, seulement avec une session
+  const pages = el('ul', 'nav-list', ...PAGES.map(navLink));
+  const adminLink = navLink(ADMIN);
   $('app-nav').replaceChildren(
     link('home.html', 'brand', logo, el('span', 'label', 'MindBoard')),
-    el('ul', 'nav-list', ...PAGES.map(navLink)),
+    pages,
     el('div', 'nav-account', el('ul', 'nav-list nav-settings', navLink(SETTINGS)), session));
   window.addEventListener(USER_UPDATED, (event) => session.replaceChildren(...accountBlock((event as CustomEvent<User>).detail)));
 
@@ -74,6 +78,8 @@ export async function mountShell(onSession: (user: User | null) => void = () => 
     }
     if (token !== (await getToken())) return; // connexion ou déconnexion entre-temps : un autre appel s'en charge
     session.replaceChildren(...(user ? accountBlock(user) : []));
+    if (user?.is_admin) pages.append(adminLink);
+    else adminLink.remove();
     onSession(user);
   };
   onTokenChange((token) => void render(token));
