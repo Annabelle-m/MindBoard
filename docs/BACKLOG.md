@@ -212,6 +212,12 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 - Saisir l'URL, le modèle et la clé ; afficher `••••1234` ; remplacer ; supprimer.
 - Le champ est vidé après l'envoi et la clé n'est jamais conservée dans l'extension.
 
+### A-08 · Modifier et supprimer son compte (M, ajoutée le 15 décembre, dépend de A-02)
+
+- `PATCH /me` (prénom, nom, email, mot de passe) et `DELETE /me` : le mot de passe actuel est exigé pour changer l'email ou le mot de passe, et pour supprimer le compte, qui efface toutes ses données.
+- Droits de `veille_api` sur `users` élargis au strict nécessaire (`DELETE`, et `UPDATE` de 4 colonnes) : schéma, recette R-01 et spec auth à jour. Chaque base existante doit recevoir les deux `GRANT` (voir la tâche).
+- Spec : [auth.md](specs/auth.md) CA-14 à CA-23. Débloque B-13.
+
 ## Lot 5 — Recette de la consigne et livrables
 
 ### R-01 · Recette de la base (M, piste A)

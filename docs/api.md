@@ -23,6 +23,7 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | --- | --- | --- |
 | 400 | `VALIDATION_ERROR` | corps, paramètre ou requête invalide (`details` liste les champs) |
 | 401 | `UNAUTHORIZED` | jeton absent, invalide ou expiré ; identifiants incorrects |
+| 403 | `WRONG_PASSWORD` | mot de passe actuel faux, quand une route le demande (`PATCH /me`, `DELETE /me`) |
 | 404 | `NOT_FOUND` | ressource absente ou appartenant à un autre utilisateur ; route inconnue |
 | 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
 | 413 | `PAYLOAD_TOO_LARGE` | corps de plus de 512 Ko, ou `content` de plus de 100 000 caractères |
@@ -63,6 +64,27 @@ Vérifie que l'API répond et que la base est joignable. Sans authentification.
 ### `GET /me`
 
 - **200** `{ "user": User }`
+
+### `PATCH /me`
+
+```json
+{ "first_name": "Ana", "last_name": "Martin", "email": "ana@exemple.fr", "new_password": "au-moins-8", "current_password": "mot-de-passe-actuel" }
+```
+
+- Au moins un champ parmi `first_name`, `last_name`, `email` et `new_password`. Mêmes règles qu'à l'inscription. Les champs absents ne changent pas.
+- `current_password` est **obligatoire dès que `email` ou `new_password` est envoyé**, et inutile pour les noms.
+- **200** `{ "user": User }` · **400** · **403** `WRONG_PASSWORD` · **409** `EMAIL_TAKEN`
+- Changer le mot de passe ne révoque pas les jetons déjà émis (pas de table de sessions, D-03).
+
+### `DELETE /me`
+
+```json
+{ "password": "mot-de-passe-actuel" }
+```
+
+Supprime le compte **et toutes ses données** : cartes, catégories, résumés et cours, clé LLM. Irréversible.
+
+- **204** · **400** · **403** `WRONG_PASSWORD`. Le jeton cesse ensuite de fonctionner (401).
 
 `User` : `{ "id": 1, "first_name": "Ana", "last_name": "Martin", "email": "ana@exemple.fr", "created_at": "…" }`. `password_hash` n'est jamais renvoyé.
 

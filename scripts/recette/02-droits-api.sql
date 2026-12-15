@@ -9,6 +9,10 @@ BEGIN;
 INSERT INTO users (first_name, last_name, email, password_hash)
   VALUES ('Recette', 'Droits', 'recette.droits@exemple.fr', 'hash') RETURNING id;
 SELECT count(*) AS domaines_bloques_lisibles FROM blocked_domains;
+-- Autorisé : modifier ses informations et son mot de passe, supprimer son compte (A-08)
+UPDATE users SET first_name = 'Modifié', last_name = 'Modifié', email = 'recette.droits2@exemple.fr', password_hash = 'autre'
+  WHERE email = 'recette.droits@exemple.fr' RETURNING first_name;
+DELETE FROM users WHERE email = 'recette.droits2@exemple.fr' RETURNING id;
 ROLLBACK;
 
 -- Interdit : supprimer ou modifier une table (« must be owner »)
@@ -18,6 +22,8 @@ ALTER TABLE cards ADD COLUMN pirate text;
 CREATE TABLE pirate (id int);
 -- Interdit : modifier la liste des domaines bloqués
 INSERT INTO blocked_domains VALUES ('exemple.fr', 'essai');
--- Interdit : modifier ou supprimer un utilisateur, effacer des sections directement
-UPDATE users SET email = 'x@exemple.fr';
+-- Interdit : changer l'identifiant ou la date de création d'un compte (seules 4 colonnes sont modifiables)
+UPDATE users SET id = DEFAULT;
+UPDATE users SET created_at = now();
+-- Interdit : effacer des sections directement
 DELETE FROM sections;
