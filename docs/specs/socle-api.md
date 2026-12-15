@@ -12,7 +12,7 @@ L'API lit sa configuration dans le `.env` de la racine, la valide, puis écoute 
 - **CA-2** `GET /health` avec une base joignable → 200 `{ "status": "ok" }`. La connexion utilise `veille_api`.
 - **CA-3** `GET /health` avec une base injoignable → 503 `DATABASE_UNAVAILABLE`.
 - **CA-4** Route inconnue ou URL mal formée → erreur au format unique (404 `NOT_FOUND` ou 400 `VALIDATION_ERROR`).
-- **CA-5** Corps de plus de 256 Ko → 413 `PAYLOAD_TOO_LARGE`. JSON mal formé ou type de contenu non pris en charge → 400 `VALIDATION_ERROR`.
+- **CA-5** Corps de plus de 512 Ko → 413 `PAYLOAD_TOO_LARGE`. JSON mal formé ou type de contenu non pris en charge → 400 `VALIDATION_ERROR`.
 - **CA-6** Erreur inattendue, par exemple un refus de PostgreSQL → 500 `INTERNAL_ERROR` avec un message générique : ni SQL, ni nom de contrainte, ni trace.
 - **CA-7** Les journaux ne contiennent ni l'en-tête `Authorization`, ni le corps des requêtes, ni les valeurs que PostgreSQL recopie dans le champ `detail` de ses erreurs.
 - **CA-8** Les tests tournent sur `POSTGRES_TEST_DB` avec `veille_api`. Le rôle propriétaire vide la base avant chaque fichier de tests, en gardant `blocked_domains`. Si la base de test est aussi la base de développement, le vidage est refusé.

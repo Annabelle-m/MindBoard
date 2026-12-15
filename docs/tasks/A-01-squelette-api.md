@@ -48,7 +48,7 @@ npm run typecheck
 - **`JWT_SECRET` et `LLM_KEY_ENCRYPTION_KEY`** ne sont pas encore exigés au démarrage : A-02 et A-07 les ajouteront à `src/config.ts` en même temps que le code qui s'en sert.
 - **Journaux** : les champs d'une erreur sont choisis un par un (`serializeError`), car PostgreSQL recopie la ligne refusée dans `detail`. Le nom de la contrainte est gardé pour le diagnostic.
 - **Type de contenu non pris en charge** : 400 `VALIDATION_ERROR` et non 415, absent du contrat.
-- **À décider par le binôme avant A-03** : la limite de 256 Ko par corps est en octets, celle de `content` (100 000) en caractères. Un texte français tient, mais 100 000 caractères chinois ou japonais font environ 300 Ko et seraient refusés (413) alors que la spec les accepte. Proposition : passer la limite du corps à 512 Ko.
+- **Taille des corps** : 256 Ko au départ, portée à 512 Ko par décision du binôme (voir [A-03](A-03-cartes.md)).
 
 ## Reste à faire / validations à reprendre
 
