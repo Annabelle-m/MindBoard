@@ -1,8 +1,13 @@
-// Tests de la vue d'une génération (B-09, spec docs/specs/generation.md, CA-16).
+// Tests de la vue d'une génération (B-09, CA-16) et de la génération multi-cartes (B-10, CA-15, CA-17).
+// Spec : docs/specs/generation.md.
 import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
-import { formatDate, generationKindLabel, getGeneration, listGenerations } from '../src/lib/generations';
+import { ApiError, NetworkError } from '../src/lib/api';
+import {
+  formatDate, generateFromCards, generationKindLabel, generationsErrorMessage, getGeneration, listGenerations, MAX_SOURCES,
+  toggleSelection,
+} from '../src/lib/generations';
 import { renderMarkdown } from '../src/lib/markdown';
 
 const json = (status: number, body: unknown) =>
@@ -87,5 +92,38 @@ describe('Libellés', () => {
   it('date en français ; date illisible → chaîne vide', () => {
     expect(formatDate('2026-12-15T11:00:00Z')).toMatch(/2026/);
     expect(formatDate('pas une date')).toBe('');
+  });
+});
+
+describe('Génération multi-cartes depuis le whiteboard (B-10)', () => {
+  it('CA-17 : l\'ordre de sélection devient l\'ordre des sources envoyé à l\'API', async () => {
+    fetchMock.mockResolvedValueOnce(json(201, { generation: { id: 12 } }));
+    expect(await generateFromCards('course', [8, 42, 17])).toBe(12);
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/generations');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ kind: 'course', card_ids: [8, 42, 17] });
+  });
+
+  it('CA-17 : chaque carte ajoutée va à la fin de la sélection', () => {
+    let selection: number[] = [];
+    for (const id of [8, 42, 17]) selection = toggleSelection(selection, id).selection;
+    expect(selection).toEqual([8, 42, 17]);
+  });
+
+  it('retirer une carte fait remonter les suivantes ; la réajouter la remet à la fin', () => {
+    const removed = toggleSelection([8, 42, 17], 42);
+    expect(removed).toEqual({ selection: [8, 17], full: false });
+    expect(toggleSelection(removed.selection, 42).selection).toEqual([8, 17, 42]);
+  });
+
+  it(`au plus ${MAX_SOURCES} cartes (limite de POST /generations) : la onzième est refusée`, () => {
+    const ten = Array.from({ length: MAX_SOURCES }, (_, i) => i + 1);
+    expect(toggleSelection(ten, 99)).toEqual({ selection: ten, full: true });
+    expect(toggleSelection(ten, 3)).toEqual({ selection: ten.filter((x) => x !== 3), full: false });
+  });
+
+  it('CA-15 : 503 → message dédié ; 404 → une carte a disparu', () => {
+    expect(generationsErrorMessage(new ApiError(503, 'LLM_UNAVAILABLE', '…'))).toBe("Les services d'IA sont indisponibles, réessayez plus tard");
+    expect(generationsErrorMessage(new ApiError(404, 'NOT_FOUND', '…'))).toBe("Une des cartes n'existe plus. Rechargez le whiteboard.");
+    expect(generationsErrorMessage(new NetworkError())).toBe('Serveur injoignable, vérifiez l\'URL de l\'API dans les options');
   });
 });

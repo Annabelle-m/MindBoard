@@ -48,4 +48,7 @@ Lire un résumé ou un cours dans un onglet de l'extension : titre, sources cliq
 
 ## Preuves de recette
 
-Contrôle du 15 décembre 2026, environnement Linux de l'agent (Chromium de Playwright 1.63, PostgreSQL 16 local) : voir la PR de B-09 et B-10.
+Contrôle du 15 décembre 2026, environnement Linux de l'agent (Chromium de Playwright 1.63, PostgreSQL 16 local) :
+
+- `npm test`, `npm run typecheck`, `npm run lint:firefox` : voir [B-10](B-10-whiteboard-multi-cartes.md#preuves-de-recette) (contrôle commun).
+- `npm run check:chrome` avec la fausse API, puis avec la vraie API branchée sur `scripts/fake-llm.mjs`. Pour B-09 : type, titre, date, fournisseur et modèle, sources dans l'ordre (lien vers la page et vers la carte), sections dans l'ordre avec le Markdown rendu ; section piégée : ni script ni image dans la page, titre de l'onglet inchangé, image jamais demandée au serveur, lien `javascript:` sans `href` ; dans le whiteboard, la carte liste son cours puis son résumé et le lien ouvre le cours.

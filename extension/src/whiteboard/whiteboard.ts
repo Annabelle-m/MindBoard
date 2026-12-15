@@ -3,14 +3,18 @@
 // B-06 : glisser-déposer ; position enregistrée au relâchement, carte remise en place si l'API refuse.
 // B-07 : catégories : créer, renommer, recolorer, supprimer, ranger une carte, filtrer le whiteboard.
 // B-09 : dans le détail d'une carte, liste de ses résumés et cours (GET /generations?card_id=).
+// B-10 : sélection de plusieurs cartes (Maj+clic) ; l'ordre de sélection devient l'ordre des sources (CA-17).
 import { listCategories } from '../lib/save-card';
 import {
   boardErrorMessage, cardColor, countCards, createCategory, deleteCard, deleteCategory, dragPosition, filterCards,
   isDrag, kindLabel, listCards, moveCard, safeHref, setCardCategory, surfaceSize, uncategorize, updateCategory,
   type Card, type Category, type Filter,
 } from '../lib/board';
-import { formatDate, generationKindLabel, listGenerations, type GenerationSummary } from '../lib/generations';
-import { generationLink } from '../lib/generate';
+import {
+  formatDate, generateFromCards, generationKindLabel, generationsErrorMessage, listGenerations, MAX_SOURCES, toggleSelection,
+  type GenerationSummary,
+} from '../lib/generations';
+import { generationLink, type GenerationKind } from '../lib/generate';
 import { getToken, onTokenChange } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -27,6 +31,9 @@ let selectedId: number | null = null;
 let filter: Filter = 'all';
 /** Carte dont la liste des résumés et cours est affichée (ou en cours de chargement) dans le détail. */
 let generationsFor: number | null = null;
+/** Cartes choisies pour un résumé ou un cours, dans l'ordre de sélection (B-10). */
+let picked: number[] = [];
+let generating = false;
 
 function say(message = '', kind: 'ok' | 'error' = 'error'): void {
   status.textContent = message;
@@ -41,6 +48,15 @@ function cardElement(card: Card): HTMLElement {
   el.style.top = `${card.pos_y}px`;
   el.style.borderLeftColor = cardColor(card, categories);
   el.classList.toggle('selected', card.id === selectedId);
+  const order = picked.indexOf(card.id);
+  if (order >= 0) {
+    el.classList.add('picked');
+    const badge = document.createElement('span');
+    badge.className = 'pick-order';
+    badge.textContent = String(order + 1);
+    badge.title = `Source n° ${order + 1}`;
+    el.append(badge);
+  }
   // textContent partout : titre et domaine viennent de pages non fiables (CA-9).
   const title = document.createElement('p');
   title.className = 'card-title';
@@ -81,7 +97,7 @@ function startDrag(event: PointerEvent, el: HTMLElement, card: Card): void {
   };
   const onUp = async (e: PointerEvent) => {
     stop();
-    if (!dragging) return select(card.id);
+    if (!dragging) return e.shiftKey || e.ctrlKey || e.metaKey ? togglePick(card.id) : select(card.id);
     try {
       const saved = await moveCard(card.id, dragPosition(start, delta(e)));
       card.pos_x = saved.pos_x;
@@ -155,7 +171,59 @@ function renderAll(): void {
   renderCards();
   renderSidebar();
   renderDetail();
+  renderSelection();
 }
+
+/** Ajoute la carte à la fin de la sélection, ou l'en retire. */
+function togglePick(id: number): void {
+  const result = toggleSelection(picked, id);
+  if (result.full) say(`${MAX_SOURCES} cartes au plus par résumé ou cours.`);
+  picked = result.selection;
+  renderAll();
+}
+
+function renderSelection(): void {
+  $('selection-bar').hidden = picked.length === 0 && !generating;
+  $('selection-count').textContent = picked.length === 1
+    ? '1 carte sélectionnée'
+    : `${picked.length} cartes sélectionnées, dans l'ordre des numéros`;
+  for (const id of ['selection-summary', 'selection-course', 'selection-clear']) {
+    $<HTMLButtonElement>(id).disabled = generating || picked.length === 0;
+  }
+  $('selection-generating').hidden = !generating;
+  const pick = $<HTMLButtonElement>('detail-pick');
+  pick.textContent = picked.includes(selectedId ?? NaN) ? 'Retirer de la sélection' : 'Ajouter à la sélection';
+}
+
+/** Résumé ou cours des cartes sélectionnées (CA-15 : attente, boutons désactivés, message en cas de 503). */
+async function generateSelection(kind: GenerationKind): Promise<void> {
+  if (generating || picked.length === 0) return;
+  generating = true;
+  say();
+  renderSelection();
+  try {
+    const id = await generateFromCards(kind, [...picked]);
+    picked = [];
+    generationsFor = null; // la liste du détail sera relue avec la nouvelle génération
+    await chrome.tabs.create({ url: chrome.runtime.getURL(generationLink(id)) });
+    say(`${generationKindLabel(kind)} prêt : ouvert dans un nouvel onglet.`, 'ok');
+  } catch (e) {
+    say(generationsErrorMessage(e));
+  } finally {
+    generating = false;
+    renderAll();
+  }
+}
+
+$('selection-summary').addEventListener('click', () => void generateSelection('summary'));
+$('selection-course').addEventListener('click', () => void generateSelection('course'));
+$('selection-clear').addEventListener('click', () => {
+  picked = [];
+  renderAll();
+});
+$('detail-pick').addEventListener('click', () => {
+  if (selectedId !== null) togglePick(selectedId);
+});
 
 $('sidebar').addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.filter');
@@ -307,6 +375,7 @@ $('detail-delete').addEventListener('click', async () => {
   try {
     await deleteCard(card.id);
     cards = cards.filter((c) => c.id !== card.id);
+    picked = picked.filter((id) => id !== card.id);
     select(null);
     say('Carte supprimée.', 'ok');
   } catch (e) {
@@ -321,6 +390,7 @@ async function load(): Promise<void> {
     say(boardErrorMessage(e));
     return;
   }
+  picked = picked.filter((id) => cards.some((c) => c.id === id));
   // Lien « Ouvrir la carte » du popup : whiteboard.html?card=42 (B-04).
   const wanted = Number(new URLSearchParams(location.search).get('card'));
   select(cards.some((c) => c.id === wanted) ? wanted : null);

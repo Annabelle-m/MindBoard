@@ -85,3 +85,9 @@ body.generation-page { max-width: 760px; margin: 2rem auto; padding: 0 1rem; lin
 .generation-list { list-style: none; padding: 0; margin: 0 0 1rem; }
 .generation-list li { display: flex; flex-direction: column; padding: 0.35rem 0; border-bottom: 1px solid #eaeef2; overflow-wrap: anywhere; }
 .generation-list .muted { font-size: 0.8rem; }
+.selection-bar { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; flex-wrap: wrap; }
+.selection-bar .generating { margin: 0; }
+.card.picked { outline: 2px solid #8250df; }
+.pick-order { position: absolute; top: -10px; right: -10px; min-width: 22px; height: 22px; box-sizing: border-box; padding: 0 6px; border-radius: 11px; background: #8250df; color: #fff; font-size: 0.8rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.hint { font-size: 0.8rem; margin-top: 1rem; }
+#detail-pick { display: block; margin-bottom: 0.75rem; }

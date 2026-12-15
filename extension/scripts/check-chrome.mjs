@@ -8,6 +8,7 @@
 // B-07 : catégories depuis le whiteboard : créer, ranger, filtrer, renommer, recolorer, nom déjà pris, supprimer.
 // B-08 : « Résumer » et « Cours » depuis le popup : carte créée ou réutilisée, attente, double clic, 503, onglet ouvert.
 // B-09 : vue d'une génération (sources, fournisseur, Markdown assaini) ; résumés et cours d'une carte dans le whiteboard.
+// B-10 : whiteboard : plusieurs cartes sélectionnées (Maj+clic), l'ordre de sélection devient l'ordre des sources ; 503.
 // Avec la vraie API, lancer aussi le faux LLM (scripts/fake-llm.mjs) et l'API avec GEMINI_BASE_URL=http://127.0.0.1:4010.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
 // Avec la vraie API déjà lancée sur le port 3000 : MINDBOARD_REAL_API=1 npm run check:chrome
@@ -61,8 +62,8 @@ const check = (label, ok) => { console.log(`${ok ? 'OK ' : 'ÉCHEC'} ${label}`);
 async function open(id, page, query = '') {
   const tab = await context.newPage();
   tab.on('pageerror', (e) => errors.push(`${page}: ${e.message}`));
-  // Les 401, 404 et 409 attendus, et le serveur volontairement injoignable (B-06), apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
-  tab.on('console', (m) => m.type() === 'error' && !/status of 40[0149]|ERR_CONNECTION_REFUSED/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
+  // Les 401, 404, 409 et 503 attendus, et le serveur volontairement injoignable (B-06), apparaissent comme erreurs réseau dans la console : on ne garde que les autres.
+  tab.on('console', (m) => m.type() === 'error' && !/status of (40[0149]|503)|ERR_CONNECTION_REFUSED/.test(m.text()) && errors.push(`${page}: ${m.text()}`));
   await tab.goto(`chrome-extension://${id}/${page}.html${query}`);
   await tab.waitForLoadState('load');
   return tab;
@@ -399,6 +400,50 @@ try {
   await down.click('#summarize');
   check('B-08 CA-7 503 : message dédié, boutons réactivés',
     await statusIs(down, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000).then(async (ok) => ok && !(await down.isDisabled('#summarize')) && !(await down.isVisible('#generating'))));
+
+  // B-10 : trois cartes, sélectionnées dans un ordre différent de leur ordre de création.
+  const mk = async (n, x, y, content = 'Contenu de test pour la génération multi-cartes.') => (await apiCall(popup, 'POST', '/cards', {
+    url: `https://exemple.fr/b10-${Date.now()}-${n}`, title: `Carte B-10 n° ${n}`, kind: 'article', content, pos_x: x, pos_y: y,
+  })).body.card;
+  const [c1, c2, c3] = [await mk(1, 300, 40), await mk(2, 600, 40), await mk(3, 900, 40)];
+  const cDown = await mk(4, 300, 300, 'LLM indisponible : page de test.');
+  const multi = await open(id, 'whiteboard');
+  await multi.waitForSelector(`.card[data-id="${c3.id}"]`, { timeout: 5000 });
+  const badges = () => multi.$$eval('.card.picked', (els) => els.map((el) => [Number(el.dataset.id), el.querySelector('.pick-order').textContent]).sort((a, b) => a[1] - b[1]));
+  check('B-10 aucune sélection : barre de sélection masquée', await multi.isHidden('#selection-bar'));
+  for (const c of [c3, c1, c2]) await multi.click(`.card[data-id="${c.id}"]`, { modifiers: ['Shift'] });
+  await multi.click(`.card[data-id="${c1.id}"]`, { modifiers: ['Control'] }); // retirée : c2 remonte
+  await multi.click(`.card[data-id="${c1.id}"]`, { modifiers: ['Shift'] }); // réajoutée à la fin
+  check('B-10 Maj/Ctrl+clic : numéros dans l\'ordre de sélection, une carte retirée puis réajoutée passe à la fin, détail non ouvert',
+    JSON.stringify(await badges()) === JSON.stringify([[c3.id, '1'], [c2.id, '2'], [c1.id, '3']])
+    && (await multi.textContent('#selection-count')) === '3 cartes sélectionnées, dans l\'ordre des numéros' && (await multi.isHidden('#detail')));
+  await shot(multi, 'whiteboard-selection', { width: 1300, height: 650 });
+
+  const multiOpened = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id='), timeout: 120_000 });
+  await multi.click('#selection-course');
+  const multiWaiting = (await multi.isVisible('#selection-generating')) && (await multi.isDisabled('#selection-summary'))
+    && (await multi.isDisabled('#selection-course'));
+  const multiPage = await multiOpened;
+  const multiId = Number(new URL(multiPage.url()).searchParams.get('id'));
+  const multiGen = (await apiCall(popup, 'GET', `/generations/${multiId}`)).body.generation;
+  await multiPage.waitForSelector('#generation:not([hidden])', { timeout: 10_000 });
+  check('B-10 CA-15 pendant la génération : indicateur et boutons désactivés', multiWaiting);
+  check('B-10 CA-17 cours de 3 cartes : sources dans l\'ordre de sélection, dans l\'API et dans la vue',
+    multiGen.kind === 'course' && JSON.stringify(multiGen.sources.map((x) => [x.position, x.card_id])) === JSON.stringify([[0, c3.id], [1, c2.id], [2, c1.id]])
+    && (await multiPage.$$eval('#sources li a:first-child', (as) => as.map((a) => a.textContent))).join('|') === [c3, c2, c1].map((c) => c.title).join('|'));
+  check('B-10 après la génération : sélection vidée, message de réussite',
+    await statusIs(multi, 'Cours prêt : ouvert dans un nouvel onglet.', 5000).then(async (ok) => ok && (await multi.isHidden('#selection-bar')) && (await badges()).length === 0));
+
+  // Sélection depuis le détail de la carte, puis 503 : la sélection est gardée pour réessayer.
+  await multi.click(`.card[data-id="${cDown.id}"]`);
+  await multi.click('#detail-pick');
+  await multi.click(`.card[data-id="${c2.id}"]`, { modifiers: ['Shift'] });
+  const pickedFromDetail = JSON.stringify(await badges()) === JSON.stringify([[cDown.id, '1'], [c2.id, '2']])
+    && (await multi.textContent('#detail-pick')) === 'Retirer de la sélection';
+  await multi.click('#selection-summary');
+  check('B-10 « Ajouter à la sélection » depuis le détail ; 503 : message dédié, sélection gardée, boutons réactivés',
+    pickedFromDetail && await statusIs(multi, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000).then(async (ok) => ok
+      && (await badges()).length === 2 && !(await multi.isDisabled('#selection-summary')) && (await multi.isHidden('#selection-generating'))));
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
   await popup.evaluate(() => chrome.storage.local.set({ token: 'factice-999' }));
