@@ -12,6 +12,7 @@ const envSchema = z.object({
   POSTGRES_DB: z.string().min(1),
   API_DB_USER: z.string().min(1),
   API_DB_PASSWORD: z.string().min(1),
+  JWT_SECRET: z.string().min(32),
 });
 
 /** Charge le .env de la racine du dépôt. Les variables déjà définies gardent leur valeur. */
@@ -30,6 +31,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   const { data } = result;
   return {
     port: data.API_PORT,
+    jwtSecret: data.JWT_SECRET,
     database: {
       host: data.POSTGRES_HOST,
       port: data.POSTGRES_PORT,

@@ -149,7 +149,7 @@ describe('GET /me', () => {
     ['jeton sans « Bearer »', async () => makeToken()],
     ['jeton signé avec un autre secret', async () => `Bearer ${await makeToken({ secret: 'autre-secret-de-plus-de-32-caracteres' })}`],
     ['jeton expiré', async () => `Bearer ${await makeToken({ expiresIn: -1 })}`],
-    ['autre algorithme de signature', async () => `Bearer ${await makeToken({ alg: 'HS512', secret: jwtSecret.repeat(2) })}`],
+    ['autre algorithme de signature', async () => `Bearer ${await makeToken({ alg: 'HS512' })}`],
     ['jeton non signé (alg none)', async () => {
       const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
       return `Bearer ${part({ alg: 'none' })}.${part({ sub: '1', exp: 9_999_999_999 })}.`;

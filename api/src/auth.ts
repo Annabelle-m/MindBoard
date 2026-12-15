@@ -1,0 +1,118 @@
+import argon2 from 'argon2';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { jwtVerify, SignJWT } from 'jose';
+import pg from 'pg';
+import { z } from 'zod';
+import { ApiError } from './errors.ts';
+import { parseBody, text } from './validation.ts';
+
+const ALGORITHM = 'HS256';
+const TOKEN_LIFETIME_SECONDS = 2 * 60 * 60;
+
+/** Utilisateur tel que l'API le renvoie : jamais de password_hash. */
+export interface User {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  created_at: Date;
+}
+const USER_COLUMNS = 'id, first_name, last_name, email, created_at';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Utilisateur authentifié. Défini seulement sur les routes protégées par requireUser. */
+    user: User;
+  }
+}
+
+const email = z.email().max(254).toLowerCase();
+const registerBody = z.strictObject({
+  first_name: text(100),
+  last_name: text(100),
+  email,
+  password: z.string().min(8).max(128),
+});
+const loginBody = z.strictObject({ email, password: z.string().min(1).max(128) });
+
+interface AuthOptions {
+  pool: pg.Pool;
+  jwtSecret: string;
+}
+
+/** Routes publiques : inscription et connexion. */
+export function authRoutes(app: FastifyInstance, { pool, jwtSecret }: AuthOptions) {
+  const key = new TextEncoder().encode(jwtSecret);
+  // Vérifié quand l'email est inconnu, pour que la réponse prenne le même temps que pour un compte existant
+  const unknownUserHash = argon2.hash('compte inexistant');
+
+  app.post('/auth/register', async (request, reply) => {
+    const body = parseBody(registerBody, request.body);
+    const passwordHash = await argon2.hash(body.password); // argon2id, sel aléatoire inclus
+    try {
+      const { rows } = await pool.query<User>(
+        `INSERT INTO users (first_name, last_name, email, password_hash)
+         VALUES ($1, $2, $3, $4) RETURNING ${USER_COLUMNS}`,
+        [body.first_name, body.last_name, body.email, passwordHash],
+      );
+      return reply.status(201).send({ user: rows[0] });
+    } catch (error) {
+      // L'unicité est garantie par PostgreSQL, y compris pour deux inscriptions simultanées
+      if (error instanceof pg.DatabaseError && error.constraint === 'users_email_key') {
+        throw new ApiError(409, 'EMAIL_TAKEN', 'Un compte existe déjà avec cet email.');
+      }
+      throw error;
+    }
+  });
+
+  app.post('/auth/login', async (request) => {
+    const body = parseBody(loginBody, request.body);
+    const { rows } = await pool.query<User & { password_hash: string }>(
+      `SELECT ${USER_COLUMNS}, password_hash FROM users WHERE email = $1`,
+      [body.email],
+    );
+    const found = rows[0];
+    const passwordMatches = await argon2.verify(found?.password_hash ?? (await unknownUserHash), body.password);
+    if (!found || !passwordMatches) {
+      throw new ApiError(401, 'UNAUTHORIZED', 'Email ou mot de passe incorrect.');
+    }
+
+    const { password_hash: _, ...user } = found;
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const expiresAt = issuedAt + TOKEN_LIFETIME_SECONDS;
+    const token = await new SignJWT()
+      .setProtectedHeader({ alg: ALGORITHM })
+      .setSubject(String(user.id))
+      .setIssuedAt(issuedAt)
+      .setExpirationTime(expiresAt)
+      .sign(key);
+    return { token, expires_at: new Date(expiresAt * 1000), user };
+  });
+}
+
+/** Protège toutes les routes déclarées dans `app` : 401 sans jeton valide, sinon request.user est défini. */
+export function requireUser(app: FastifyInstance, { pool, jwtSecret }: AuthOptions) {
+  const key = new TextEncoder().encode(jwtSecret);
+
+  // onRequest s'exécute avant la lecture du corps : rien n'est traité pour un inconnu
+  app.addHook('onRequest', async (request) => {
+    const userId = await readUserId(request, key);
+    const { rows } = await pool.query<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [userId]);
+    if (!rows[0]) throw unauthorized();
+    request.user = rows[0];
+  });
+}
+
+async function readUserId(request: FastifyRequest, key: Uint8Array): Promise<string> {
+  const token = /^Bearer (\S+)$/i.exec(request.headers.authorization ?? '')?.[1];
+  if (!token) throw unauthorized();
+  try {
+    // L'algorithme est imposé : celui annoncé par le jeton n'est pas digne de confiance
+    const { payload } = await jwtVerify(token, key, { algorithms: [ALGORITHM], requiredClaims: ['sub', 'exp'] });
+    return payload.sub!;
+  } catch {
+    throw unauthorized();
+  }
+}
+
+const unauthorized = () => new ApiError(401, 'UNAUTHORIZED', 'Connexion requise : jeton absent, invalide ou expiré.');

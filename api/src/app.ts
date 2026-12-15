@@ -1,18 +1,20 @@
 import type { Writable } from 'node:stream';
 import Fastify from 'fastify';
 import type { Pool } from 'pg';
+import { authRoutes, requireUser } from './auth.ts';
 import { ApiError, handleError, serializeError } from './errors.ts';
 
 const BODY_LIMIT = 256 * 1024;
 
 interface AppOptions {
   pool: Pool;
+  jwtSecret: string;
   /** Destination des journaux. Sans elle, l'application ne journalise rien (tests). */
   logStream?: Writable;
 }
 
 /** Construit l'application sans ouvrir de port : les tests l'appellent avec app.inject(). */
-export function buildApp({ pool, logStream }: AppOptions) {
+export function buildApp({ pool, jwtSecret, logStream }: AppOptions) {
   const app = Fastify({
     bodyLimit: BODY_LIMIT,
     logger: logStream ? { stream: logStream, serializers: { err: serializeError } } : false,
@@ -32,6 +34,14 @@ export function buildApp({ pool, logStream }: AppOptions) {
       throw new ApiError(503, 'DATABASE_UNAVAILABLE', 'La base de données est injoignable.');
     }
     return { status: 'ok' };
+  });
+
+  authRoutes(app, { pool, jwtSecret });
+
+  // Toute route déclarée dans ce bloc exige un jeton valide
+  app.register(async (secured) => {
+    requireUser(secured, { pool, jwtSecret });
+    secured.get('/me', async (request) => ({ user: request.user }));
   });
 
   return app;

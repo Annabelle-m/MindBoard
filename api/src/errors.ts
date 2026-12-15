@@ -4,20 +4,22 @@ import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly details?: unknown;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
-/** Traduit toute erreur en réponse au format unique { error: { code, message } }. */
+/** Traduit toute erreur en réponse au format unique { error: { code, message, details? } }. */
 export function handleError(error: FastifyError | ApiError, request: FastifyRequest, reply: FastifyReply) {
-  const { status, code, message } = toApiError(error);
+  const { status, code, message, details } = toApiError(error);
   // Une ApiError est prévue : la route qui la lève journalise sa cause si besoin
   if (status >= 500 && !(error instanceof ApiError)) request.log.error({ err: error }, 'échec de la requête');
-  return reply.status(status).send({ error: { code, message } });
+  return reply.status(status).send({ error: { code, message, details } });
 }
 
 function toApiError(error: FastifyError | ApiError): ApiError {
