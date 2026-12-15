@@ -34,11 +34,11 @@ Créer un résumé ou un cours à partir d'une ou plusieurs cartes et l'enregist
 - **Carte supprimée pendant l'appel au LLM** : la clé étrangère `generation_sources_card_fk` refuse la source, tout est annulé et l'API répond 404 (CA-23).
 - **Une requête par section** plutôt qu'une seule insertion groupée : 22 lignes au plus, et l'échec de la 4ᵉ section est facile à montrer.
 - **Accents illisibles (CA-24)** : en situation réelle, `gemini-flash-lite-latest` a écrit `donn&eacutees` dans 5 réponses sur 14, pour un cours à deux sources. Une consigne ramène ce nombre à 2 sur 14 ; un contrôle refuse les réponses restantes et passe au fournisseur suivant.
+- **Modèle Gemini** : passage à `gemini-3.1-flash-lite` (choix d'Annabelle, 15 décembre, à confirmer par Tom). Mesures dans [llm.md](../config/llm.md).
 
 ## Reste à faire / validations à reprendre
 
 - [ ] Relecture par l'autre membre.
-- [ ] **À décider par le binôme : modèle Gemini.** Sur le cas qui posait problème, `gemini-3.1-flash-lite` réussit 12 fois sur 12, sans 503 ni accent illisible, en 9 s en moyenne au lieu de 2. `gemini-flash-lite-latest` échoue plus souvent et fait alors appel à Groq, dont la limite par minute est basse. Seule la variable `GEMINI_MODEL` change.
 - [ ] À la fusion, avec l'accord du binôme : mettre à jour `docs/CURRENTS.md` (A-05, A-06, et les validations « Transaction », « Ordre des sources » et « Relais LLM »).
 
 ## Preuves de recette
