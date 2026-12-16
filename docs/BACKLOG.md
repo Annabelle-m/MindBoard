@@ -264,6 +264,14 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 - Navigation : Paramètres juste au-dessus du compte. Page Mon profil : modifier prénom, nom et email, changer son mot de passe, supprimer son compte. Bouton « œil » sur chaque mot de passe.
 - Spec : [interface.md](specs/interface.md) CA-1 et CA-15 à CA-20.
 
+### A-09 · Recommandations sur l'accueil (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-05, B-12, B-13)
+
+- Profil : l'utilisateur renseigne ses centres d'intérêt, chacun avec un nom et une fréquence (chaque jour, semaine ou mois).
+- Accueil : un encart propose des vidéos, articles, posts ou documentations sur ces sujets. Pour chacun : cours, résumé, garder pour plus tard ou supprimer.
+- L'IA choisit parmi de vrais résultats de recherche et n'écrit jamais d'adresse : aucun lien inventé. Les liens déjà enregistrés, déjà proposés ou de domaines interdits sont écartés.
+- Base : tables `preferences` et `recommendations` ; les nouvelles propositions et la date du sujet s'écrivent dans une seule transaction, après les appels à l'IA.
+- Spec : [recommandations.md](specs/recommandations.md).
+
 ## Lot 6 — Idées pour plus tard (C)
 
 - **I-01** · Transcription des vidéos YouTube comme contenu de la carte, quand elle est disponible.

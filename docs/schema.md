@@ -1,6 +1,6 @@
 # Schéma relationnel
 
-> Référence du modèle de données. Le script qui le crée est [db/init/01-schema.sql](../db/init/01-schema.sql) : toute modification se fait dans les deux fichiers, puis impose de recréer le volume (`docker compose down -v`, qui efface les données). PostgreSQL 17 (15 au minimum).
+> Référence du modèle de données. Le script qui le crée est [db/init/01-schema.sql](../db/init/01-schema.sql) : toute modification se fait dans les deux fichiers, puis impose de recréer le volume (`docker compose down -v`, qui efface les données), ou d'appliquer le script de mise à jour de `db/maj/` quand il existe. PostgreSQL 17 (15 au minimum).
 
 ## Vue d'ensemble
 
@@ -16,6 +16,8 @@ erDiagram
   generations ||--|{ generation_sources : "s'appuie sur"
   cards ||--o{ generation_sources : "sert de source"
   generations ||--|{ sections : contient
+  users ||--o{ preferences : renseigne
+  preferences ||--o{ recommendations : "donne lieu à"
 ```
 
 `blocked_domains` est une liste commune, sans lien avec les utilisateurs.
@@ -81,6 +83,35 @@ Clé LLM payante d'un utilisateur, au plus une (clé primaire = `user_id`). Chif
 - La FK composite empêche de ranger une carte dans la catégorie d'un autre utilisateur, même si l'API se trompe.
 - Supprimer une catégorie **déclasse** ses cartes : `ON DELETE SET NULL (category_id)` remet seulement `category_id` à `NULL`, sans toucher `user_id`.
 
+### `preferences`
+
+Centres d'intérêt renseignés dans le profil (A-09).
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `user_id` | `bigint` | FK → `users`, cascade |
+| `name` | `text` | 1 à 80 caractères, **unique par utilisateur sans tenir compte des majuscules** (index unique `preferences_user_name_key` sur `lower(name)`) |
+| `frequency` | `text` | `daily`, `weekly` ou `monthly` |
+| `refreshed_at` | `timestamptz` | dernier renouvellement ; `NULL` : jamais |
+| `created_at` | `timestamptz` | `now()` par défaut |
+
+`UNIQUE (id, user_id)` sert de cible à la clé étrangère composite de `recommendations`.
+
+### `recommendations`
+
+Vrais liens trouvés pour un centre d'intérêt et choisis par l'IA (A-09). Créés dans la même transaction que la mise à jour de `preferences.refreshed_at`.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `user_id`, `preference_id` | `bigint` | FK composite → `preferences (id, user_id)`, cascade : même utilisateur garanti |
+| `url` | `text` | `http(s)`, 2048 caractères au plus, **unique par utilisateur** : jamais proposé deux fois |
+| `title`, `reason` | `text` | 1 à 300 caractères |
+| `kind` | `text` | `article`, `documentation`, `video` ou `post` |
+| `status` | `text` | `pending` (par défaut), `accepted`, `dismissed` ou `expired` |
+| `created_at` | `timestamptz` | `now()` par défaut |
+
 ### `blocked_domains`
 
 | Colonne | Type | Règles |
@@ -145,6 +176,8 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 | `blocked_domains` | `SELECT`, `INSERT`, `DELETE` (espace admin) |
 | `generations` | `SELECT`, `INSERT`, `DELETE` |
 | `generation_sources`, `sections` | `SELECT`, `INSERT` (supprimées en cascade par PostgreSQL) |
+| `preferences` | `SELECT`, `INSERT`, `DELETE`, `UPDATE` limité à `name`, `frequency` et `refreshed_at` |
+| `recommendations` | `SELECT`, `INSERT`, `UPDATE` limité à `status` (supprimées en cascade) |
 
 `veille_api` ne possède aucune table et ne peut rien créer dans `public` : `DROP TABLE`, `ALTER TABLE` et `CREATE TABLE` sont refusés.
 

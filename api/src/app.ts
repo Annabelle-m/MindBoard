@@ -9,7 +9,10 @@ import { ApiError, handleError, serializeError } from './errors.ts';
 import { generationRoutes } from './generations.ts';
 import { llmKeyRoutes } from './llm-keys.ts';
 import type { LlmProvider } from './llm.ts';
+import { preferenceRoutes } from './preferences.ts';
 import { profileRoutes } from './profile.ts';
+import { recommendationRoutes } from './recommendations.ts';
+import { PUBLIC_SEARCH, type SearchConfig } from './search.ts';
 
 const BODY_LIMIT = 512 * 1024;
 
@@ -20,12 +23,14 @@ interface AppOptions {
   llmEncryptionKey: Buffer;
   /** Fournisseurs LLM, dans l'ordre d'essai. Sans eux, toute génération répond 503. */
   llmProviders?: LlmProvider[];
+  /** Recherches publiques des recommandations. Les tests les remplacent par un faux serveur. */
+  search?: SearchConfig;
   /** Destination des journaux. Sans elle, l'application ne journalise rien (tests). */
   logStream?: Writable;
 }
 
 /** Construit l'application sans ouvrir de port : les tests l'appellent avec app.inject(). */
-export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [], logStream }: AppOptions) {
+export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [], search = PUBLIC_SEARCH, logStream }: AppOptions) {
   const app = Fastify({
     bodyLimit: BODY_LIMIT,
     logger: logStream ? { stream: logStream, serializers: { err: serializeError } } : false,
@@ -57,6 +62,8 @@ export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [],
     categoryRoutes(secured, { pool });
     llmKeyRoutes(secured, { pool, encryptionKey: llmEncryptionKey });
     generationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders });
+    preferenceRoutes(secured, { pool });
+    recommendationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders, search });
     adminRoutes(secured, { pool });
   });
 

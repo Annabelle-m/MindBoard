@@ -26,6 +26,8 @@ interface Source {
   content: string;
 }
 
+export interface GenerateLog { warn(details: object, message: string): void }
+
 interface GenerateOptions {
   kind: GenerationKind;
   /** À qui le texte s'adresse. Pour un cours, les trois phases sont alors exigées (CA-28). */
@@ -34,7 +36,7 @@ interface GenerateOptions {
   sources: Source[];
   /** Fournisseurs, dans l'ordre d'essai. */
   providers: LlmProvider[];
-  log: { warn(details: object, message: string): void };
+  log: GenerateLog;
   timeoutMs?: number;
 }
 
@@ -48,7 +50,7 @@ const llmAnswer = z.object({
  * Même format, en JSON Schema, envoyé au fournisseur pour qu'il contraigne sa réponse. Sans les
  * limites de longueur, que tous n'acceptent pas : llmAnswer reste seul juge.
  */
-const strictObject = (properties: Record<string, object>) =>
+export const strictObject = (properties: Record<string, object>) =>
   ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 const ANSWER_SCHEMA = strictObject({
   title: { type: 'string' },
@@ -57,15 +59,41 @@ const ANSWER_SCHEMA = strictObject({
 
 export type Generated = z.infer<typeof llmAnswer> & Pick<LlmProvider, 'model'> & { provider: LlmProvider['name'] };
 
-/** Essaie chaque fournisseur dans l'ordre et renvoie la première réponse conforme. Sinon : 503. */
+/** Écrit un résumé ou un cours avec le premier fournisseur dont la réponse est conforme. Sinon : 503. */
 export async function generate(options: GenerateOptions): Promise<Generated> {
   const { kind, level, sources, providers, log, timeoutMs = TIMEOUT_MS[kind] } = options;
+  const { answer, provider } = await askLlm({
+    providers, log, timeoutMs,
+    messages: (budget) => buildMessages(kind, level, sources, budget),
+    format: { name: 'generation', schema: llmAnswer, jsonSchema: ANSWER_SCHEMA },
+    check: ({ sections }) => { if (kind === 'course' && level) checkPhases(sections); },
+  });
+  return { ...answer, provider: provider.name, model: provider.model };
+}
+
+/** Réponse attendue : `schema` la valide, `jsonSchema` décrit la même forme au fournisseur. */
+interface AnswerFormat<T> {
+  name: string;
+  schema: z.ZodType<T>;
+  jsonSchema: object;
+}
+
+interface AskOptions<T> extends Pick<GenerateOptions, 'providers' | 'log'> {
+  /** Messages, selon le budget de contenu du fournisseur appelé. */
+  messages: (contentBudget: number) => Message[];
+  format: AnswerFormat<T>;
+  timeoutMs: number;
+  /** Contrôle de plus : une erreur fait passer au fournisseur suivant. */
+  check?: (answer: T) => void;
+}
+
+/** Relais entre fournisseurs, commun aux générations et aux recommandations. */
+export async function askLlm<T>({ providers, log, messages, format, timeoutMs, check }: AskOptions<T>): Promise<{ answer: T; provider: LlmProvider }> {
   for (const provider of providers) {
     try {
-      const messages = buildMessages(kind, level, sources, provider.contentBudget);
-      const answer = await askProvider(provider, messages, timeoutMs);
-      if (kind === 'course' && level) checkPhases(answer.sections);
-      return { ...answer, provider: provider.name, model: provider.model };
+      const answer = await askProvider(provider, messages(provider.contentBudget), format, timeoutMs);
+      check?.(answer);
+      return { answer, provider };
     } catch (error) {
       log.warn({ provider: provider.name, model: provider.model, reason: failureReason(error) }, 'échec du fournisseur LLM');
     }
@@ -73,10 +101,10 @@ export async function generate(options: GenerateOptions): Promise<Generated> {
   throw new ApiError(503, 'LLM_UNAVAILABLE', 'Aucun service d’IA n’est disponible pour le moment. Réessayez plus tard.');
 }
 
-type Message = { role: 'system' | 'user'; content: string };
+export type Message = { role: 'system' | 'user'; content: string };
 
 /** Appelle un fournisseur au format Chat Completions d'OpenAI. Lève une erreur si la réponse est inutilisable. */
-async function askProvider(provider: LlmProvider, messages: Message[], timeoutMs: number) {
+async function askProvider<T>(provider: LlmProvider, messages: Message[], format: AnswerFormat<T>, timeoutMs: number): Promise<T> {
   const response = await fetch(`${provider.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${provider.apiKey}` },
@@ -84,7 +112,7 @@ async function askProvider(provider: LlmProvider, messages: Message[], timeoutMs
       model: provider.model,
       messages,
       temperature: 0.3,
-      response_format: { type: 'json_schema', json_schema: { name: 'generation', strict: true, schema: ANSWER_SCHEMA } },
+      response_format: { type: 'json_schema', json_schema: { name: format.name, strict: true, schema: format.jsonSchema } },
       ...provider.extraBody,
     }),
     // Une redirection pourrait envoyer le contenu des cartes vers une adresse en http://
@@ -95,16 +123,16 @@ async function askProvider(provider: LlmProvider, messages: Message[], timeoutMs
     await response.body?.cancel();
     throw new ProviderError(`HTTP ${response.status}`);
   }
-  return parseAnswer(await response.text());
+  return parseAnswer(await response.text(), format.schema);
 }
 
 /** Extrait et valide la réponse du LLM, qui est une donnée non fiable. */
-function parseAnswer(body: string) {
-  let answer: z.infer<typeof llmAnswer>;
+function parseAnswer<T>(body: string, schema: z.ZodType<T>): T {
+  let answer: T;
   try {
     const content: string = JSON.parse(body).choices[0].message.content;
     // Certains modèles entourent leur JSON d'un bloc de code Markdown
-    answer = llmAnswer.parse(JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')));
+    answer = schema.parse(JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')));
   } catch (error) {
     // Le champ en cause suffit au diagnostic : la réponse elle-même n'est pas journalisée
     const issue = error instanceof z.ZodError ? error.issues[0] : undefined;
@@ -117,7 +145,7 @@ function parseAnswer(body: string) {
 }
 
 /** Échec dont le message peut être journalisé : il ne contient ni clé, ni contenu. */
-class ProviderError extends Error {}
+export class ProviderError extends Error {}
 
 function failureReason(error: unknown): string {
   if (error instanceof ProviderError) return error.message;

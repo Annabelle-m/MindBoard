@@ -7,10 +7,10 @@
 Toutes les pages de l'extension suivent le design : mêmes couleurs, mêmes composants, et une navigation latérale commune : Accueil, Bibliothèque et Whiteboard en haut ; en bas, Paramètres juste au-dessus du compte, puis « Déconnexion ».
 
 - **Connexion** (`login.html`) : connexion et inscription ; c'est là que mène « Déconnexion » depuis une page ([auth](auth.md), CA-24).
-- **Accueil** (`home.html`) : salutation, recherche, **fil d'attente** (cartes sans résumé ni cours) et trois catégories favorites.
+- **Accueil** (`home.html`) : salutation, recherche, **fil d'attente** (cartes sans résumé ni cours), [recommandations](recommandations.md) et trois catégories favorites.
 - **Bibliothèque** (`library.html`) : toutes les cartes rangées dans un encart par catégorie, sur 3 colonnes, ou en liste ; recherche, filtres et tri.
 - **Paramètres** (`options.html`) : à gauche, les catégories ; à droite, le choix de l'IA (service gratuit ou clé personnelle), puis l'état du serveur.
-- **Mon profil** (`profile.html`) : informations du compte, qu'on peut modifier, changement de mot de passe et suppression du compte.
+- **Mon profil** (`profile.html`) : informations du compte, qu'on peut modifier, changement de mot de passe, [centres d'intérêt](recommandations.md) et suppression du compte.
 
 Chaque champ de mot de passe de l'extension a un bouton « œil » qui l'affiche ou le masque.
 - **Whiteboard**, **lecture d'un résumé ou d'un cours** et **popup** : comportement inchangé, nouveau style.

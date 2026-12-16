@@ -27,10 +27,11 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 403 | `FORBIDDEN` | route `/admin/*` appelée par un compte qui n'est pas admin |
 | 403 | `ADMIN_PROTECTED` | suppression d'un compte admin par `DELETE /admin/users/:id` |
 | 404 | `NOT_FOUND` | ressource absente ou appartenant à un autre utilisateur ; route inconnue |
-| 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS`, `DOMAIN_ALREADY_BLOCKED` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
+| 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS`, `DOMAIN_ALREADY_BLOCKED`, `PREFERENCE_EXISTS`, `TOO_MANY_PREFERENCES` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
 | 413 | `PAYLOAD_TOO_LARGE` | corps de plus de 512 Ko, ou `content` de plus de 100 000 caractères |
 | 422 | `DOMAIN_BLOCKED` | URL d'un domaine interdit ou d'un de ses sous-domaines |
 | 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide |
+| 503 | `SEARCH_UNAVAILABLE` | aucune recherche publique n'a répondu (recommandations) |
 | 500 | `INTERNAL_ERROR` | erreur inattendue (journalisée côté serveur, message générique) |
 
 Pour un 400 `VALIDATION_ERROR` sur le corps, un paramètre ou un filtre, `details` contient une entrée par champ en cause : `{ "field", "issue" }`. Valeurs d'`issue` : `required` (champ absent), `unknown` (champ non prévu), `too_small`, `too_big`, `invalid_format`, `invalid_type`, `invalid_value` (valeur hors de la liste permise). `details` est absent si le corps n'est pas du JSON lisible.
@@ -197,6 +198,51 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 ### `DELETE /generations/:id`
 
 - **204** · **404**
+
+## Centres d'intérêt et recommandations — [spec](specs/recommandations.md)
+
+`Preference` : `{ "id", "name", "frequency", "created_at" }`. `frequency` : `daily`, `weekly` ou `monthly`.
+`Recommendation` : `{ "id", "preference_id", "subject", "url", "title", "kind", "reason", "created_at" }`. `subject` est le nom du centre d'intérêt.
+
+### `GET /preferences`
+
+- **200** `{ "preferences": [Preference, …] }`, triés par nom.
+
+### `POST /preferences`
+
+```json
+{ "name": "PostgreSQL", "frequency": "weekly" }
+```
+
+- `name` : 1 à 80 caractères. Les deux champs sont obligatoires.
+- **201** `{ "preference": Preference }` · **400** · **409** `PREFERENCE_EXISTS` (même nom, sans tenir compte des majuscules) ou `TOO_MANY_PREFERENCES` (10 au plus)
+
+### `PATCH /preferences/:id`
+
+- Au moins un champ parmi `name` et `frequency`. Changer `name` rend le sujet à renouveler.
+- **200** `{ "preference": Preference }` · **400** · **404** · **409** `PREFERENCE_EXISTS`
+
+### `DELETE /preferences/:id`
+
+- Supprime aussi ses recommandations. **204** · **404**
+
+### `GET /recommendations`
+
+- **200** `{ "recommendations": [Recommendation, …], "preferences": 3, "due": 1 }` : propositions en attente, les plus récentes d'abord ; nombre de centres d'intérêt ; nombre de ceux à renouveler.
+
+### `POST /recommendations/refresh`
+
+- Sans corps. Cherche de nouveaux liens pour les sujets à renouveler, 3 au plus par appel. Peut prendre une trentaine de secondes. Aucun sujet à renouveler : répond tout de suite.
+- **200** même réponse que `GET /recommendations` · **503** `LLM_UNAVAILABLE` ou `SEARCH_UNAVAILABLE` : rien n'est écrit.
+
+### `PATCH /recommendations/:id`
+
+```json
+{ "status": "accepted" }
+```
+
+- `status` : `accepted` (gardée, résumé ou cours) ou `dismissed` (supprimée).
+- **204** · **400** · **404**
 
 ## Clé LLM de l'utilisateur — [spec](specs/cle-api.md)
 

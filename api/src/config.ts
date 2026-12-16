@@ -16,6 +16,8 @@ const envSchema = z.object({
   // Base hébergée (Supabase) : chemin du certificat racine du serveur. Vide en local avec Docker.
   POSTGRES_SSL_CA: z.string().optional(),
   JWT_SECRET: z.string().min(32),
+  // Facultative : ajoute YouTube aux recherches des recommandations
+  YOUTUBE_API_KEY: z.string().optional(),
   // 32 octets en base64, soit 43 caractères et un « = »
   LLM_KEY_ENCRYPTION_KEY: z.string().regex(/^[A-Za-z0-9+/]{43}=$/).transform((key) => Buffer.from(key, 'base64')),
 });
@@ -75,6 +77,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
       // Sans cette option, les modèles gratuits « réfléchissent » au-delà du délai de 30 secondes
       ...(name === 'openrouter' && { extraBody: { reasoning: { enabled: false } } }),
     })),
+    youtubeApiKey: data.YOUTUBE_API_KEY || undefined,
     database: {
       host: data.POSTGRES_HOST,
       port: data.POSTGRES_PORT,
