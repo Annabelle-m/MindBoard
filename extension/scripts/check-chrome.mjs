@@ -947,6 +947,73 @@ try {
   await settings.unroute('**/health');
   await settings.unroute('**/me');
 
+  // A-09 : centres d'intérêt du profil, puis recommandations de l'accueil. Les liens viennent de la fausse API.
+  if (!realApi) {
+    const interests = await open(id, 'profile');
+    await interests.waitForSelector('#interest-empty:not([hidden])', { timeout: 5000 });
+    const recoHome = await open(id, 'home');
+    await recoHome.waitForSelector('#reco-setup:not([hidden])', { timeout: 5000 });
+    check('A-09 CA-14 sans centre d\'intérêt : l\'encart de l\'accueil mène au profil', (await recoHome.getAttribute('#reco-setup a', 'href')) === 'profile.html#interests');
+    const addInterest = async (name, frequency) => {
+      await interests.fill('#interest-name', name);
+      await interests.selectOption('#interest-frequency', frequency);
+      await interests.click('#interest-form button');
+    };
+    const interestSays = (text) => interests.waitForFunction((t) => document.getElementById('interest-status').textContent.startsWith(t), text, { timeout: 5000 }).then(() => true, () => false);
+    await addInterest('PostgreSQL', 'weekly');
+    const interestAdded = await interestSays('« PostgreSQL » ajouté.');
+    await addInterest('postgresql', 'daily');
+    const interestTwice = await interestSays("Vous avez déjà ce centre d'intérêt.");
+    await interests.selectOption('#interest-list select', 'daily');
+    const interestChanged = await interestSays('Fréquence enregistrée.');
+    const [interest] = (await apiCall(popup, 'GET', '/preferences')).body.preferences;
+    check('A-09 CA-13 profil : centre d\'intérêt ajouté, doublon signalé, fréquence changée en base',
+      interestAdded && interestTwice && interestChanged && interest.name === 'PostgreSQL' && interest.frequency === 'daily' && (await interests.$$('#interest-list li')).length === 1);
+    await shot(interests, 'profil-interets', { width: 1280, height: 1100 });
+
+    await recoHome.reload();
+    await recoHome.waitForSelector('#reco-loading:not([hidden])', { timeout: 5000 });
+    const usable = await recoHome.isVisible('#queue');
+    await recoHome.waitForSelector('#reco-list .reco', { timeout: 5000 });
+    const proposals = () => recoHome.$$eval('.reco', (els) => els.map((e) => [e.querySelector('.reco-title').textContent, e.querySelector('.tag.kind').textContent, e.querySelector('.reco-subject').textContent, e.querySelector('.reco-reason').textContent]));
+    const firstProposals = await proposals();
+    check('A-09 CA-14 accueil : attente sans bloquer, puis 3 propositions avec type, sujet et raison, en texte seul',
+      usable && (await recoHome.isHidden('#reco-loading')) && JSON.stringify(firstProposals) === JSON.stringify([
+        ['Proposition 1 <b>sur</b> PostgreSQL', 'Article', 'PostgreSQL', 'Raison 1.'],
+        ['Proposition 2 <b>sur</b> PostgreSQL', 'Vidéo', 'PostgreSQL', 'Raison 2.'],
+        ['Proposition 3 <b>sur</b> PostgreSQL', 'Post', 'PostgreSQL', 'Raison 3.']])
+      && (await recoHome.getAttribute('.reco-title', 'href')) === `http://localhost:8081/reco/${interest.id}-1`);
+    await shot(recoHome, 'accueil-recommandations', { width: 1512, height: 1000 });
+    const nth = (n, action) => recoHome.click(`.reco:nth-child(${n}) [data-action=${action}]`);
+    const left = (n) => recoHome.waitForFunction((count) => document.querySelectorAll('.reco').length === count && !document.querySelector('.reco .generating'), n, { timeout: 20_000 }).then(() => true, () => false);
+    await nth(2, 'dismiss');
+    await recoHome.waitForFunction(() => !document.getElementById('reco-list').textContent.includes('Proposition 2'), null, { timeout: 5000 });
+    check('A-09 CA-16 supprimer : la suivante prend la place', (await proposals()).map((p) => p[3]).join() === 'Raison 1.,Raison 3.,Raison 4.');
+    await nth(1, 'course');
+    await recoHome.click('.level-cancel');
+    await recoHome.waitForTimeout(300);
+    const nothingSaved = !(await apiCall(popup, 'GET', '/cards')).body.cards.some((c) => c.url.includes('/reco/'));
+    await nth(1, 'keep');
+    const keptLeft = await left(2);
+    const cardAt = async (n) => (await apiCall(popup, 'GET', '/cards')).body.cards.find((c) => c.url.endsWith(`/reco/${interest.id}-${n}`));
+    const kept = await cardAt(1);
+    const inQueue = Boolean(kept) && (await recoHome.isVisible(`#queue .article-row[data-id="${kept.id}"]`));
+    check('A-09 CA-15 garder : page lue, ajoutée au fil d\'attente sans rechargement ; niveau annulé, rien d\'enregistré', nothingSaved && keptLeft && inQueue);
+    await nth(1, 'summary');
+    await recoHome.click('.level-choice[value=expert]');
+    const summaryLeft = await left(1);
+    const summarized = await cardAt(3);
+    const made = (await apiCall(popup, 'GET', `/generations?card_id=${summarized?.id}`)).body.generations ?? [];
+    check('A-09 CA-15 résumé : page enregistrée, résumé au niveau choisi, proposition retirée',
+      summaryLeft && summarized.kind === 'post' && made.length === 1 && made[0].kind === 'summary' && made[0].title.endsWith('(niveau expert)') && (await statusIs(recoHome, 'Résumé prêt. Ouvrir')));
+    await interests.click('#interest-list .danger');
+    check('A-09 CA-4 supprimer un centre d\'intérêt : ses propositions disparaissent', (await interestSays('« PostgreSQL » supprimé.'))
+      && (await apiCall(popup, 'GET', '/recommendations')).body.recommendations.length === 0);
+    for (const c of [kept, summarized]) await apiCall(popup, 'DELETE', `/cards/${c.id}`);
+    await recoHome.close();
+    await interests.close();
+  }
+
   const profile = await open(id, 'profile');
   await profile.waitForSelector('#content:not([hidden])', { timeout: 5000 });
   check('B-12 CA-15 profil : prénom, nom et email du compte dans des champs préremplis', (await profile.inputValue('#profile-first-name')) === 'Zoé'

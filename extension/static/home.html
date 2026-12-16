@@ -42,6 +42,22 @@
         <p id="queue-empty" class="muted" hidden>Votre fil d'attente est vide. Ajoutez un article, ou ouvrez une page puis cliquez sur l'icône MindBoard de la barre d'outils.</p>
       </section>
 
+      <section id="reco" class="panel" aria-labelledby="reco-title">
+        <div class="section-header">
+          <span class="section-icon" data-icon="sparkles"></span>
+          <div>
+            <h2 id="reco-title">Recommandé pour vous</h2>
+            <p class="muted">Choisi par l'IA selon vos centres d'intérêt</p>
+          </div>
+          <a id="reco-edit" class="more" href="profile.html#interests" hidden>Mes centres d'intérêt <span data-icon="arrow"></span></a>
+        </div>
+        <p id="reco-loading" class="generating" role="status" hidden><span class="spinner" aria-hidden="true"></span>L'IA cherche des vidéos, articles et posts pour vous…</p>
+        <ul id="reco-list" class="reco-list"></ul>
+        <p id="reco-setup" class="muted" hidden>Dites-nous ce qui vous intéresse et à quelle fréquence : <a href="profile.html#interests">renseigner mes centres d'intérêt</a>.</p>
+        <p id="reco-empty" class="muted" hidden>Rien de nouveau pour le moment. Les prochaines propositions arriveront selon la fréquence choisie dans votre profil.</p>
+        <div id="reco-error" class="reco-error" role="alert" hidden><span id="reco-error-text" class="error"></span><button id="reco-retry" type="button">Réessayer</button></div>
+      </section>
+
       <section aria-labelledby="favorites-title">
         <div class="section-header">
           <span class="plain-icon" data-icon="tiles"></span>

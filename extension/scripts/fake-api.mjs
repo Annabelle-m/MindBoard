@@ -1,4 +1,4 @@
-// Fausse API conforme à docs/api.md pour /health, /auth/*, /me (GET, PATCH, DELETE), /me/llm-key, /cards, /categories, POST et GET /generations.
+// Fausse API conforme à docs/api.md pour /health, /auth/*, /me (GET, PATCH, DELETE), /me/llm-key, /cards, /categories, /preferences, /recommendations, POST et GET /generations.
 // Génération : réponse factice après 800 ms, avec une section piégée (HTML et liens dangereux) ; 503 si le contenu d'une carte source contient « LLM indisponible ».
 // Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
@@ -11,6 +11,8 @@ export function createFakeApi() {
   const cards = [];
   const categories = [];
   const generations = [];
+  const preferences = [];
+  const recommendations = [];
   let nextId = 1; // jamais réutilisé après une suppression, comme dans PostgreSQL
   const blocked = ['linkedin.com', 'facebook.com'];
   const KINDS = ['article', 'documentation', 'video', 'post'];
@@ -92,7 +94,7 @@ export function createFakeApi() {
       if (typeof body?.password !== 'string' || body.password.length < 1) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'password', issue: 'required' }]);
       if (body.password !== current.password) return error(403, 'WRONG_PASSWORD', 'Mot de passe actuel incorrect.');
       // Comme PostgreSQL (ON DELETE CASCADE) : le compte part avec toutes ses données
-      for (const list of [cards, categories, generations]) {
+      for (const list of [cards, categories, generations, preferences, recommendations]) {
         for (let i = list.length - 1; i >= 0; i--) if (list[i].user_id === current.id) list.splice(i, 1);
       }
       users.splice(users.indexOf(current), 1);
@@ -226,6 +228,54 @@ export function createFakeApi() {
     if (method === 'GET' && path === '/cards') {
       return [200, { cards: cards.filter((c) => c.user_id === current.id).map(({ user_id, content, ...c }) => c) }];
     }
+    // Recommandations : 4 liens du site de test pour chaque centre d'intérêt jamais renouvelé.
+    const ownPreferences = preferences.filter((p) => p.user_id === current.id);
+    const pending = () => ({
+      recommendations: recommendations.filter((r) => r.user_id === current.id && r.status === 'pending').map(({ user_id, status, ...r }) => r),
+      preferences: ownPreferences.length, due: ownPreferences.filter((p) => !p.refreshed).length,
+    });
+    const shown = ({ id, name, frequency, created_at }) => ({ id, name, frequency, created_at });
+    if (method === 'GET' && path === '/preferences') return [200, { preferences: ownPreferences.map(shown).sort((a, b) => a.name.localeCompare(b.name)) }];
+    if (method === 'POST' && path === '/preferences') {
+      const name = String(body?.name ?? '').trim();
+      if (!name || name.length > 80 || !['daily', 'weekly', 'monthly'].includes(body.frequency)) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'name', issue: 'invalid' }]);
+      if (ownPreferences.some((p) => p.name.toLowerCase() === name.toLowerCase())) return error(409, 'PREFERENCE_EXISTS', 'Vous avez déjà ce centre d’intérêt.');
+      const preference = { id: nextId++, user_id: current.id, name, frequency: body.frequency, created_at: new Date().toISOString(), refreshed: false };
+      preferences.push(preference);
+      return [201, { preference: shown(preference) }];
+    }
+    const preferenceMatch = /^\/preferences\/(\d+)$/.exec(path);
+    if (preferenceMatch) {
+      const preference = ownPreferences.find((p) => p.id === Number(preferenceMatch[1]));
+      if (!preference) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      if (method === 'PATCH') return [200, { preference: shown(Object.assign(preference, body)) }];
+      if (method === 'DELETE') {
+        preferences.splice(preferences.indexOf(preference), 1);
+        for (const r of recommendations.filter((x) => x.preference_id === preference.id)) recommendations.splice(recommendations.indexOf(r), 1);
+        return [204, null];
+      }
+    }
+    if (method === 'GET' && path === '/recommendations') return [200, pending()];
+    if (method === 'POST' && path === '/recommendations/refresh') {
+      return new Promise((ok) => setTimeout(() => {
+        for (const p of ownPreferences.filter((x) => !x.refreshed)) {
+          p.refreshed = true;
+          ['article', 'video', 'post', 'documentation'].forEach((kind, i) => recommendations.push({
+            id: nextId++, user_id: current.id, status: 'pending', preference_id: p.id, subject: p.name, url: `http://localhost:8081/reco/${p.id}-${i + 1}`,
+            title: `Proposition ${i + 1} <b>sur</b> ${p.name}`, kind, reason: `Raison ${i + 1}.`, created_at: new Date().toISOString(),
+          }));
+        }
+        ok([200, pending()]);
+      }, 600));
+    }
+    const recommendationMatch = /^\/recommendations\/(\d+)$/.exec(path);
+    if (method === 'PATCH' && recommendationMatch) {
+      const found = recommendations.find((r) => r.id === Number(recommendationMatch[1]) && r.user_id === current.id);
+      if (!found) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      found.status = body.status;
+      return [204, null];
+    }
+
     const contentMatch = /^\/cards\/(\d+)\/content$/.exec(path);
     if (method === 'PUT' && contentMatch) {
       const target = cards.find((c) => c.id === Number(contentMatch[1]) && c.user_id === current.id);

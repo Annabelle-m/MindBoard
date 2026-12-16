@@ -2,7 +2,7 @@
 // La page est ouverte dans un onglet en arrière-plan, pour être lue exactement comme depuis le popup.
 import { el, link, $ } from './dom';
 import { extractTab, withTranscript } from './extract-tab';
-import { checkSupportedUrl, UnsupportedPageError } from './page-support';
+import { checkSupportedUrl, UnsupportedPageError, type Kind } from './page-support';
 import { cardLink, saveCard, saveErrorMessage, type SaveResult } from './save-card';
 import { getApiUrl, originPattern } from './storage';
 
@@ -21,24 +21,42 @@ export function normalizeArticleUrl(input: string): string {
   return checkSupportedUrl(withScheme).href;
 }
 
+/** Accès accordé à un site, à rendre après la lecture. */
+export interface SiteAccess {
+  url: string;
+  release: () => Promise<void>;
+}
+
 /** À appeler directement depuis un clic : le navigateur n'accepte la demande d'accès que dans ce cas. */
-export async function addFromUrl(input: string): Promise<SaveResult> {
+export async function requestAccess(input: string): Promise<SiteAccess> {
   const url = normalizeArticleUrl(input);
   const origin = originPattern(url);
   if (!(await chrome.permissions.request({ origins: [origin] }))) throw new AccessRefusedError();
+  return {
+    url,
+    release: async () => {
+      // L'accès au site ne sert qu'à cette lecture. Celui de l'API, lui, reste nécessaire
+      if (origin !== originPattern(await getApiUrl())) await chrome.permissions.remove({ origins: [origin] }).catch(() => {});
+    },
+  };
+}
+
+/** Lit la page dans un onglet en arrière-plan, l'enregistre, puis rend l'accès au site. `kind` : type déjà connu, sinon celui de la page. */
+export async function readAndSave({ url, release }: SiteAccess, kind?: Kind): Promise<SaveResult> {
   try {
     const { id } = await chrome.tabs.create({ url, active: false });
     try {
       const page = await withTranscript(id, await extractTab(await loadedTab(id!)));
-      return await saveCard(page, { kind: page.kind, categoryId: null });
+      return await saveCard(page, { kind: kind ?? page.kind, categoryId: null });
     } finally {
       await chrome.tabs.remove(id!).catch(() => {}); // déjà fermé par l'utilisateur
     }
   } finally {
-    // L'accès au site ne sert qu'à cette lecture. Celui de l'API, lui, reste nécessaire
-    if (origin !== originPattern(await getApiUrl())) await chrome.permissions.remove({ origins: [origin] }).catch(() => {});
+    await release();
   }
 }
+
+export const addFromUrl = async (input: string): Promise<SaveResult> => readAndSave(await requestAccess(input));
 
 async function loadedTab(id: number): Promise<chrome.tabs.Tab> {
   const start = Date.now();

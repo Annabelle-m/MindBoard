@@ -13,6 +13,7 @@ import { icon } from '../lib/icons';
 import { listCategories } from '../lib/save-card';
 import { mountShell } from '../lib/shell';
 import { getFavoriteIds, setFavoriteIds } from '../lib/storage';
+import { showRecommendations } from './recommendations';
 
 const QUEUE_SIZE = 3;
 const dialog = $<HTMLDialogElement>('favorites-dialog');
@@ -150,6 +151,16 @@ function openFavorites(): void {
   dialog.showModal();
 }
 
+/** Une recommandation vient d'être enregistrée : elle entre dans le fil d'attente ou dans sa catégorie. */
+async function reloadArticles(): Promise<void> {
+  const current = user;
+  const loaded = await listArticles();
+  if (user !== current) return;
+  articles = loaded;
+  renderQueue();
+  renderFavorites();
+}
+
 closeMenusOnOutsideClick();
 $('choose-favorites').addEventListener('click', openFavorites);
 $('favorites-cancel').addEventListener('click', () => dialog.close());
@@ -182,6 +193,7 @@ await mountShell(async (current) => {
     renderQueue();
     renderFavorites();
     $('content').hidden = false;
+    void showRecommendations(reloadArticles); // sans attendre : la recherche peut durer, l'accueil est déjà utilisable
   } catch (e) {
     say(boardErrorMessage(e));
   } finally {
