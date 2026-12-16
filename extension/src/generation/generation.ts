@@ -3,11 +3,11 @@
 // Le Markdown des sections est assaini par DOMPurify (lib/markdown.ts) ; tout le reste passe par textContent.
 import { ApiError } from '../lib/api';
 import { boardErrorMessage, safeHref } from '../lib/board';
+import { courseSteps, sectionBlock } from '../lib/generation-view';
 import { generationLink, type GenerationKind } from '../lib/generate';
 import { changeGeneration, formatDate, generationKindLabel, generationsErrorMessage, getGeneration, type Generation } from '../lib/generations';
-import { COURSE_SECTIONS, getLanguage, languageName } from '../lib/language';
+import { getLanguage, languageName } from '../lib/language';
 import { lastLength, lengthOf, levelOf, type Length, type Level } from '../lib/level';
-import { renderMarkdown } from '../lib/markdown';
 import { isLeaving, mountShell } from '../lib/shell';
 import { onTokenChange } from '../lib/storage';
 import { mountExercises } from './exercises';
@@ -33,55 +33,6 @@ function sourceItem(source: Generation['sources'][number]): HTMLLIElement {
   card.textContent = 'voir la carte';
   li.append(title, domain, card);
   return li;
-}
-
-function sectionBlock(section: Generation['sections'][number]): HTMLElement {
-  const block = document.createElement('section');
-  block.className = 'generation-section';
-  const h2 = document.createElement('h2');
-  h2.textContent = section.title;
-  const body = document.createElement('div');
-  body.className = 'markdown';
-  body.append(renderMarkdown(section.content));
-  if (!COURSE_SECTIONS.answers.test(section.title)) {
-    block.append(h2, body);
-    return block;
-  }
-  // Corrigés repliés : on cherche d'abord (CA-31)
-  const details = document.createElement('details');
-  details.className = 'answers';
-  const summary = document.createElement('summary');
-  const hint = document.createElement('span');
-  hint.textContent = 'Cherchez d\'abord, puis cliquez pour comparer.';
-  summary.append(h2, hint);
-  details.append(summary, body);
-  block.append(details);
-  return block;
-}
-
-/** Les trois temps d'un cours, avec un lien vers le début de chacun. Absents d'un ancien cours : rien ne s'affiche. */
-function renderSteps(sections: Generation['sections']): void {
-  const starts = [
-    ['Comprendre', 'Explications', 0],
-    ['Appliquer', 'Mise en situation', sections.findIndex((s) => COURSE_SECTIONS.scenario.test(s.title))],
-    ['S\'exercer', 'Exercices corrigés', sections.findIndex((s) => COURSE_SECTIONS.exercises.test(s.title))],
-  ] as const;
-  if (starts.some(([, , index]) => index < 0)) return;
-  $('course-steps').replaceChildren(...starts.map(([name, detail, index]) => {
-    const target = $('sections').children[index]!;
-    target.id = `etape-${index}`;
-    const link = document.createElement('a');
-    link.href = `#etape-${index}`;
-    const strong = document.createElement('strong');
-    strong.textContent = name;
-    const span = document.createElement('span');
-    span.textContent = detail;
-    link.append(strong, span);
-    const li = document.createElement('li');
-    li.append(link);
-    return li;
-  }));
-  $('course-steps').hidden = false;
 }
 
 /** Même texte, autre type, autre niveau (CA-32) ou autre langue : celle des paramètres (CA-36). Sans carte source, il n'y a plus rien à relire : rien n'est proposé. */
@@ -150,7 +101,9 @@ try {
   $('sources').replaceChildren(...generation.sources.map(sourceItem));
   $('sources-empty').hidden = generation.sources.length > 0;
   $('sections').replaceChildren(...generation.sections.map(sectionBlock));
-  if (generation.kind === 'course') renderSteps(generation.sections);
+  const steps = generation.kind === 'course' ? courseSteps(generation.sections, $('sections').children) : [];
+  $('course-steps').replaceChildren(...steps);
+  $('course-steps').hidden = steps.length === 0;
   $('generation').lang = generation.language; // pour les lecteurs d'écran et la coupure des mots
   $('generation').hidden = false;
   if (generation.kind === 'course') {

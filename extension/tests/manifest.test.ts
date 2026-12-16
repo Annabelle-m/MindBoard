@@ -39,7 +39,7 @@ describe('Manifest', () => {
   });
 
   it("CA-3 : permissions minimales, accès réseau limité à l'API par défaut", () => {
-    expect([...manifest.permissions].sort()).toEqual(['activeTab', 'scripting', 'storage']);
+    expect([...manifest.permissions].sort()).toEqual(['activeTab', 'declarativeNetRequestWithHostAccess', 'scripting', 'storage']); // whiteboard CA-18
     expect(manifest.host_permissions).toEqual(['https://mindboard-api-a8lr.onrender.com/*', 'http://localhost/*']);
     expect(manifest.content_scripts).toBeUndefined();
     // Une autre URL d'API n'est autorisée qu'à la demande, depuis la page d'options.

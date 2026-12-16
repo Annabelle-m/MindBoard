@@ -35,12 +35,20 @@
         <input id="category-name" required maxlength="50" placeholder="Ajouter…" aria-label="Nom de la nouvelle catégorie" autocomplete="off">
         <button type="submit" class="primary" aria-label="Ajouter la catégorie" title="Ajouter"><span data-icon="plus"></span></button>
       </form>
+      <section class="my-playlists" aria-labelledby="playlists-title">
+        <h2 id="playlists-title">Mes playlists</h2>
+        <ul id="playlist-list" class="filters"></ul>
+        <p id="playlists-empty" class="muted">Sélectionnez des cartes (Maj + clic), puis enregistrez votre playlist.</p>
+      </section>
     </aside>
 
     <div class="canvas">
       <div class="canvas-tools">
         <p id="status" role="status"></p>
         <button id="guide-toggle" type="button" class="canvas-tip" aria-expanded="false" aria-controls="guide">Comment ça marche ?</button>
+        <button id="selection-summary" type="button" hidden><span data-icon="doc"></span>Résumer</button>
+        <button id="selection-course" type="button" hidden><span data-icon="bolt"></span>Cours</button>
+        <button id="playlist" type="button"><span data-icon="play"></span>Playlist</button>
         <button id="tidy" type="button"><span data-icon="sparkles"></span>Ranger les cartes</button>
       </div>
       <section id="guide" class="guide" aria-labelledby="guide-title" hidden>
@@ -63,9 +71,11 @@
         <p>Ouvrez une page qui vous intéresse, cliquez sur l'icône MindBoard de la barre d'outils, puis sur « Enregistrer ». La page apparaîtra ici sous forme de carte.</p>
       </div>
       <div id="selection-bar" class="selection-bar" role="region" aria-label="Cartes sélectionnées" hidden>
-        <span id="selection-count"></span>
-        <button id="selection-summary" type="button"><span data-icon="doc"></span>Résumer</button>
-        <button id="selection-course" type="button"><span data-icon="bolt"></span>Cours</button>
+        <span id="selection-count" class="sr-only" role="status"></span>
+        <form id="selection-playlist-form">
+          <input id="selection-playlist-name" maxlength="80" autocomplete="off" required placeholder="Nom de la playlist" aria-label="Nom de la playlist">
+          <button id="selection-playlist" type="submit"><span data-icon="play"></span>Enregistrer la playlist</button>
+        </form>
         <button id="selection-clear" type="button" aria-label="Vider la sélection" title="Vider la sélection"><span data-icon="close"></span></button>
         <span id="selection-generating" class="generating" hidden><span class="spinner"></span>Génération en cours, cela peut prendre une minute…</span>
       </div>
@@ -74,7 +84,10 @@
     <aside id="detail" aria-label="Détail de la carte" hidden>
       <div id="detail-cover" class="detail-cover"></div>
       <button id="detail-close" type="button" class="icon" aria-label="Fermer"><span data-icon="close"></span></button>
-      <h2 id="detail-title"></h2>
+      <div class="detail-heading">
+        <h2 id="detail-title"></h2>
+        <button id="detail-rename" type="button" class="icon-button" aria-label="Renommer" title="Renommer"><span data-icon="pencil"></span></button>
+      </div>
       <p id="detail-meta" class="muted"></p>
       <a id="detail-link" class="detail-open" target="_blank" rel="noopener noreferrer">Ouvrir la page<span data-icon="arrow"></span></a>
       <label for="detail-category">Catégorie</label>

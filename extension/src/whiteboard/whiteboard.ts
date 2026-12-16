@@ -4,6 +4,11 @@
 // B-07 : catégories : créer, renommer, recolorer, supprimer, ranger une carte, filtrer le whiteboard.
 // B-09 : dans le détail d'une carte, liste de ses résumés et cours (GET /generations?card_id=).
 // B-10 : sélection de plusieurs cartes (Maj+clic) ; l'ordre de sélection devient l'ordre des sources (CA-17).
+import { boardOrder, openPlaylist } from '../lib/playlist';
+import { loadPlaylists, savePlaylist } from '../lib/saved-playlists';
+import { report } from '../lib/toast';
+import { askDelete } from '../lib/confirm';
+import { askNewTitle } from '../lib/rename-dialog';
 import { thumbnail } from '../lib/article-row';
 import { forgetImage, imagesFor } from '../lib/card-images';
 import { nextColor } from '../lib/category-colors';
@@ -48,8 +53,7 @@ let beforeTidy: Map<number, Position> | null = null;
 let generating = false;
 
 function say(message = '', kind: 'ok' | 'error' = 'error'): void {
-  status.textContent = message;
-  status.className = kind;
+  report(status, message, kind);
 }
 
 function cardElement(card: Card): HTMLElement {
@@ -211,9 +215,11 @@ function renderSelection(): void {
   $('selection-count').textContent = picked.length === 1
     ? '1 carte sélectionnée'
     : `${picked.length} cartes sélectionnées, dans l'ordre des numéros`;
-  for (const id of ['selection-summary', 'selection-course', 'selection-clear']) {
+  for (const id of ['selection-playlist', 'selection-summary', 'selection-course', 'selection-clear']) {
     $<HTMLButtonElement>(id).disabled = generating || picked.length === 0;
   }
+  // Résumer et Cours sont dans la barre du haut, seulement quand des cartes sont choisies (CA-11)
+  for (const id of ['selection-summary', 'selection-course']) $(id).hidden = picked.length === 0;
   $('selection-generating').hidden = !generating;
   $('selection-bar').classList.toggle('busy', generating);
   for (const id of ['detail-summary', 'detail-course']) $<HTMLButtonElement>(id).disabled = generating;
@@ -276,15 +282,66 @@ async function arrange(positions: Map<number, Position>, done: () => void): Prom
 $('tidy').addEventListener('click', () => {
   beforeTidy = new Map(cards.map(({ id, pos_x, pos_y }) => [id, { pos_x, pos_y }]));
   void arrange(tidyPositions(cards, categories), () => {
-    say('Cartes rangées par catégorie. ', 'ok');
     const undo = smallButton('Annuler', 'Remettre les cartes à leur place', 'undo', () => {
       const previous = beforeTidy;
       beforeTidy = null;
       if (previous) void arrange(previous, () => say('Cartes remises à leur place.', 'ok'));
     });
-    status.append(undo);
+    report(status, 'Cartes rangées par catégorie. ', 'ok', undo); // « Annuler » reste dans le message
     $('board-scroll').scrollTo({ left: 0, top: 0, behavior: 'smooth' });
   });
+});
+// Les cartes sélectionnées dans l'ordre des numéros ; sinon celles du filtre, dans l'ordre du tableau (CA-15).
+function startPlaylist(): void {
+  const chosen = picked.length
+    ? picked.map((id) => cards.find((card) => card.id === id)!)
+    : boardOrder(filterCards(cards, filter));
+  if (!chosen.length) return say('Aucune carte à lire.');
+  openPlaylist(chosen, { all: picked.length > 0, library: cards, onClose: () => void renderPlaylists() });
+}
+
+/** « Mes playlists », sous les catégories : un clic ouvre le lecteur sur la playlist (CA-19). */
+async function renderPlaylists(): Promise<void> {
+  const known = new Map(cards.map((card) => [card.id, card]));
+  const playlists = (await loadPlaylists())
+    .map((p) => ({ name: p.name, cards: p.cardIds.flatMap((id) => known.get(id) ?? []) }))
+    .filter((p) => p.cards.length);
+  $('playlists-empty').hidden = playlists.length > 0;
+  $('playlist-list').replaceChildren(...playlists.map((p) => {
+    const count = document.createElement('span');
+    count.className = 'count';
+    count.textContent = String(p.cards.length);
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = p.name;
+    const icon_ = document.createElement('span');
+    icon_.className = 'filter-icon';
+    icon_.append(icon('play'));
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'filter';
+    open.append(icon_, name, count);
+    open.addEventListener('click', () => openPlaylist(p.cards, { all: true, library: cards, open: p.name, onClose: () => void renderPlaylists() }));
+    const item = document.createElement('li');
+    item.append(open);
+    return item;
+  }));
+}
+$('playlist').addEventListener('click', startPlaylist);
+$('selection-playlist-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const input = $<HTMLInputElement>('selection-playlist-name');
+  const name = input.value.trim();
+  if (!name || !picked.length) return;
+  await savePlaylist({ name, cardIds: [...picked] });
+  input.value = '';
+  await renderPlaylists();
+  // « Lire » ouvre aussitôt ce qui vient d'être enregistré ; la sélection reste en place
+  const play = document.createElement('button');
+  play.type = 'button';
+  play.textContent = 'Lire';
+  play.addEventListener('click', startPlaylist);
+  report(status, `Playlist « ${name} » enregistrée. `, 'ok', play);
 });
 $('selection-clear').addEventListener('click', () => {
   picked = [];
@@ -295,7 +352,7 @@ $('detail-pick').addEventListener('click', () => {
 });
 
 $('sidebar').addEventListener('click', (event) => {
-  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.filter');
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.filter[data-filter]'); // une playlist a le même style, sans filtre;
   if (!button) return;
   const value = button.dataset.filter!;
   filter = value === 'all' || value === 'none' ? value : Number(value);
@@ -360,7 +417,7 @@ function editCategory(li: HTMLElement, category: Category): void {
 
 async function removeCategory(category: Category): Promise<void> {
   const n = countCards(cards).byCategory.get(category.id) ?? 0;
-  if (!confirm(`Supprimer la catégorie « ${category.name} » ? Ses ${n} carte(s) sont conservées et deviennent non rangées.`)) return;
+  if (!await askDelete(`Supprimer la catégorie « ${category.name} » ?`, `Ses ${n} carte(s) sont conservées et deviennent non rangées.`)) return;
   try {
     await deleteCategory(category.id);
     cards = uncategorize(cards, category.id);
@@ -446,10 +503,19 @@ function select(id: number | null): void {
 }
 
 $('detail-close').addEventListener('click', () => select(null));
+$('detail-rename').addEventListener('click', async () => {
+  const card = cards.find((c) => c.id === selectedId);
+  if (!card) return;
+  const title = await askNewTitle(card);
+  if (title === null) return;
+  card.title = title;
+  renderAll();
+  say('Carte renommée.', 'ok');
+});
 
 $('detail-delete').addEventListener('click', async () => {
   const card = cards.find((c) => c.id === selectedId);
-  if (!card || !confirm(`Supprimer la carte « ${card.title} » ? Les résumés et cours qui la citent sont conservés.`)) return;
+  if (!card || !await askDelete(`Supprimer la carte « ${card.title} » ?`, 'Les résumés et cours qui la citent sont conservés.')) return;
   try {
     await deleteCard(card.id);
     await forgetImage(card.url);

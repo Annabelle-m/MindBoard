@@ -162,6 +162,8 @@ try {
   await whiteboard.waitForSelector('#board:not([hidden])', { timeout: 5000 }).catch(() => {});
   check('B-02 le whiteboard ouvert passe à l\'état connecté', await whiteboard.isVisible('#board'));
 
+  await popup.click('#account summary');
+
   await popup.click('#logout');
   await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
   check('B-02 déconnexion → formulaires', !(await popup.isVisible('#main-view')));
@@ -183,13 +185,15 @@ try {
   const secondCode = await popup.textContent('#recovery-panel .recovery-code');
   await popup.click('#recovery-panel button.primary');
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
-  check('A-11 CA-32 bon code → nouveau code, puis connecté', secondCode !== firstCode && await popup.isVisible('#logout'));
+  check('A-11 CA-32 bon code → nouveau code, puis connecté', secondCode !== firstCode && await popup.isVisible('#account'));
+  await popup.click('#account summary');
   await popup.click('#logout');
   await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
   await forgot(secondCode, 'au-moins-8'); // la suite se connecte avec le mot de passe d'origine
   await popup.waitForSelector('#recovery-panel:not([hidden])', { timeout: 5000 });
   await popup.click('#recovery-panel button.primary');
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
+  await popup.click('#account summary');
   await popup.click('#logout');
   await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
 
@@ -211,8 +215,8 @@ try {
   await popup.fill('#login-password', 'au-moins-8');
   await popup.click('#login-form button[type=submit]');
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
-  check('B-02 CA-9 connexion → actions de la page', await popup.isVisible('#logout'));
-  check('popup : options accessibles une fois connecté', await popup.isVisible('.open-options'));
+  check('B-02 CA-9 connexion → actions de la page', await popup.isVisible('#account'));
+  check('popup : options accessibles une fois connecté', await popup.isVisible('#account'));
 
   // B-04 : enregistrer la page article depuis le popup (onglet visé par ?tabId=…).
   const category = await popup.evaluate(async () => {
@@ -230,13 +234,14 @@ try {
   await save.waitForSelector('#page-form:not([hidden])', { timeout: 5000 });
   check('B-04 popup : titre et type détectés', (await save.textContent('#page-title')) === 'Comprendre les index PostgreSQL'
     && (await save.inputValue('#page-kind')) === 'article' && (await save.textContent('#page-domain')) === 'localhost');
-  check('B-04 popup : catégories proposées', (await save.locator('#page-category option').allTextContents()).includes(category.name));
+  check('B-04 popup : catégories proposées', (await save.locator('#page-category .chip').allTextContents()).includes(category.name));
   await shot(save, 'popup-enregistrer');
+  check('popup CA-13 : page sans image → icône du type', (await save.$('#page-icon .thumbnail svg')) !== null && (await save.$('#page-icon img')) === null);
   const logoLoaded = (tab) => tab.$eval('.brand img', (img) => img.complete && img.naturalWidth === 128);
   await whiteboard.waitForSelector('#app-nav .brand img', { state: 'attached', timeout: 5000 });
   check('logo MindBoard chargé dans le popup et dans la navigation des pages', (await logoLoaded(save)) && (await logoLoaded(whiteboard)));
   // popup CA-9 : un seul clic, sans rien choisir. La carte est ensuite supprimée pour la suite du parcours.
-  check('popup CA-9 : type et catégorie repliés à l\'ouverture', !(await save.isVisible('#page-kind')) && !(await save.isVisible('#page-category')));
+  check('popup CA-9 : catégorie et type repliés à l\'ouverture, aucune catégorie choisie', !(await save.isVisible('#page-kind')) && !(await save.isVisible('#page-category')) && (await save.$$('#page-category [aria-pressed="true"]')).length === 0);
   check('popup CA-9 : « Résumer » et « Cours » repliés dans le même panneau', !(await save.isVisible('#summarize')) && !(await save.isVisible('#course')));
   const helpState = async () => [await save.isVisible('#help'), await save.getAttribute('#help-toggle', 'aria-expanded')].join();
   const helpStates = [await helpState()];
@@ -246,16 +251,16 @@ try {
   await save.click('#help-toggle');
   helpStates.push(await helpState());
   check('popup CA-11 : « ? » affiche puis masque l\'aide au clic', helpStates.join(' ') === 'false,false true,true false,false');
-  await save.hover('#page-title');
+  await save.hover('.popup-header .brand');
   await save.hover('#help-toggle');
   const hovered = await helpState();
   // Le popup prend la hauteur de son contenu : l'aide, posée par-dessus, ne doit pas en sortir.
   check('popup CA-11 : l\'aide tient dans la hauteur du popup', await save.evaluate(() =>
-    document.getElementById('help').getBoundingClientRect().bottom <= document.querySelector('.popup-account').getBoundingClientRect().bottom));
+    document.getElementById('help').getBoundingClientRect().bottom <= document.querySelector('#popup-footer').getBoundingClientRect().bottom));
   await save.hover('#help');
   await save.waitForTimeout(400);
   const overHelp = await helpState();
-  await save.hover('#page-title');
+  await save.hover('.popup-header .brand');
   await save.waitForTimeout(400);
   check('popup CA-11 : l\'aide s\'ouvre au survol, reste lisible, puis se referme quand la souris s\'éloigne',
     [hovered, overHelp, await helpState()].join(' ') === 'true,true true,true false,false');
@@ -270,18 +275,28 @@ try {
   check('popup CA-10 : après l\'enregistrement, confirmation et lien vers la bibliothèque ; type, catégorie et génération disparaissent',
     (await quick.isVisible('#open-card')) && (await Promise.all(['#save', '#page-details', '#page-kind', '#summarize', '#course'].map((s) => quick.isVisible(s)))).every((v) => !v));
   const [found] = await Promise.all([context.waitForEvent('page'), quick.click('#open-card')]);
-  await found.waitForSelector('#articles .article-row.found', { timeout: 5000 });
-  check('popup CA-10 : le lien ouvre la bibliothèque sur l\'article, visible et mis en évidence', found.url().endsWith(`library.html?card=${quickId}`)
+  await found.waitForSelector('#queue .article-row.found', { timeout: 5000 });
+  check('popup CA-10 : après l\'enregistrement, le lien ouvre le fil d\'attente sur l\'article, visible et mis en évidence', found.url().endsWith(`home.html?card=${quickId}`)
     && (await found.getAttribute('.article-row.found', 'data-id')) === String(quickId)
     && (await found.$eval('.article-row.found', (r) => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })));
   await found.close();
   await apiCall(popup, 'DELETE', `/cards/${quickId}`);
   await save.click('#page-details summary');
-  check('popup CA-9 : le panneau déplié montre type, catégorie, « Résumer » et « Cours »',
+  check('popup CA-9 : le panneau déplié montre type, « Résumé » et « Cours »',
     (await Promise.all(['#page-kind', '#page-category', '#summarize', '#course'].map((s) => save.isVisible(s)))).every(Boolean));
   await shot(save, 'popup-choix');
+  const popupHeight = await save.evaluate(() => document.body.getBoundingClientRect().height);
+  check(`popup CA-12 : panneau déroulé, le popup tient en 550 px (${Math.round(popupHeight)} px)`, popupHeight <= 550);
+  const previousSize = save.viewportSize();
+  await save.setViewportSize({ width: 370, height: Math.round(Math.min(popupHeight, 550)) });
+  await save.click('#summarize');
+  const dialog = await save.$eval('.level-dialog', (d) => ({ hidden: d.scrollHeight - d.clientHeight, height: Math.round(d.getBoundingClientRect().height) }));
+  await shot(save, 'popup-niveau');
+  check(`popup CA-12 : la fenêtre du résumé s'affiche en entier (${dialog.height} px)`, dialog.hidden <= 0 && dialog.height <= 450);
+  await save.click('.level-cancel');
+  await save.setViewportSize(previousSize);
   await save.selectOption('#page-kind', 'documentation');
-  await save.selectOption('#page-category', String(category.id));
+  await save.click(`#page-category [data-id="${category.id}"]`);
   await save.click('#save');
   await save.waitForSelector('#save-result:not([hidden])', { timeout: 5000 });
   await shot(save, 'popup-enregistre');
@@ -313,12 +328,13 @@ try {
     (await unsupported.isVisible('#unsupported-help')) && (await unsupported.getAttribute('#status', 'class')) === 'muted');
   await shot(unsupported, 'popup-non-pris-en-charge');
   check('B-04 popup CA-4 : pas de consigne sur une page prise en charge', !(await again.isVisible('#unsupported-help')));
-  const { token: kept } = await popup.evaluate(() => chrome.storage.local.get('token'));
+  const { token: beforeFollow } = await popup.evaluate(() => chrome.storage.local.get('token'));
+  await unsupported.click('#account summary');
   await unsupported.click('#logout');
   await unsupported.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
   check('auth CA-24 popup : déconnexion → formulaire de connexion, sans l\'ancien message', (await unsupported.isVisible('#login-form'))
     && (await unsupported.textContent('#status')) === '' && !(await unsupported.isVisible('#unsupported-help')));
-  await popup.evaluate((t) => chrome.storage.local.set({ token: t }), kept);
+  await popup.evaluate((t) => chrome.storage.local.set({ token: t }), beforeFollow);
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
 
   // B-05 : whiteboard.
@@ -414,8 +430,8 @@ try {
     (await wb.textContent(`#category-list li[data-id="${webId}"] .name`)) === front
     && (await cardBox(wb, second.id)).color === 'rgb(0, 170, 0)');
 
-  wb.once('dialog', (d) => d.accept());
   await wb.click(`#category-list li[data-id="${webId}"] .delete`);
+  await wb.click('.confirm-dialog .danger-confirm');
   await wb.waitForSelector(`#category-list li[data-id="${webId}"]`, { state: 'detached', timeout: 5000 });
   check('B-07 CA-5 supprimer une catégorie : la carte reste, en gris, et n\'est plus rangée',
     (await cardBox(wb, second.id)).color === 'rgb(156, 163, 175)'
@@ -430,13 +446,13 @@ try {
     && (await focused.getAttribute('#detail-link', 'href')) === second.url
     && (await focused.$eval(`.card[data-id="${second.id}"]`, (el) => el.classList.contains('selected'))));
 
-  focused.once('dialog', (d) => d.dismiss());
   await focused.click('#detail-delete');
+  await focused.click('.confirm-dialog .confirm-cancel');
   await focused.waitForTimeout(300);
   check('B-05 CA-6 suppression annulée : la carte reste', (await apiCall(popup, 'GET', `/cards/${second.id}`)).status === 200
     && (await focused.isVisible(`.card[data-id="${second.id}"]`)));
-  focused.once('dialog', (d) => d.accept());
   await focused.click('#detail-delete');
+  await focused.click('.confirm-dialog .danger-confirm');
   await focused.waitForSelector(`.card[data-id="${second.id}"]`, { state: 'detached', timeout: 5000 });
   check("B-05 CA-6 suppression confirmée : carte retirée de l'affichage et de l'API",
     (await apiCall(popup, 'GET', `/cards/${second.id}`)).status === 404 && (await focused.isHidden('#detail')));
@@ -675,6 +691,17 @@ try {
     JSON.stringify(await badges()) === JSON.stringify([[c3.id, '1'], [c2.id, '2'], [c1.id, '3']])
     && (await multi.textContent('#selection-count')) === '3 cartes sélectionnées, dans l\'ordre des numéros' && (await multi.isHidden('#detail')));
   await shot(multi, 'whiteboard-selection', { width: 1300, height: 650 });
+  const centre = await multi.evaluate(() => { const box = document.querySelector('#selection-bar').getBoundingClientRect(); return Math.abs((box.left + box.right) / 2 - innerWidth / 2); });
+  await multi.fill('#selection-playlist-name', 'Veille');
+  await multi.click('#selection-playlist');
+  const savedList = await multi.waitForFunction(async () => (await chrome.storage.local.get('playlists')).playlists?.[0]?.name === 'Veille', null, { timeout: 5000 }).then(() => true, () => false);
+  const savedIds = (await multi.evaluate(() => chrome.storage.local.get('playlists'))).playlists[0].cardIds;
+  check('whiteboard CA-19 barre centrée dans la fenêtre : playlist nommée et enregistrée dans l\'ordre de sélection', centre < 2 && savedList && JSON.stringify(savedIds) === JSON.stringify([c3.id, c2.id, c1.id]));
+  await multi.click('#playlist-list button');
+  const playlistBack = await multi.waitForFunction(() => document.querySelectorAll('.playlist-title').length === 3, null, { timeout: 5000 }).then(() => true, () => false);
+  const order = await multi.$$eval('.playlist-title', (all) => all.map((e) => e.textContent).join('|'));
+  check('whiteboard CA-19 « Mes playlists » sous les catégories : le lecteur rouvre la liste dans son ordre', playlistBack && order === [c3, c2, c1].map((c) => c.title).join('|'));
+  await multi.click('.modal-close');
 
   const multiOpened = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id='), timeout: 120_000 });
   await multi.click('#selection-course');
@@ -756,12 +783,12 @@ try {
   const failedSwitch = await llmStatusIs("Serveur injoignable, vérifiez qu'il est démarré puis réessayez") && same(await choices(), [[FREE, false], [ONE, true], [TWO, false]]);
   await options.evaluate(() => chrome.storage.local.set({ apiUrl: 'http://localhost:3000' }));
   check('B-11 CA-16 échec : message, et l\'ancien choix reste affiché', failedSwitch);
-  options.once('dialog', (d) => d.dismiss());
   await options.click('.own-key .choice-delete');
+  await options.click('.confirm-dialog .confirm-cancel');
   await options.waitForTimeout(300);
   const keptAfterCancel = (await serverKeys()).length === 2;
-  options.once('dialog', (d) => d.accept());
   await options.click('.own-key .choice-delete');
+  await options.click('.confirm-dialog .danger-confirm');
   check('B-11 CA-7, CA-15 supprimer la clé utilisée : annulation sans effet, puis retour au service gratuit, l\'autre gardée',
     keptAfterCancel && await llmStatusIs('Clé supprimée.') && same(await choices(), [[FREE, true], [TWO, false]]));
 
@@ -787,6 +814,15 @@ try {
     await popup.evaluate((t) => chrome.storage.local.set({ token: t }), token);
   }
   check('auth CA-24 « Déconnexion » depuis accueil, bibliothèque, whiteboard, profil et résumé → page de connexion', logoutFrom.length === 5 && logoutFrom.every(Boolean));
+  await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
+  const openPage2 = await open(id, 'profile');
+  await openPage2.waitForSelector('#app-nav .logout', { timeout: 5000 });
+  const { token: popupOut } = await popup.evaluate(() => chrome.storage.local.get('token'));
+  await popup.click('#account summary');
+  await popup.click('#logout');
+  check('auth CA-24 « Déconnexion » du popup : la page ouverte passe aussi à la page de connexion', await loginPage(openPage2));
+  await openPage2.close();
+  await popup.evaluate((t) => chrome.storage.local.set({ token: t }), popupOut);
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
   await options.waitForSelector('#app-nav .logout', { timeout: 5000 });
   await options.click('#app-nav .logout');
@@ -828,6 +864,13 @@ try {
   check('B-12 CA-3 fil d\'attente : 3 plus récentes sur 5, puis « Voir tout »', JSON.stringify(await queue()) === JSON.stringify([own[4].id, own[3].id, own[2].id])
     && (await home.textContent('#queue-count')) === '5' && (await home.getAttribute('#queue-all', 'href')) === 'library.html?status=pending');
 
+  const pageLabel = () => home.textContent('#queue-page');
+  const firstPage = (await pageLabel()) === '1 / 2' && (await home.isDisabled('#queue-prev'));
+  await home.click('#queue-next');
+  const onSecondPage = JSON.stringify(await queue()) === JSON.stringify([own[1].id, own[0].id]) && (await pageLabel()) === '2 / 2' && (await home.isDisabled('#queue-next'));
+  await home.click('#queue-prev');
+  check('B-12 CA-3 fil d\'attente : pages de 3, précédent et suivant', firstPage && onSecondPage && JSON.stringify(await queue()) === JSON.stringify([own[4].id, own[3].id, own[2].id]));
+
   const row = (cid) => `#queue .article-row[data-id="${cid}"]`;
   const blockedFirst = (await home.isDisabled(`${row(own[4].id)} button[data-kind=summary]`)) && (await home.isDisabled(`${row(own[4].id)} button[data-kind=course]`));
   const categoryInDb = async (n) => (await apiCall(popup, 'GET', `/cards/${own[n].id}`)).body.card.category_id;
@@ -864,10 +907,27 @@ try {
       const right = innerWidth - parseFloat(page.paddingRight);
       const left = box('#app-nav').right + parseFloat(page.paddingLeft);
       const queue = document.getElementById('queue').closest('section').getBoundingClientRect();
-      return Math.abs(queue.right - right) < 20 && Math.abs(queue.left - left) < 2;
+      const reco = box('#reco');
+      const courses = document.getElementById('courses-title').closest('section').getBoundingClientRect();
+      const share = queue.width / (queue.width + reco.width);
+      return Math.abs(queue.left - left) < 2 && Math.abs(reco.right - right) < 20 && Math.abs(queue.top - reco.top) < 2
+        && Math.abs(share - 2 / 3) < 0.02 && courses.top >= Math.max(queue.bottom, reco.bottom) && Math.abs(courses.right - reco.right) < 2;
     }));
   }
-  check('B-12 CA-23 accueil : le fil d\'attente prend toute la largeur, de 1280 à 2560 px', widths.every(Boolean));
+  check(`B-12 CA-23 accueil : fil d'attente sur deux tiers, recommandations à droite, cours en dessous${widths.every(Boolean) ? '' : ` (${widths})`}`, widths.every(Boolean));
+  const lines = [];
+  for (const width of [1150, 1280, 1500]) {
+    await home.setViewportSize({ width, height: 900 });
+    lines.push(await home.evaluate(() => {
+      const [queue, reco] = ['.home-queue > .section-header', '#reco > .section-header'].map((s) => document.querySelector(s).getBoundingClientRect().bottom);
+      const link = document.querySelector('.section-header p > a#reco-edit');
+      return Math.abs(queue - reco) < 1 && link?.getAttribute('href') === 'options.html#interests' && link.textContent.trim() === "centres d'intérêt";
+    }));
+  }
+  await home.setViewportSize({ width: 1440, height: 780 });
+  const fit = await home.evaluate(() => [document.querySelector('.home-courses').getBoundingClientRect().bottom, innerHeight]);
+  check(`B-12 CA-23 accueil : cours récemment consultés visibles sans défiler (${fit.map(Math.round)})`, fit[0] <= fit[1]);
+  check(`B-12 CA-23 accueil : les deux barres de séparation sur la même ligne, « centres d'intérêt » est un lien vers les paramètres${lines.every(Boolean) ? '' : ` (${lines})`}`, lines.every(Boolean));
   const barStays = [];
   for (const page of ['home', 'library', 'profile', 'options', 'generation', 'whiteboard']) {
     const tab = await open(id, page, page === 'generation' ? `?id=${made[0].id}` : '');
@@ -905,11 +965,12 @@ try {
   await home.check('#filter-status input[value=all]', { force: true });
   const target = `#articles .article-row[data-id="${own[0].id}"]`;
   await home.click(`${target} .menu > summary`);
-  home.once('dialog', (d) => d.dismiss());
   await home.click(`${target} .delete`);
+  await home.click('.confirm-dialog .confirm-cancel');
   const keptRow = await home.isVisible(target);
-  home.once('dialog', (d) => d.accept());
+  await home.click(`${target} .menu > summary`);
   await home.click(`${target} .delete`);
+  await home.click('.confirm-dialog .danger-confirm');
   await home.waitForSelector(target, { state: 'detached', timeout: 5000 });
   check('B-12 CA-9 suppression : annulée sans effet, puis confirmée sans rechargement', keptRow
     && (await apiCall(popup, 'GET', `/cards/${own[0].id}`)).status === 404 && (await home.textContent('#result-count')) === '4 articles');
@@ -930,7 +991,7 @@ try {
   const panels = () => home.$$eval('#articles .library-panel', (els) => els.map((el) =>
     [el.querySelector('h2').textContent, ...[...el.querySelectorAll('.article-row')].map((row) => Number(row.dataset.id))]));
   const columns = await home.$eval('#articles', (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-  check('CA-21 bibliothèque : 3 colonnes, un encart par catégorie avec tous ses articles, puis « Sans catégorie »', columns === 3
+  check('CA-21 bibliothèque : 3 colonnes, un encart par catégorie avec ses articles, puis « Sans catégorie »', columns === 3
     && JSON.stringify(await panels()) === JSON.stringify([['Alpha'], ['Bêta'], ['Delta'], ['Gamma', own[2].id, own[1].id], ['Sans catégorie', own[4].id, own[3].id]]));
   await shot(home, 'bibliotheque', { width: 1440, height: 900 });
   await home.fill('#search', 'ete');
@@ -956,6 +1017,26 @@ try {
   await home.fill(`${alpha} input`, 'Alpha');
   await home.click(`${alpha} button[type=submit]`);
   await home.waitForSelector(`${alpha} h2:has-text("Alpha")`, { timeout: 5000 });
+  const renamedRow = `#articles .article-row[data-id="${own[1].id}"]`;
+  const titleInBase = async () => (await apiCall(popup, 'GET', `/cards/${own[1].id}`)).body.card.title;
+  const openRename = async () => {
+    await home.click(`${renamedRow} .menu > summary`);
+    await home.click(`${renamedRow} .rename-card`);
+  };
+  const oldTitle = await titleInBase();
+  await openRename();
+  await home.fill('.rename-dialog input', 'Sans suite');
+  await home.press('.rename-dialog input', 'Escape');
+  const untouched = (await titleInBase()) === oldTitle;
+  await openRename();
+  await home.fill('.rename-dialog input', 'Titre choisi');
+  await home.press('.rename-dialog input', 'Enter');
+  await home.waitForSelector(`${renamedRow} .article-title:has-text("Titre choisi")`, { timeout: 5000 });
+  check('CA-37 « Renommer » : Échap ne change rien, Entrée change le titre affiché et en base', untouched && (await titleInBase()) === 'Titre choisi');
+  await openRename();
+  await home.fill('.rename-dialog input', oldTitle);
+  await home.press('.rename-dialog input', 'Enter');
+  await home.waitForSelector('.rename-dialog', { state: 'detached', timeout: 5000 });
   await home.setViewportSize({ width: 1280, height: 720 });
   // Création d'une catégorie depuis la bibliothèque, puis suppression pour la suite du parcours.
   await home.click('#new-category');
@@ -1023,8 +1104,8 @@ try {
   await settings.click('#category-dialog button[type=submit]');
   await settings.waitForSelector('#settings-categories li:has-text("Omega")', { timeout: 5000 });
   const renamed = await names();
-  settings.once('dialog', (d) => d.accept());
   await settings.click('#settings-categories li:has-text("Omega") .delete');
+  await settings.click('.confirm-dialog .danger-confirm');
   await settings.waitForSelector('#settings-categories li:has-text("Omega")', { state: 'detached', timeout: 5000 });
   check('B-12 CA-14 catégories dans les paramètres : créer, nom déjà pris, renommer, supprimer',
     nameTaken && renamed === 'Alpha|Bêta|Delta|Gamma|Omega' && (await names()) === 'Alpha|Bêta|Delta|Gamma');
@@ -1116,9 +1197,27 @@ try {
         ['Proposition 3 <b>sur</b> PostgreSQL', 'Post', 'PostgreSQL', 'Raison 3.']])
       && (await recoHome.getAttribute('.reco-title', 'href')) === `http://localhost:8081/reco/${interest.id}-1`);
     await shot(recoHome, 'accueil-recommandations', { width: 1512, height: 1000 });
-    const nth = (n, action) => recoHome.click(`.reco:nth-child(${n}) [data-action=${action}]`);
+    const slide = () => recoHome.$$eval('#reco-list .reco', (els) => els.map((e) => e.checkVisibility()));
+    const dots = () => recoHome.$$eval('#reco-dots button', (els) => els.map((e) => e.getAttribute('aria-current') === 'true'));
+    const first = JSON.stringify([await slide(), await dots()]);
+    await recoHome.click('#reco-dots button:nth-child(3)');
+    const third = JSON.stringify([await slide(), await dots()]);
+    await recoHome.click('#reco-dots button:nth-child(1)');
+    check('A-09 CA-19 carrousel : une proposition à la fois, un point par proposition', first === JSON.stringify([[true, false, false], [true, false, false]])
+      && third === JSON.stringify([[false, false, true], [false, false, true]]));
+    const currentDot = async () => (await dots()).indexOf(true);
+    await recoHome.mouse.move(2, 2);
+    const moved = await recoHome.waitForFunction(() => document.querySelector('#reco-dots button:nth-child(2)').getAttribute('aria-current') === 'true', null, { timeout: 8000 }).then(() => true, () => false);
+    await recoHome.hover('#reco-title');
+    await recoHome.waitForTimeout(7000);
+    check('A-09 CA-19 carrousel : défile seul, arrêté sous la souris', moved && (await currentDot()) === 1);
+    const nth = async (n, action) => {
+      if (await recoHome.isVisible(`#reco-dots button:nth-child(${n})`)) await recoHome.click(`#reco-dots button:nth-child(${n})`);
+      await recoHome.click(`.reco:nth-child(${n}) [data-action=${action}]`);
+    };
     const left = (n) => recoHome.waitForFunction((count) => document.querySelectorAll('.reco').length === count && !document.querySelector('.reco .generating'), n, { timeout: 20_000 }).then(() => true, () => false);
     await nth(2, 'dismiss');
+    await recoHome.click('.confirm-dialog .danger-confirm');
     await left(2);
     const calls = [];
     recoHome.on('request', (r) => { if (r.url().endsWith('/recommendations/refresh')) calls.push(r.url()); });
@@ -1128,6 +1227,7 @@ try {
     check('A-09 CA-16 supprimer : rien ne remplace la proposition et l\'IA n\'est pas appelée, même après rechargement',
       (await proposals()).map((p) => p[3]).join() === 'Raison 1.,Raison 3.' && calls.length === 0);
     const pickCategory = async (name) => {
+      if (await recoHome.isVisible('#reco-dots button:nth-child(1)')) await recoHome.click('#reco-dots button:nth-child(1)');
       await recoHome.click('.reco:nth-child(1) .category-picker > summary');
       await recoHome.click(`.reco:nth-child(1) .category-option:has-text("${name}")`);
       await recoHome.waitForSelector('.reco:nth-child(1) [data-action=course]:not([disabled])', { timeout: 5000 });
@@ -1169,7 +1269,7 @@ try {
       && (await reading.getAttribute('#generation', 'lang')) === 'es' && (await reading.isDisabled('#change-submit')));
     await reading.close();
     await apiCall(popup, 'PUT', '/me/language', { language: 'fr' });
-    await recoHome.setViewportSize({ width: 1280, height: 520 });
+    await recoHome.setViewportSize({ width: 1280, height: 380 }); // assez bas pour que la page compacte doive défiler
     await recoHome.click('#reco-edit');
     await recoHome.waitForSelector('#interest-list li', { timeout: 5000 });
     await recoHome.waitForTimeout(300);
@@ -1177,6 +1277,7 @@ try {
     check('A-09 CA-18 catégorie exigée pour générer, enregistrée avec l\'article gardé ou résumé', blockedWithout
       && kept.category_id === cats[3].id && summarized.category_id === cats[0].id);
     await interests.click('#interest-list .danger');
+    await interests.click('.confirm-dialog .danger-confirm');
     check('A-09 CA-4 supprimer un centre d\'intérêt : ses propositions disparaissent', (await interestSays('« PostgreSQL » supprimé.'))
       && (await apiCall(popup, 'GET', '/recommendations')).body.recommendations.length === 0);
     for (const c of [kept, summarized]) await apiCall(popup, 'DELETE', `/cards/${c.id}`);
@@ -1295,7 +1396,7 @@ try {
   check('B-13 CA-19 compte supprimé : message, jeton effacé, connexion impossible',
     (await doomed.textContent('#logged-out')).startsWith('Votre compte a été supprimé') && afterToken === undefined && loginAgain === 401 && (await doomed.isHidden('#content')));
   await popup.evaluate((t) => chrome.storage.local.set({ token: t }), zoeToken);
-  await profile.reload();
+  await profile.goto(`chrome-extension://${id}/profile.html`); // la déconnexion l'avait mené à la page de connexion
   await profile.waitForSelector('#content:not([hidden])', { timeout: 5000 });
 
   // Jeton refusé par l'API (expiré, révoqué…) : le prochain appel efface le jeton.
