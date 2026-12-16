@@ -45,7 +45,7 @@ A-05 (client LLM), B-12 (accueil) et B-13 (profil) : terminées.
 - [ ] Relecture par Tom.
 - [ ] Essai de bout en bout dans Chrome et Firefox avec un vrai compte : ajouter un sujet, attendre les propositions, lancer un cours.
 - [ ] Choisir si l'on ajoute une clé YouTube (gratuite) : sans elle, les vidéos viennent surtout de PeerTube.
-- [ ] Appliquer `db/maj/A-09-recommandations.sql` sur la base Supabase si le binôme l'utilise.
+- [ ] Mettre à jour la base Supabase si le binôme l'utilise : [procédure](../config/supabase.md#mettre-à-jour-une-base-déjà-créée).
 
 ## Preuves de recette
 

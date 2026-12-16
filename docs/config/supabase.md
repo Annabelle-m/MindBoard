@@ -14,6 +14,13 @@ Chaque membre lance son API en local. Les deux API se connectent à la même bas
 4. Télécharger le certificat racine : **Project Settings > Database > SSL Configuration**.
 5. Remplir le `.env` (ci-dessous), puis `cd api && npm run create-admins`.
 
+## Mettre à jour une base déjà créée
+
+Une base créée avant les recommandations (A-09) n'a pas les tables `preferences` et `recommendations`. Dans le **SQL Editor**, exécuter dans l'ordre, sans perte de données :
+
+1. [`db/maj/A-09-recommandations.sql`](../../db/maj/A-09-recommandations.sql), une seule fois ;
+2. [`db/supabase/03-apres-schema.sql`](../../db/supabase/03-apres-schema.sql), de nouveau : il couvre aussi ces deux tables et peut être rejoué.
+
 ## Le `.env`
 
 ```
