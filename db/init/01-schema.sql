@@ -236,6 +236,8 @@ CREATE TABLE feed_items (
   title           text NOT NULL,
   kind            text NOT NULL,
   published_at    timestamptz NOT NULL DEFAULT now(),
+  -- Supprimé du fil par l'utilisateur : gardé caché, pour qu'un rafraîchissement ne le ramène pas
+  dismissed       boolean NOT NULL DEFAULT false,
   created_at      timestamptz NOT NULL DEFAULT now(),
   -- Un lien n'apparaît qu'une fois par abonnement, même relu à chaque rafraîchissement
   CONSTRAINT feed_items_subscription_url_key UNIQUE (subscription_id, url),
@@ -273,5 +275,6 @@ GRANT UPDATE (status)                ON recommendations    TO veille_api;
 GRANT SELECT, INSERT, DELETE         ON subscriptions      TO veille_api;
 GRANT UPDATE (title, site_url, refreshed_at) ON subscriptions TO veille_api;
 GRANT SELECT, INSERT, DELETE         ON feed_items         TO veille_api; -- DELETE : purge au-delà de 30 par source
+GRANT UPDATE (dismissed)             ON feed_items         TO veille_api;
 
 COMMIT;

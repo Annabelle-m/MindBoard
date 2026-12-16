@@ -38,6 +38,8 @@ export const subscribe = async (url: string) =>
   (await api<{ subscription: Subscription }>('/subscriptions', { method: 'POST', body: { url } })).subscription;
 export const listSubscriptions = async () => (await api<{ subscriptions: Subscription[] }>('/subscriptions')).subscriptions;
 export const unsubscribe = (id: number) => api<void>(`/subscriptions/${id}`, { method: 'DELETE' });
+/** Retire un élément du fil : il ne reviendra pas (favoris CA-15). */
+export const dismissFeedItem = (id: number) => api<void>(`/feed/${id}`, { method: 'DELETE' });
 export const loadFeed = (subscription?: number) => api<Feed>(subscription ? `/feed?subscription=${subscription}` : '/feed');
 /** Relit les abonnements à relire, ou tous avec `force` : quelques secondes. */
 export const refreshFeed = (force: boolean) => api<Feed>('/subscriptions/refresh', { method: 'POST', body: force ? { force } : {} });

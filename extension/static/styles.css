@@ -587,9 +587,9 @@ body.popup { width: 370px; min-height: 0; padding: 1rem 1.1rem; background-color
 .follow-fields { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .follow-fields input { flex: 1; min-width: 16rem; }
 #feed-loading, #feed-failed, #feed-empty { margin-top: 1rem; }
-.saved-mark { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--success); font-size: 0.9rem; font-weight: 600; }
-.saved-mark svg { width: 1rem; height: 1rem; }
-.subscriptions-panel { margin-top: 1.5rem; }
+.saved-mark { display: inline-flex; align-items: center; justify-content: center; width: 38px; min-height: 40px; border-radius: var(--radius-control); background: var(--success-pale); color: var(--success); }
+.saved-mark svg { width: 1.1rem; height: 1.1rem; }
+.subscriptions-panel { margin-bottom: 1.25rem; }
 .subscriptions-panel h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
 .subscription-list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
 .subscription-list li { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.4rem; border-top: 1px solid var(--border); }

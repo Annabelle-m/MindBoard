@@ -256,6 +256,29 @@ describe('GET /feed', () => {
   });
 });
 
+describe('DELETE /feed/:id', () => {
+  it('CA-15 : l’élément disparaît du fil et un rafraîchissement ne le ramène pas', async () => {
+    serveBlog();
+    await subscribe(ana);
+    const [first, second] = (await feed(ana)).json().items;
+    expect((await ana.request('DELETE', `/feed/${first.id}`)).statusCode).toBe(204);
+    expect((await feed(ana)).json().items.map((i: { id: number }) => i.id)).toEqual([second.id]);
+    await refresh(ana, { force: true }); // le flux contient toujours l'élément supprimé
+    expect((await feed(ana)).json().items.map((i: { id: number }) => i.id)).toEqual([second.id]);
+    expect((await pool.query('SELECT dismissed FROM feed_items WHERE id = $1', [first.id])).rows).toEqual([{ dismissed: true }]);
+  });
+
+  it('CA-15 : celui d’un autre ou inconnu → 404 sans effet ; identifiant invalide → 400', async () => {
+    serveBlog();
+    await subscribe(tom);
+    const [item] = (await feed(tom)).json().items;
+    expect((await ana.request('DELETE', `/feed/${item.id}`)).statusCode).toBe(404);
+    expect((await ana.request('DELETE', '/feed/999999')).statusCode).toBe(404);
+    expect((await ana.request('DELETE', '/feed/abc')).statusCode).toBe(400);
+    expect((await feed(tom)).json().items).toHaveLength(2);
+  });
+});
+
 describe('POST /subscriptions/refresh', () => {
   it('CA-9 : relit seulement les abonnements lus il y a plus de 30 minutes, ajoute les nouveaux éléments sans répéter', async () => {
     serveBlog();

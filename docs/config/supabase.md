@@ -19,7 +19,8 @@ Chaque membre lance son API en local. Les deux API se connectent à la même bas
 Une base créée avant une évolution du schéma n'a pas ses nouvelles tables. Dans le **SQL Editor**, exécuter, sans perte de données, chaque script manquant **une seule fois**, dans l'ordre :
 
 1. [`db/maj/A-09-recommandations.sql`](../../db/maj/A-09-recommandations.sql) : tables `preferences` et `recommendations` ;
-2. [`db/maj/A-10-favoris.sql`](../../db/maj/A-10-favoris.sql) : tables `subscriptions` et `feed_items` (Mes Favoris).
+2. [`db/maj/A-10-favoris.sql`](../../db/maj/A-10-favoris.sql) : tables `subscriptions` et `feed_items` (Mes Favoris) ;
+3. [`db/maj/A-10b-favoris-supprimer.sql`](../../db/maj/A-10b-favoris-supprimer.sql) : colonne `feed_items.dismissed` (élément supprimé du fil). Sans effet si la base a déjà passé la nouvelle version du script 2 : il peut être exécuté dans tous les cas.
 
 Puis rejouer [`db/supabase/03-apres-schema.sql`](../../db/supabase/03-apres-schema.sql) : il couvre aussi ces tables et peut être rejoué. Un script déjà passé échoue sur `relation … already exists` sans rien modifier, grâce à sa transaction.
 

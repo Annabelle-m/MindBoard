@@ -93,6 +93,14 @@ export function subscriptionRoutes(app: FastifyInstance, { pool, feeds }: { pool
     return readFeed(pool, request.user.id, subscription);
   });
 
+  /** Caché plutôt qu'effacé : le flux le contient encore, un rafraîchissement le recréerait (CA-15). */
+  app.delete('/feed/:id', async (request, reply) => {
+    const { id } = parse(idParams, request.params);
+    const { rowCount } = await pool.query('UPDATE feed_items SET dismissed = true WHERE id = $1 AND user_id = $2', [id, request.user.id]);
+    if (rowCount === 0) throw new ApiError(404, 'NOT_FOUND', 'Élément introuvable.');
+    return reply.status(204).send();
+  });
+
   app.post('/subscriptions/refresh', async (request) => {
     const { force = false } = parse(refreshBody, request.body ?? {});
     const userId = request.user.id;
@@ -124,7 +132,7 @@ async function readFeed(pool: Pool, userId: number, subscription?: number) {
     `SELECT f.id, f.subscription_id, s.title AS source, f.url, f.title, f.kind, f.published_at,
        EXISTS (SELECT 1 FROM cards AS c WHERE c.user_id = f.user_id AND c.url = f.url) AS saved
      FROM feed_items AS f JOIN subscriptions AS s ON s.id = f.subscription_id AND s.user_id = f.user_id
-     WHERE f.user_id = $1 AND ($2::bigint IS NULL OR f.subscription_id = $2)
+     WHERE f.user_id = $1 AND NOT f.dismissed AND ($2::bigint IS NULL OR f.subscription_id = $2)
      ORDER BY f.published_at DESC, f.id DESC LIMIT $3`, [userId, subscription ?? null, FEED_LIMIT]);
   const { rows: [counts] } = await pool.query<{ due: number }>(
     `SELECT count(*)::int AS due FROM subscriptions WHERE user_id = $1 AND ${DUE}`, [userId]);

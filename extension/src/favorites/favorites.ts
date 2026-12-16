@@ -6,7 +6,7 @@ import { kindLabel, safeHref } from '../lib/board';
 import { youtubeThumbnail } from '../lib/card-images';
 import { $, el, link, say } from '../lib/dom';
 import {
-  listSubscriptions, loadFeed, refreshFeed, subscribe, subscriptionErrorMessage, unsubscribe,
+  dismissFeedItem, listSubscriptions, loadFeed, refreshFeed, subscribe, subscriptionErrorMessage, unsubscribe,
   type Feed, type FeedItem, type Subscription,
 } from '../lib/feeds';
 import { generationLink, type GenerationKind } from '../lib/generate';
@@ -85,10 +85,20 @@ function card(item: FeedItem): HTMLElement {
       ? el('p', 'generating', el('span', 'spinner'), waiting)
       : el('div', 'reco-actions', generate('course'), generate('summary'),
         item.saved
-          ? el('span', 'saved-mark', icon('check'), 'Enregistré')
-          : action('icon-button', 'Garder dans le fil d\'attente', () => void accept(item, null), icon('bookmark'))));
+          ? savedMark()
+          : action('icon-button', 'Garder dans le fil d\'attente', () => void accept(item, null), icon('bookmark')),
+        action('icon-button danger', 'Supprimer du fil', () => void dismiss(item), icon('trash'))));
   box.dataset.id = String(item.id);
   return box;
+}
+
+/** Déjà une carte : une coche, de la taille d'un bouton, pour garder les actions sur une ligne. */
+function savedMark(): HTMLElement {
+  const mark = el('span', 'saved-mark', icon('check'));
+  mark.title = 'Déjà enregistré dans votre bibliothèque';
+  mark.setAttribute('role', 'img');
+  mark.setAttribute('aria-label', 'Déjà enregistré');
+  return mark;
 }
 
 function subscriptionRow(subscription: Subscription): HTMLElement {
@@ -193,6 +203,17 @@ async function stopFollowing(subscription: Subscription): Promise<void> {
     if (chosen === subscription.id) chosen = null;
     render();
     say(`Vous ne suivez plus « ${subscription.title} ».`, 'ok');
+  } catch (e) {
+    say(subscriptionErrorMessage(e));
+  }
+}
+
+/** Retire l'élément du fil ; il ne reviendra pas au prochain rafraîchissement (CA-15). */
+async function dismiss(item: FeedItem): Promise<void> {
+  try {
+    await dismissFeedItem(item.id);
+    items = items.filter((i) => i !== item);
+    render();
   } catch (e) {
     say(subscriptionErrorMessage(e));
   }
