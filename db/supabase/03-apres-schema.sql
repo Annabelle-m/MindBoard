@@ -17,6 +17,8 @@ ALTER TABLE generation_sources DISABLE ROW LEVEL SECURITY;
 ALTER TABLE sections           DISABLE ROW LEVEL SECURITY;
 ALTER TABLE preferences        DISABLE ROW LEVEL SECURITY;
 ALTER TABLE recommendations    DISABLE ROW LEVEL SECURITY;
+ALTER TABLE subscriptions      DISABLE ROW LEVEL SECURITY;
+ALTER TABLE feed_items         DISABLE ROW LEVEL SECURITY;
 
 -- Contrôle : une seule ligne attendue, veille_api
 SELECT DISTINCT grantee FROM information_schema.role_table_grants

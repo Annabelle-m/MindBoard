@@ -631,7 +631,7 @@ try {
   // B-12 : navigation, accueil et bibliothèque. Compte neuf, pour partir d'un état connu.
   const navLabels = (tab) => tab.$$eval('#app-nav .nav-list .label', (els) => els.map((el) => el.textContent).join('|'));
   const currentPage = (tab) => tab.$eval('#app-nav [aria-current=page] .label', (el) => el.textContent);
-  const NAV = 'Accueil|Bibliothèque|Whiteboard|Paramètres';
+  const NAV = 'Accueil|Bibliothèque|Mes Favoris|Whiteboard|Paramètres';
   check('B-12 CA-1 navigation identique sur le whiteboard, les paramètres et la vue d\'une génération',
     (await navLabels(multi)) === NAV && (await navLabels(options)) === NAV && (await navLabels(multiPage)) === NAV
     && (await currentPage(multi)) === 'Whiteboard' && (await currentPage(options)) === 'Paramètres');

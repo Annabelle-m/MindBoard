@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MindBoard · Mes Favoris</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="app">
+  <nav id="app-nav" aria-label="Navigation principale"></nav>
+  <div class="shell">
+  <header class="topbar">
+    <h1 class="topbar-title">Mes Favoris</h1>
+    <button id="refresh" type="button" class="pill"><span data-icon="clock"></span>Actualiser</button>
+    <button id="show-follow" type="button" class="primary pill"><span data-icon="rss"></span>S'abonner à une source</button>
+  </header>
+  <main class="page wide">
+    <p id="logged-out" class="notice" hidden>Session absente ou expirée : connectez-vous depuis le popup de l'extension.</p>
+    <div id="content" hidden>
+      <form id="follow-form" class="panel follow-form" hidden>
+        <label for="follow-url">Adresse d'un site, d'un flux RSS ou Atom, ou d'une chaîne YouTube</label>
+        <div class="follow-fields">
+          <input id="follow-url" required maxlength="2048" placeholder="https://blog.exemple.fr" inputmode="url" autocomplete="off">
+          <button type="submit" class="primary">S'abonner</button>
+          <button id="follow-cancel" type="button">Annuler</button>
+        </div>
+        <p class="muted">Astuce : sur le site ou la chaîne, ouvrez MindBoard depuis la barre d'outils et cliquez sur « S'abonner ».</p>
+        <p id="follow-status" role="status"></p>
+      </form>
+
+      <div class="category-nav">
+        <div id="sources" class="category-chips" role="group" aria-label="Choisir une source"></div>
+      </div>
+      <p id="feed-loading" class="generating" role="status" hidden><span class="spinner" aria-hidden="true"></span>Lecture des nouveautés de vos sources…</p>
+      <p id="feed-failed" class="notice" role="status" hidden></p>
+      <ul id="feed" class="reco-list feed-list" aria-label="Derniers articles et vidéos"></ul>
+      <div id="empty" class="library-empty" hidden>
+        <span class="section-icon" data-icon="star"></span>
+        <h2>Aucune source suivie</h2>
+        <p>Abonnez-vous à un blog, un site d'actualité ou une chaîne YouTube : leurs nouveautés s'afficheront ici.</p>
+      </div>
+      <p id="feed-empty" class="muted" hidden>Rien de publié récemment par cette source.</p>
+
+      <section id="manage" class="panel subscriptions-panel" aria-labelledby="manage-title" hidden>
+        <h2 id="manage-title">Mes abonnements</h2>
+        <ul id="subscriptions" class="subscription-list"></ul>
+      </section>
+    </div>
+    <p id="status" role="status"></p>
+  </main>
+  </div>
+  <script type="module" src="favorites.js"></script>
+</body>
+</html>
