@@ -23,10 +23,10 @@ A-03 (cartes), A-09 (recommandations, dont l'extension réutilise les actions) e
 
 | Critère | Test | État |
 | --- | --- | --- |
-| CA-1 à CA-11 | `api/test/subscriptions.test.ts` | à écrire |
-| CA-11 (lecture des flux) | `api/test/feeds.test.ts` | à écrire |
-| CA-12 (détection du flux) | `extension/tests/feeds.test.ts` | à écrire |
-| CA-13, CA-14 | `extension/tests/favorites.test.ts` | à écrire |
+| CA-1 à CA-10 | `api/test/subscriptions.test.ts` | passe (26) |
+| CA-1, CA-6, CA-11 (lecture des flux, adresses publiques) | `api/test/feeds.test.ts` | passe (8) |
+| CA-12 (détection du flux), appels et messages | `extension/tests/feeds.test.ts` | passe (5) |
+| CA-12 à CA-14 de bout en bout | essai Playwright avec la vraie API (voir Preuves) | passe |
 
 ## Notes et décisions
 
@@ -49,6 +49,12 @@ Sujets pour l'oral :
 
 - [ ] Relecture par Annabelle.
 - [ ] Mettre à jour la base Supabase : exécuter `db/maj/A-10-favoris.sql`, puis rejouer `db/supabase/03-apres-schema.sql` ([procédure](../config/supabase.md#mettre-à-jour-une-base-déjà-créée)).
-- [ ] Essai de bout en bout dans Chrome et Firefox : s'abonner depuis un blog et depuis une vidéo YouTube, ouvrir Mes Favoris, lancer un résumé.
+- [ ] Essai de bout en bout dans Chrome et Firefox sur de vrais sites : s'abonner depuis un blog et depuis une vidéo YouTube, ouvrir Mes Favoris, lancer un résumé.
+- [ ] **YouTube, à vérifier sur le vrai site** : la chaîne d'une vidéo est lue dans les données de la page (`videoDetails`), vérifiées contre l'identifiant de la vidéo affichée. Si YouTube change ce format, le popup envoie l'adresse de la vidéo et l'API la relit ; depuis l'Europe, YouTube peut alors répondre par sa page de consentement (`NO_FEED`). Résultat attendu : « Abonné » depuis une vidéo et depuis la page d'une chaîne.
+- [ ] `check:chrome` : « aucune erreur dans les pages » échoue déjà sur `main` (gestionnaire inline bloqué par la CSP dans la vue d'une génération) ; « A-09 CA-15 garder » échoue une fois sur deux, avec ou sans cette tâche. Sans lien avec A-10, à reprendre à part.
 
 ## Preuves de recette
+
+- 16 décembre, base locale PostgreSQL 16 recréée depuis `db/init/` : API 394 tests, extension 290 tests, au vert.
+- 16 décembre : `db/maj/A-10-favoris.sql` appliqué à une base créée avec le schéma de `main` (A-09) : tables ajoutées sans erreur ; rejoué, il échoue sur `relation "subscriptions" already exists` sans rien modifier.
+- 16 décembre, essai Playwright (Chromium, vraie API, faux blog local) : popup « S'abonner » sur une page qui annonce un flux, « Abonné » au rechargement, bouton grisé sans flux ; Mes Favoris : 5 éléments du plus récent au plus ancien, filtre par source, « Garder » crée la carte et marque l'élément, « Actualiser », désabonnement (4 éléments restent en base), pas de débordement à 800 px. Aucune erreur dans les pages. Captures : `a10-favoris/` dans les fichiers du projet.

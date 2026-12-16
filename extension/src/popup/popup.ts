@@ -243,8 +243,8 @@ function followState(state: 'none' | 'ready' | 'busy' | 'done', ...status: (Node
   $('follow-status').className = 'muted';
   $('follow-status').replaceChildren(...status);
 }
-const favoritesLink = () => {
-  const a = link('#', '', 'Voir Mes Favoris');
+const favoritesLink = (label = 'Voir Mes Favoris') => {
+  const a = link('#', '', label);
   a.addEventListener('click', (event) => { event.preventDefault(); void openPage('favorites.html'); });
   return a;
 };
@@ -277,7 +277,7 @@ subscribeButton.addEventListener('click', async () => {
   followState('busy', 'Lecture du flux…');
   try {
     const subscription = await subscribe(followUrl);
-    followState('done', `Les derniers contenus de « ${subscription.title} » sont dans `, favoritesLink(), '.');
+    followState('done', `Les nouveautés de « ${subscription.title} » arrivent dans `, favoritesLink('Mes Favoris'), '.');
   } catch (e) {
     const message = subscriptionErrorMessage(e);
     if (e instanceof ApiError && e.code === 'SUBSCRIPTION_EXISTS') return followState('done', message, ' ', favoritesLink());
