@@ -49,7 +49,7 @@ it('CA-1 : Paramètres est hors de la liste principale, juste au-dessus du compt
   await mountShell();
   const lists = nav().querySelectorAll('.nav-list');
   const hrefs = (root: Element) => [...root.querySelectorAll('a')].map((a) => a.getAttribute('href'));
-  expect(hrefs(lists[0]!)).toEqual(['home.html', 'library.html', 'whiteboard.html']);
+  expect(hrefs(lists[0]!)).toEqual(['home.html', 'library.html', 'favorites.html', 'whiteboard.html']);
   const bottom = nav().querySelector('.nav-account')!;
   expect(hrefs(bottom)).toEqual(['options.html', 'profile.html']);
   // Dans le bloc du bas, le lien Paramètres précède directement le compte
@@ -83,5 +83,5 @@ it('admin CA-14 : le lien Administration n’apparaît que pour un admin', async
   await mountShell();
   const lists = nav().querySelectorAll('.nav-list');
   expect([...lists[0]!.querySelectorAll('a')].map((a) => a.getAttribute('href')))
-    .toEqual(['home.html', 'library.html', 'whiteboard.html', 'admin.html']);
+    .toEqual(['home.html', 'library.html', 'favorites.html', 'whiteboard.html', 'admin.html']);
 });

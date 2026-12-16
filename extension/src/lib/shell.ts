@@ -12,6 +12,7 @@ type Page = { href: string; label: string; icon: IconName };
 const PAGES: Page[] = [
   { href: 'home.html', label: 'Accueil', icon: 'home' },
   { href: 'library.html', label: 'Bibliothèque', icon: 'bookmark' },
+  { href: 'favorites.html', label: 'Mes Favoris', icon: 'star' },
   { href: 'whiteboard.html', label: 'Whiteboard', icon: 'board' },
 ];
 // Ajoutée à la liste principale pour un admin seulement (spec docs/specs/admin.md, CA-14). L'API refuse de toute façon un non-admin.
