@@ -13,6 +13,7 @@ const valid = {
 describe('CA-1 : configuration validée au démarrage', () => {
   it('accepte une configuration complète et applique les valeurs par défaut', () => {
     expect(loadConfig(valid)).toEqual({
+      host: '127.0.0.1',
       port: 3000,
       jwtSecret: 'x'.repeat(32),
       llmEncryptionKey: masterKey,
@@ -21,6 +22,11 @@ describe('CA-1 : configuration validée au démarrage', () => {
         host: '127.0.0.1', port: 5432, database: 'mindboard', user: 'veille_api', password: 'un-mot-de-passe',
       },
     });
+  });
+
+  it('Render : PORT est prioritaire sur API_PORT et API_HOST choisit l\'adresse d\'écoute', () => {
+    const config = loadConfig({ ...valid, API_PORT: '3000', PORT: '10000', API_HOST: '0.0.0.0' });
+    expect(config).toMatchObject({ host: '0.0.0.0', port: 10000 });
   });
 
   it('Supabase : POSTGRES_SSL_CA active le SSL vérifié avec ce certificat', () => {
