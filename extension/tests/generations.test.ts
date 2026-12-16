@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import { ApiError, NetworkError } from '../src/lib/api';
 import {
-  formatDate, generateFromCards, generationKindLabel, generationsErrorMessage, getGeneration, listGenerations, MAX_SOURCES,
+  changeGeneration, formatDate, generateFromCards, generationKindLabel, generationsErrorMessage, getGeneration, listGenerations, MAX_SOURCES,
   toggleSelection,
 } from '../src/lib/generations';
+import { levelOf } from '../src/lib/level';
 import { renderMarkdown } from '../src/lib/markdown';
 
 const json = (status: number, body: unknown) =>
@@ -125,5 +126,43 @@ describe('Génération multi-cartes depuis le whiteboard (B-10)', () => {
     expect(generationsErrorMessage(new ApiError(503, 'LLM_UNAVAILABLE', '…'))).toBe("Les services d'IA sont indisponibles, réessayez plus tard");
     expect(generationsErrorMessage(new ApiError(404, 'NOT_FOUND', '…'))).toBe("Une des cartes n'existe plus. Rechargez le whiteboard.");
     expect(generationsErrorMessage(new NetworkError())).toBe('Serveur injoignable, vérifiez qu\'il est démarré puis réessayez');
+  });
+});
+
+describe('Changer le texte (CA-32, CA-33)', () => {
+  const source = (card_id: number, position: number) => ({ position, card_id, url: `https://exemple.fr/${card_id}`, title: `Carte ${card_id}` });
+  const generation = (id: number, kind: 'summary' | 'course', title: string, cards: number[]) =>
+    ({ id, kind, title, provider: 'gemini', model: 'x', created_at: '2026-12-16T09:00:00Z', sources: cards.map(source), sections: [] });
+  const original = generation(1, 'course', 'Les index (niveau expert)', [8, 3]);
+  /** Fausse API : la liste de la carte 8, le détail de chaque texte, et un POST qui crée le texte 99. */
+  const serve = (others: ReturnType<typeof generation>[]) => fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    const path = url.replace('http://localhost:3000', '');
+    if (init?.method === 'POST') return json(201, { generation: { id: 99 } });
+    if (path === '/generations?card_id=8') return json(200, { generations: [...others, original].map(({ sources, sections, ...g }) => g) });
+    return json(200, { generation: others.find((g) => path === `/generations/${g.id}`) });
+  });
+  const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').map(([, init]) => JSON.parse(init.body));
+
+  it('lit le niveau à la fin du titre', () => {
+    expect(['A (niveau débutant)', 'B (niveau expérimenté)', 'C (niveau expert)', 'Sans niveau', '(niveau expert) au début'].map(levelOf))
+      .toEqual(['beginner', 'experienced', 'expert', null, null]);
+  });
+
+  it('CA-32 : nouvelle version à partir des mêmes cartes, dans le même ordre', async () => {
+    serve([]);
+    expect(await changeGeneration(original, 'summary', 'beginner')).toBe(99);
+    expect(posts()).toEqual([{ kind: 'summary', level: 'beginner', card_ids: [8, 3] }]);
+  });
+
+  it('CA-33 : version déjà écrite → la plus récente est rouverte, sans appel à l’IA', async () => {
+    serve([generation(5, 'course', 'Bis (niveau débutant)', [8, 3]), generation(4, 'course', 'Ter (niveau débutant)', [8, 3])]);
+    expect(await changeGeneration(original, 'course', 'beginner')).toBe(5);
+    expect(posts()).toEqual([]);
+  });
+
+  it('CA-33 : autres cartes, autre ordre ou autre type : ce n’est pas la même version', async () => {
+    serve([generation(5, 'course', 'A (niveau débutant)', [8]), generation(6, 'course', 'B (niveau débutant)', [3, 8]),
+      generation(7, 'summary', 'C (niveau débutant)', [8, 3])]);
+    expect(await changeGeneration(original, 'course', 'beginner')).toBe(99);
   });
 });

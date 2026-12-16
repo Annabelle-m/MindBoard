@@ -3,7 +3,9 @@
 // Le Markdown des sections est assaini par DOMPurify (lib/markdown.ts) ; tout le reste passe par textContent.
 import { ApiError } from '../lib/api';
 import { boardErrorMessage, safeHref } from '../lib/board';
-import { formatDate, generationKindLabel, getGeneration, type Generation } from '../lib/generations';
+import { generationLink, type GenerationKind } from '../lib/generate';
+import { changeGeneration, formatDate, generationKindLabel, generationsErrorMessage, getGeneration, type Generation } from '../lib/generations';
+import { levelOf, type Level } from '../lib/level';
 import { renderMarkdown } from '../lib/markdown';
 import { isLeaving, mountShell } from '../lib/shell';
 import { onTokenChange } from '../lib/storage';
@@ -79,6 +81,48 @@ function renderSteps(sections: Generation['sections']): void {
   $('course-steps').hidden = false;
 }
 
+/** Même texte, autre type ou autre niveau (CA-32). Sans carte source, il n'y a plus rien à relire : rien n'est proposé. */
+function mountChange(generation: Generation): void {
+  if (generation.sources.length === 0) return;
+  const form = $('change') as HTMLFormElement;
+  const submit = $('change-submit') as HTMLButtonElement;
+  const status = $('change-status');
+  const radios = [...form.querySelectorAll('input')];
+  const level = levelOf(generation.title);
+  const chosen = () => {
+    const data = new FormData(form);
+    return { kind: data.get('kind') as GenerationKind, level: data.get('level') as Level | null };
+  };
+  const refresh = () => {
+    const choice = chosen();
+    submit.disabled = !choice.level || (choice.kind === generation.kind && choice.level === level);
+  };
+  form.addEventListener('change', refresh);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const choice = chosen();
+    if (submit.disabled || !choice.level) return;
+    for (const control of [submit, ...radios]) control.disabled = true; // un deuxième clic n'envoie rien
+    status.className = 'generating';
+    const spinner = document.createElement('span');
+    spinner.className = 'spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    status.replaceChildren(spinner, `${choice.kind === 'course' ? 'Cours' : 'Résumé'} en préparation… Cela peut prendre une minute. Le texte actuel est conservé.`);
+    try {
+      location.assign(generationLink(await changeGeneration(generation, choice.kind, choice.level)));
+    } catch (e) {
+      for (const radio of radios) radio.disabled = false;
+      refresh();
+      status.className = 'error';
+      status.textContent = e instanceof ApiError && e.status === 404 ? "Une des cartes n'existe plus. Rechargez la page." : generationsErrorMessage(e);
+    }
+  });
+  // Retour en arrière : la page gardée en mémoire montrerait encore l'attente
+  addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
+  for (const radio of radios) radio.checked = radio.value === generation.kind || radio.value === level;
+  form.hidden = false;
+}
+
 void mountShell();
 // Connexion, déconnexion ou autre compte : le contenu affiché n'est plus forcément le sien
 onTokenChange(() => { if (!isLeaving()) location.reload(); });
@@ -95,6 +139,7 @@ try {
   $('sources-empty').hidden = generation.sources.length > 0;
   $('sections').replaceChildren(...generation.sections.map(sectionBlock));
   if (generation.kind === 'course') renderSteps(generation.sections);
+  mountChange(generation);
   $('generation').hidden = false;
 } catch (e) {
   $('status').textContent = e instanceof ApiError && e.status === 401

@@ -26,6 +26,21 @@
     <p id="generation-kind" class="kind-label"></p>
     <h1 id="generation-title"></h1>
     <p id="generation-meta" class="muted"></p>
+    <form id="change" class="change-text" aria-label="Changer le texte" hidden>
+      <div class="change-choices">
+        <div class="segmented" role="radiogroup" aria-label="Type de texte">
+          <label><input type="radio" name="kind" value="summary"><span><span data-icon="doc"></span>Résumé</span></label>
+          <label><input type="radio" name="kind" value="course"><span><span data-icon="bolt"></span>Cours</span></label>
+        </div>
+        <div class="segmented" role="radiogroup" aria-label="Niveau">
+          <label><input type="radio" name="level" value="beginner"><span>Débutant</span></label>
+          <label><input type="radio" name="level" value="experienced"><span>Expérimenté</span></label>
+          <label><input type="radio" name="level" value="expert"><span>Expert</span></label>
+        </div>
+        <button id="change-submit" type="submit" class="primary" disabled><span data-icon="sparkles"></span>Changer le texte</button>
+      </div>
+      <p id="change-status" role="status"></p>
+    </form>
     <ol id="course-steps" class="course-steps" aria-label="Étapes du cours" hidden></ol>
     <section id="sources-block">
       <h2>Sources</h2>

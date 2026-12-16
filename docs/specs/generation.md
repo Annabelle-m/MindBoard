@@ -61,6 +61,8 @@ La génération est conservée ; la carte disparaît de ses sources (choix du bi
 - **CA-29** Le titre enregistré d'un cours ou d'un résumé avec un niveau se termine par « (niveau débutant) », « (niveau expérimenté) » ou « (niveau expert) », sans dépasser 300 caractères.
 - **CA-30** (extension) « Cours » et « Résumé » demandent d'abord le niveau, partout où ils sont proposés ; le dernier choix est mis en avant, et fermer la fenêtre n'envoie rien.
 - **CA-31** (extension) La lecture d'un cours montre ses étapes (Comprendre, Appliquer, S'exercer) ; les corrigés sont repliés, pour chercher d'abord.
+- **CA-32** (extension) La lecture permet de changer le texte : résumé ou cours, et niveau. Le type et le niveau actuels sont cochés (aucun niveau pour un ancien texte, qui n'en a pas). « Changer le texte » reste désactivé tant que le choix est celui affiché, ou sans niveau. Il génère la version demandée à partir des **mêmes cartes, dans le même ordre**, puis l'affiche ; le texte d'origine est conservé.
+- **CA-33** (extension) Si cette version existe déjà (mêmes cartes dans le même ordre, même type, même niveau), la plus récente est ouverte sans appeler l'IA. Les cartes sources toutes supprimées : le changement n'est pas proposé.
 - **CA-10** `GET /generations?card_id=` ne renvoie que les générations de l'utilisateur qui citent cette carte, les plus récentes d'abord.
 - **CA-11** `GET /generations/:id` renvoie sources et sections triées ; génération d'un autre utilisateur → 404.
 - **CA-12** Supprimer une génération → 204 ; ses sources et sections disparaissent ; les cartes restent.

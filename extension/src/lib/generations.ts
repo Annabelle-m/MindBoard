@@ -1,7 +1,7 @@
 // Lecture des résumés et cours (B-09) et génération à partir de plusieurs cartes du whiteboard (B-10).
 // Routes : GET /generations?card_id=, GET /generations/:id, POST /generations (docs/api.md).
 import { api, ApiError } from './api';
-import type { Level } from './level';
+import { levelOf, type Level } from './level';
 import { generateErrorMessage, type GenerationKind } from './generate';
 
 export interface GenerationSummary {
@@ -42,6 +42,20 @@ export async function generateFromCards(kind: GenerationKind, cardIds: number[],
     body: { kind, ...(level && { level }), card_ids: cardIds },
   });
   return generation.id;
+}
+
+/**
+ * Même texte dans un autre type ou à un autre niveau, à partir des mêmes cartes. Renvoie l'identifiant de la version à afficher :
+ * la plus récente si elle existe déjà (CA-33), sinon une nouvelle (CA-32). L'original n'est jamais modifié.
+ */
+export async function changeGeneration(original: Generation, kind: GenerationKind, level: Level): Promise<number> {
+  const cardIds = original.sources.map((source) => source.card_id);
+  const candidates = (await listGenerations(cardIds[0]!)).filter((g) => g.kind === kind && levelOf(g.title) === level);
+  for (const { id } of candidates) {
+    const { sources } = await getGeneration(id);
+    if (sources.length === cardIds.length && sources.every((source, i) => source.card_id === cardIds[i])) return id;
+  }
+  return generateFromCards(kind, cardIds, level);
 }
 
 export function generationsErrorMessage(error: unknown): string {

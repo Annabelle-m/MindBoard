@@ -15,6 +15,12 @@ const LEVELS: [Level, string, string][] = [
 ];
 const KEY = 'course-level';
 
+/** Niveau rappelé par l'API à la fin du titre (CA-29), ou null pour un texte sans niveau. */
+export function levelOf(title: string): Level | null {
+  const name = /\(niveau ([^()]+)\)$/.exec(title)?.[1];
+  return LEVELS.find(([, label]) => label.toLowerCase() === name)?.[0] ?? null;
+}
+
 /** Demande le niveau. Renvoie null si la fenêtre est fermée sans choisir : rien ne doit alors être envoyé. */
 export function askLevel(kind: GenerationKind): Promise<Level | null> {
   return new Promise((resolve) => {

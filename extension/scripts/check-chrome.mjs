@@ -497,6 +497,29 @@ try {
   check('B-09 whiteboard : le lien ouvre le cours dans un onglet', (await courseView.textContent('#generation-kind')) === 'Cours');
   await shot(wbGen, 'whiteboard-generations', { width: 1100, height: 650 });
 
+  // Changer le texte : le résumé débutant existe déjà (genId), le résumé expert non.
+  const picked = () => courseView.$$eval('#change input:checked', (els) => els.map((el) => el.value).join());
+  const pick = (value) => courseView.check(`#change input[value=${value}]`);
+  const viewId = () => Number(new URL(courseView.url()).searchParams.get('id'));
+  const ready = () => courseView.waitForSelector('#change:not([hidden])', { timeout: 10_000 });
+  const atFirst = (await picked()) === 'course,expert' && (await courseView.isDisabled('#change-submit'));
+  await pick('summary');
+  await pick('beginner');
+  await courseView.click('#change-submit');
+  await courseView.waitForURL(`**/generation.html?id=${genId}`, { timeout: 10_000 });
+  await ready();
+  check('génération CA-33 changer le texte : la version déjà écrite est rouverte, sans nouvelle génération', atFirst && (await picked()) === 'summary,beginner'
+    && (await apiCall(popup, 'GET', `/generations?card_id=${genCard.id}`)).body.generations.length === 2);
+  await pick('expert');
+  await courseView.click('#change-submit');
+  const changeWaiting = (await courseView.isDisabled('#change-submit')) && (await courseView.isVisible('#change .spinner')) && (await courseView.isVisible('#sections'));
+  await courseView.waitForURL((url) => ![genId, courseId].includes(Number(url.searchParams.get('id'))), { timeout: 120_000 });
+  await ready();
+  const changed = (await apiCall(popup, 'GET', `/generations/${viewId()}`)).body.generation;
+  check('génération CA-32 changer le texte : nouvelle version sur les mêmes cartes, attente affichée, originaux conservés',
+    changeWaiting && changed.kind === 'summary' && changed.title.endsWith('(niveau expert)') && changed.sources.map((x) => x.card_id).join() === String(genCard.id)
+    && (await picked()) === 'summary,expert' && (await apiCall(popup, 'GET', `/generations/${courseId}`)).status === 200);
+
   // 503 : page dont le contenu fait échouer le faux LLM.
   const downTab = await context.newPage();
   await downTab.goto('http://localhost:8081/llm-indisponible');
