@@ -8,6 +8,8 @@ import { XMLParser } from 'fast-xml-parser';
 import { ApiError } from './errors.ts';
 
 const TIMEOUT_MS = 8_000;
+/** Vérification qu'un lien existe encore. */
+const CHECK_MS = 5_000;
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
 /** Éléments gardés par flux : les plus récents. */
@@ -129,6 +131,33 @@ function get(url: URL, lookup: net.LookupFunction, signal: AbortSignal): Promise
       reject(error.code === 'ADDRESS_NOT_ALLOWED' ? addressNotAllowed() : error instanceof ApiError ? error : feedUnavailable()));
     request.end();
   });
+}
+
+/** Vrai si la page n'existe plus (404, 410) ou si son site a disparu. Un refus ou une lenteur ne prouvent rien : faux. */
+export async function linkIsGone(input: string, { isAllowed = isPublicAddress }: FeedOptions = {}): Promise<boolean> {
+  const signal = AbortSignal.timeout(CHECK_MS);
+  let url = new URL(input);
+  try {
+    for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+      const host = url.hostname.replace(/^\[|\]$/g, '');
+      if (!['http:', 'https:'].includes(url.protocol) || (net.isIP(host) && !isAllowed(host))) return true;
+      const { status, location } = await new Promise<{ status: number; location?: string }>((resolve, reject) => {
+        const request = (url.protocol === 'https:' ? https : http).request(url, {
+          lookup: checkedLookup(isAllowed), signal, headers: { Accept: 'text/html', 'User-Agent': 'MindBoard/0.1' },
+        }, (response) => {
+          resolve({ status: response.statusCode ?? 0, location: response.headers.location });
+          response.destroy(); // le contenu ne sert pas
+        });
+        request.on('error', reject);
+        request.end();
+      });
+      if (status < 300 || status >= 400 || !location || !URL.canParse(location, url.href)) return status === 404 || status === 410;
+      url = new URL(location, url);
+    }
+    return false;
+  } catch (error) {
+    return ['ENOTFOUND', 'ADDRESS_NOT_ALLOWED'].includes((error as { code?: string }).code ?? '');
+  }
 }
 
 /** UTF-8, sauf si la déclaration XML annonce un autre encodage connu. */

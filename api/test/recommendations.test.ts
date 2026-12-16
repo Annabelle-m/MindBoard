@@ -12,7 +12,7 @@ const { database, jwtSecret, llmEncryptionKey } = testConfig();
 const pool = createPool(database);
 const llm = await startFakeLlm();
 const search = await startFakeSearch();
-const app = buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders: [llm.provider('gemini')], search: search.config });
+const app = buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders: [llm.provider('gemini')], search: search.config, linkIsGone: async (url) => url.endsWith('/disparu') });
 let ana: Session;
 let tom: Session;
 
@@ -24,6 +24,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   llm.reset();
   search.reset();
+  Object.assign(WORDS, { essentials: [], sources: [] });
   await pool.query('DELETE FROM preferences'); // et leurs recommandations, en cascade
   await pool.query('DELETE FROM cards');
 });
@@ -38,13 +39,14 @@ afterAll(async () => {
 const like = async (user: Session, name: string, frequency = 'weekly'): Promise<number> =>
   (await user.request('POST', '/preferences', { name, frequency })).json().preference.id;
 /** Réponses de l'IA : les mots de recherche, puis les choix. Un choix est un numéro de la liste, ou le titre d'un lien. */
-const answers = (...choices: { candidate: number | string; reason: string }[]) => {
+const WORDS = { fr: 'mots', en: 'words', tag: 'sql', essentials: [] as unknown[], sources: [] as string[] };
+const answers = (...choices: { candidate: number | string; reason: string; score?: number }[]) => {
   let call = 0;
   llm.replies.gemini = async () => {
-    if (call++ % 2 === 0) return { text: JSON.stringify({ fr: 'mots', en: 'words', tag: 'sql' }) };
+    if (call++ % 2 === 0) return { text: JSON.stringify(WORDS) };
     const list = prompt(llm.requests.length - 1);
     const numberOf = (title: string) => Number(new RegExp(`^(\\d+)\\. .* ${title}$`, 'm').exec(list)?.[1]);
-    return { text: JSON.stringify({ choices: choices.map(({ candidate, reason }) => ({ candidate: typeof candidate === 'string' ? numberOf(candidate) : candidate, reason })) }) };
+    return { text: JSON.stringify({ choices: choices.map(({ candidate, ...rest }) => ({ candidate: typeof candidate === 'string' ? numberOf(candidate) : candidate, ...rest })) }) };
   };
 };
 const refresh = (user: Session) => user.request('POST', '/recommendations/refresh');
@@ -77,18 +79,60 @@ describe('renouvellement', () => {
     expect((await rows()).map((r) => r.url)).toEqual([A, B, 'https://exemple.fr/c']);
   });
 
-  it('CA-7 : l’IA oublie la vidéo → la première trouvée prend la dernière place', async () => {
+  it('CA-7, CA-20 : la vidéo classée plus bas prend la dernière place, avec sa raison', async () => {
     await like(ana, 'SQL');
     search.links(A, B, 'https://exemple.fr/c', VIDEO);
-    answers(...[1, 2, 3].map((n) => ({ candidate: `Titre ${n}`, reason: 'Utile.' })));
+    answers(...[1, 2, 3, 4].map((n) => ({ candidate: `Titre ${n}`, reason: `Raison ${n}.` })));
     await refresh(ana);
-    expect((await rows()).map((r) => [r.url, r.reason])).toEqual([[A, 'Utile.'], [B, 'Utile.'], [VIDEO, 'Une vidéo trouvée pour « SQL ».']]);
+    expect((await rows()).map((r) => [r.url, r.reason])).toEqual([[A, 'Raison 1.'], [B, 'Raison 2.'], [VIDEO, 'Raison 4.']]);
   });
 
-  it('CA-7 : l’IA ne choisit que des vidéos → un article les complète', async () => {
+  it('CA-7, CA-20 : un lien non classé, ou classé après le dixième, n’est jamais ajouté pour compléter', async () => {
+    await like(ana, 'SQL');
+    search.links(A, VIDEO);
+    answers({ candidate: 'Titre 1', reason: 'Utile.' });
+    await refresh(ana);
+    expect((await rows()).map((r) => r.url)).toEqual([A]);
+
+    await pool.query('UPDATE preferences SET refreshed_at = NULL');
+    // Dix textes classés avant la vidéo
+    const found = (n: number) => ({ url: `https://exemple.fr/${n}`, title: `Texte ${n}` });
+    search.replies.hackernews = { hits: [1, 2, 3, 4].map(found) };
+    search.replies.journalduhacker = [5, 6, 7, 8].map(found);
+    WORDS.essentials = [9, 10].map((n) => ({ fr: `Texte ${n}`, en: `Text ${n}` }));
+    search.replies.wikipedia = { query: { pages: [9, 10].map((n) => ({ title: `Texte ${n}` })) } };
+    answers(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ candidate: `Texte ${n}`, reason: 'Utile.' })), { candidate: 'Titre 2', reason: 'Trop bas.' });
+    await refresh(ana);
+    expect((await rows()).slice(1).map((r) => r.url)).toEqual([1, 2, 3].map((n) => found(n).url));
+  });
+
+  it('CA-19 : cherche chaque incontournable nommé par l’expert, et lui rappelle les pages déjà proposées', async () => {
+    const id = await like(ana, 'jazz');
+    await pool.query("INSERT INTO recommendations (user_id, preference_id, url, title, kind, reason, status) VALUES ($1, $2, $3, 'Déjà vue', 'article', 'r', 'dismissed')", [ana.id, id, B]);
+    search.links(A);
+    search.replies.hackernews = { hits: [{ url: A, title: 'Un disque', points: 412 }] };
+    search.replies.peertube = { data: [{ url: VIDEO, name: 'Un concert', views: 90 }] };
+    WORDS.essentials = [{ fr: 'Bebop', en: 'bebop jazz' }, { fr: '' }, 'illisible', ...[2, 3, 4, 5, 6].map((n) => ({ fr: `fr${n}`, en: `en${n}` }))];
+    try {
+      answers({ candidate: 'Un disque', reason: 'À savoir.' });
+      await refresh(ana);
+    } finally {
+      WORDS.essentials = [];
+    }
+    const asked = (engine: string, name: string) => search.requests.filter((r) => r.engine === engine).map(({ params }) => params.get(name)).sort();
+    expect(asked('hackernews', 'query')).toEqual(['bebop jazz', 'en2', 'en3', 'en4', 'en5', 'words']);
+    expect(asked('wikipedia', 'titles')).toEqual(['Bebop|fr2|fr3|fr4|fr5']); // une seule demande
+    expect(asked('hal', 'q')).toHaveLength(1);
+    expect(prompt(0)).toContain('1. Déjà vue');
+    expect(prompt(1)).toContain('article · exemple.fr · 412 votes · Un disque');
+    expect(prompt(1)).toContain('video · tube.exemple.fr · 90 vues · Un concert');
+    expect((await rows()).map((r) => r.url)).toEqual([B, A]);
+  });
+
+  it('CA-7 : trois vidéos en tête → l’article classé ensuite remplace la dernière', async () => {
     await like(ana, 'SQL');
     search.links(VIDEO, `${VIDEO}4`, `${VIDEO}5`, A);
-    answers(...[1, 2, 3].map((n) => ({ candidate: `Titre ${n}`, reason: 'Utile.' })));
+    answers(...[1, 2, 3, 4].map((n) => ({ candidate: `Titre ${n}`, reason: 'Utile.' })));
     await refresh(ana);
     expect((await rows()).map((r) => r.url)).toEqual([VIDEO, `${VIDEO}4`, A]);
   });
@@ -96,34 +140,162 @@ describe('renouvellement', () => {
   it('interroge chaque recherche avec ses mots, et lit le type et l’adresse de chaque résultat', async () => {
     await like(ana, 'SQL');
     Object.assign(search.replies, {
-      wikipedia: { query: { search: [{ title: 'Base de données' }] } },
-      hackernews: { hits: [{ url: null, title: 'Ask HN' }, { url: A, title: 'Un article' }] },
+      wikipedia: { query: { pages: [{ title: 'Absente', missing: true }, { title: 'Homonymes', pageprops: { disambiguation: '' } }, { title: 'Base de données' }] } },
+      hackernews: { hits: [{ url: null, title: 'Ask HN' }, { url: B, title: 'Show HN: mon projet' }, { url: A, title: 'Un article' }] },
       journalduhacker: [{ url: 'https://exemple.fr/jdh', title: 'Une astuce' }],
       hal: { response: { docs: [{ uri_s: 'https://shs.hal.science/hal-1', title_s: ['Une étude', 'A study'] }] } },
       peertube: { data: [{ url: VIDEO, name: 'Une vidéo' }] },
     });
+    WORDS.essentials = [{ fr: 'SGBD', en: 'DBMS' }];
     answers({ candidate: 'Une vidéo', reason: 'Utile.' }, { candidate: 'Base de données', reason: 'Utile.' }, { candidate: 'Une étude', reason: 'Utile.' });
     await refresh(ana);
+    WORDS.essentials = [];
     for (const line of ['documentation · fr.wikipedia.org · Base de données', 'article · exemple.fr · Un article', 'article · exemple.fr · Une astuce',
       'article · shs.hal.science · Une étude', 'video · tube.exemple.fr · Une vidéo']) expect(prompt(1)).toContain(line);
-    expect(prompt(1)).not.toContain('Ask HN');
+    for (const line of ['Ask HN', 'Show HN', 'Absente', 'Homonymes']) expect(prompt(1)).not.toContain(line);
     expect((await rows()).map((r) => r.url)).toEqual([VIDEO, 'https://fr.wikipedia.org/wiki/Base_de_donn%C3%A9es', 'https://shs.hal.science/hal-1']);
-    expect(search.requests.map(({ path, params }) => [path, params.get('search') ?? params.get('srsearch') ?? params.get('query') ?? params.get('q')]).sort()).toEqual([
-      ['/hackernews', 'words'], ['/hal', 'title_t:(mots)'], ['/journalduhacker/sql.json', null], ['/peertube', 'mots'], ['/peertube', 'words'], ['/wikipedia', 'mots']]);
+    expect(search.requests.map(({ path, params }) => [path, params.get('search') ?? params.get('titles') ?? params.get('query') ?? params.get('q')]).sort()).toEqual([
+      ['/hackernews', 'DBMS'], ['/hackernews', 'words'], ['/hal', 'title_t:(mots)'], ['/journalduhacker/sql.json', null],
+      ['/peertube', 'DBMS'], ['/peertube', 'SGBD'], ['/peertube', 'mots'], ['/peertube', 'words'], ['/wikipedia', 'SGBD'], ['/wikipediaEn', 'DBMS']]);
+  });
+
+  /** Réponses de Wikipédia et de Wikidata : chaque nom a son article, son site officiel et sa chaîne. */
+  const recognised = (...sources: { name: string; site?: string; channel?: string; rank?: string }[]) => {
+    const claim = (value?: string, rank = 'normal') => (value ? [{ rank, mainsnak: { datavalue: { value } } }] : []);
+    search.replies.wikipediaEn = { query: { pages: sources.map(({ name }, i) => ({ title: name, pageprops: { wikibase_item: `Q${i + 1}` } })) } };
+    search.replies.wikidata = { entities: Object.fromEntries(sources.map(({ site, channel, rank }, i) => [`Q${i + 1}`, { claims: { P856: claim(site, rank), P2397: claim(channel) } }])) };
+    WORDS.sources = sources.map(({ name }) => name);
+  };
+  const CHANNEL = 'UCrDwWp7EBBv4NwvScIpBDOA';
+
+  it('CA-21 : cherche sur le site officiel et la chaîne de chaque source reconnue', async () => {
+    await like(ana, 'IA');
+    search.links('https://www.labo.com/research/idee', 'https://inconnu.com/x');
+    recognised({ name: 'Labo', site: 'https://www.labo.com/', channel: CHANNEL });
+    search.replies.youtube = '<?xml version="1.0"?><feed xmlns:yt="x"><title>Popular videos</title>'
+      + '<entry><yt:videoId>abcdefghij1</yt:videoId><title>L&apos;IA &amp; nous</title></entry><entry><yt:videoId>abcdefghij2</yt:videoId><title>Deux</title></entry></feed>';
+    answers({ candidate: "L'IA & nous", reason: 'À savoir.' }, { candidate: 'Titre 1', reason: 'Aussi.' });
+    const { recommendations } = (await refresh(ana)).json();
+    expect(recommendations.map((r: { url: string; kind: string }) => [r.url, r.kind])).toEqual([
+      ['https://www.youtube.com/watch?v=abcdefghij1', 'video'], ['https://www.labo.com/research/idee', 'article']]);
+    expect(prompt(1)).toContain("video · www.youtube.com · Labo, nº 1 de ses vidéos les plus vues · L'IA & nous");
+    expect(prompt(1)).not.toContain('inconnu.com');
+    const asked = (engine: string, name: string) => search.requests.filter((r) => r.engine === engine).map(({ params }) => params.get(name)).sort();
+    expect([asked('wikipediaEn', 'titles'), asked('wikidata', 'ids')]).toEqual([['Labo'], ['Q1']]);
+    expect(asked('youtube', 'playlist_id')).toEqual([CHANNEL.replace('UC', 'UULP')]);
+    expect(asked('hackernews', 'query')).toEqual(['labo.com research', 'labo.com words', 'words']);
+  });
+
+  it.each([
+    ['une plateforme', 'https://www.youtube.com/'], ['une page sur une plateforme', 'https://www.facebook.com/labo'],
+    ['une page sur le site d’un autre', 'https://labo.com/clients/marque'], ['une adresse IP', 'https://127.0.0.1/'],
+    ['un nom local', 'http://localhost/'], ['autre chose qu’une adresse', 'labo.com'],
+  ])('CA-21 : %s n’est pas un site reconnu', async (_, site) => {
+    await like(ana, 'IA');
+    search.links('https://labo.com/a', 'https://www.youtube.com/watch?v=abc', 'https://www.facebook.com/labo/1', 'https://127.0.0.1/a');
+    recognised({ name: 'Labo', site });
+    answers({ candidate: 1, reason: 'Utile.' });
+    expect((await refresh(ana)).json().recommendations).toEqual([]);
+  });
+
+  it('CA-21 : sans article Wikipédia, homonyme ou site retiré → pas une source ; panne → les autres recherches suffisent', async () => {
+    await like(ana, 'IA');
+    const attempt = async () => {
+      await pool.query('UPDATE preferences SET refreshed_at = NULL');
+      search.links('https://labo.com/a', `https://exemple.fr/${search.requests.length}`);
+      answers({ candidate: 1, reason: 'Utile.' });
+      return (await refresh(ana)).json().recommendations.map((r: { url: string }) => new URL(r.url).hostname);
+    };
+    recognised({ name: 'Labo', site: 'https://labo.com/', rank: 'deprecated' });
+    expect(await attempt()).toEqual(['exemple.fr']);
+    for (const page of [{ title: 'Labo', missing: true }, { title: 'Labo', pageprops: { wikibase_item: 'Q1', disambiguation: '' } }]) {
+      recognised({ name: 'Labo', site: 'https://labo.com/' });
+      search.replies.wikipediaEn = { query: { pages: [page] } };
+      expect(await attempt()).toEqual(['exemple.fr']);
+    }
+    delete search.replies.wikidata;
+    expect(await attempt()).toEqual(['exemple.fr']);
+  });
+
+  it('CA-22 : propose les articles cités par Wikipédia sur chaque incontournable, sauf liens morts ou payants', async () => {
+    await like(ana, 'football');
+    search.links();
+    WORDS.essentials = [{ fr: 'Tiki-taka', en: 'Tiki-taka' }];
+    const content = `Texte <ref>{{cite news |title=The end of ''tiki-taka''? |url=https://exemple.fr/fin |work=X}}</ref>
+      {{Cite web|url=https://exemple.fr/mort|title=Mort|url-status=dead}} {{cite web|url=https://exemple.fr/payant|title=Payant|url-access=subscription}}
+      {{cite web|url=https://inconnu.com/x|title=Inconnu}} {{cite web|title=Sans adresse}}`;
+    search.replies.wikipediaEn = { query: { pages: [{ title: 'Tiki-taka', revisions: [{ slots: { main: { content } } }] }] } };
+    search.replies.wikipedia = { query: { pages: [{ title: 'Tiki-taka', revisions: [{ slots: { main: { content: '{{Lien web|langue=fr|titre=Le [[football|jeu]] espagnol|url=https://exemple.fr/jeu}} {{Article|titre=Brisé|lire en ligne=https://exemple.fr/brise|brisé le=2020}}' } } }] }] } };
+    answers({ candidate: "The end of tiki-taka\\?", reason: 'Un débat.' }, { candidate: 'Le jeu espagnol', reason: 'Un style.' });
+    await refresh(ana);
+    expect((await rows()).map((r) => [r.url, r.title, r.kind])).toEqual([['https://exemple.fr/fin', 'The end of tiki-taka?', 'article'], ['https://exemple.fr/jeu', 'Le jeu espagnol', 'article']]);
+    expect(prompt(1)).toContain('cité par Wikipédia, « Tiki-taka »');
+    for (const absent of ['Mort', 'Payant', 'Inconnu', 'Brisé']) expect(prompt(1)).not.toContain(absent);
+    expect(search.requests.filter((r) => r.engine === 'wikipedia')).toHaveLength(1);
+  });
+
+  it('CA-23 : un lien noté sous 7 n’est pas proposé, même s’il n’y en a pas d’autre', async () => {
+    await like(ana, 'SQL');
+    search.links(A, B, VIDEO);
+    answers({ candidate: 'Titre 1', reason: 'Utile.', score: 7 }, { candidate: 'Titre 2', reason: 'Bof.', score: 6 }, { candidate: 'Titre 3', reason: 'Bof.', score: 3 });
+    await refresh(ana);
+    expect((await rows()).map((r) => r.url)).toEqual([A]);
+  });
+
+  it('CA-24 : les liens notés 8 ou plus sont tirés au hasard, devant les autres', async () => {
+    const seen = new Set<string>();
+    for (let n = 0; n < 30 && seen.size < 4; n++) {
+      await pool.query('DELETE FROM preferences');
+      await like(ana, 'SQL');
+      search.links(A, B, 'https://exemple.fr/c', VIDEO);
+      answers(...[7, 8, 9, 10].map((score, i) => ({ candidate: `Titre ${i + 1}`, reason: 'Utile.', score })));
+      await refresh(ana);
+      const urls = (await rows()).map((r) => r.url);
+      expect(urls).toHaveLength(3);
+      expect(urls).not.toContain(A);
+      seen.add(urls.join(' '));
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it.each([[5, false], [4, true]])('CA-23 : %i vidéos de chaînes reconnues → vidéos PeerTube soumises : %s', async (count, submitted) => {
+    await like(ana, 'IA');
+    search.links(A, VIDEO);
+    recognised({ name: 'Labo', channel: CHANNEL });
+    search.replies.youtube = `<?xml version="1.0"?><feed xmlns:yt="x">${Array.from({ length: count }, (_, i) => `<entry><yt:videoId>abcdefghij${i}</yt:videoId><title>Officielle ${i}</title></entry>`).join('')}</feed>`;
+    answers({ candidate: 1, reason: 'Utile.' });
+    await refresh(ana);
+    expect(prompt(1).includes(VIDEO.split('/')[2]!)).toBe(submitted);
+  });
+
+  it('CA-22 : un lien choisi qui n’existe plus est remplacé par le suivant du classement', async () => {
+    await like(ana, 'SQL');
+    search.links('https://exemple.fr/disparu', A, B, 'https://exemple.fr/c');
+    answers(...[1, 2, 3, 4].map((n) => ({ candidate: `Titre ${n}`, reason: 'Utile.' })));
+    await refresh(ana);
+    expect((await rows()).map((r) => r.url)).toEqual([A, B, 'https://exemple.fr/c']);
+  });
+
+  it('CA-21 : un PDF n’est jamais proposé', async () => {
+    await like(ana, 'SQL');
+    search.links('https://exemple.fr/these.pdf', 'https://exemple.fr/pdf/1706.03762', A);
+    answers(...[1, 2, 3].map((candidate) => ({ candidate, reason: 'Utile.' })));
+    await refresh(ana);
+    expect((await rows()).map((r) => r.url)).toEqual([A]);
   });
 
   it('CA-17 : seuls les sites vérifiés, en https, sont proposés', async () => {
     await like(ana, 'SQL');
     search.links('https://blog-inconnu.com/x', 'http://exemple.fr/sans-https', 'https://faux-exemple.fr/x', 'https://exemple.fr.pirate.com/x',
-      'https://www.youtube.com/watch?v=abc', 'https://dev.to/x/y', 'https://blog.exemple.fr/ok', 'https://tube.inconnue.org/videos/watch/1');
+      'https://www.youtube.com/watch?v=abc', 'https://dev.to/x/y', 'https://hub.docker.com/r/x/y', 'https://blog.exemple.fr/ok', 'https://tube.inconnue.org/videos/watch/1');
     answers(...[1, 2, 3].map((candidate) => ({ candidate, reason: 'Utile.' })));
     await refresh(ana);
     expect((await rows()).map((r) => r.url)).toEqual(['https://blog.exemple.fr/ok']);
   });
 
-  it('CA-17 : une proposition dont le site n’est plus vérifié n’est pas affichée', async () => {
+  it('CA-17 : une proposition dont le site a été interdit depuis n’est plus affichée', async () => {
     const id = await like(ana, 'SQL');
-    await pool.query("INSERT INTO recommendations (user_id, preference_id, url, title, kind, reason) VALUES ($1, $2, 'https://blog-inconnu.com/x', 't', 'article', 'r'), ($1, $2, $3, 't', 'article', 'r')", [ana.id, id, A]);
+    await pool.query("INSERT INTO recommendations (user_id, preference_id, url, title, kind, reason) VALUES ($1, $2, 'https://fr.linkedin.com/x', 't', 'article', 'r'), ($1, $2, $3, 't', 'article', 'r')", [ana.id, id, A]);
     expect((await ana.request('GET', '/recommendations')).json().recommendations.map((r: { url: string }) => r.url)).toEqual([A]);
   });
 

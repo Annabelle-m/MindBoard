@@ -1,5 +1,7 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { findFeedLinks, isPublicAddress, parseFeed } from '../src/feeds.ts';
+import { findFeedLinks, isPublicAddress, parseFeed, linkIsGone } from '../src/feeds.ts';
 
 // Spec : docs/specs/favoris.md, CA-6 et CA-11
 const FEED = 'https://blog.exemple.fr/feed.xml';
@@ -90,5 +92,31 @@ describe('CA-6 : adresses publiques', () => {
       expect([ip, isPublicAddress(ip)]).toEqual([ip, false]);
     }
     for (const ip of ['8.8.8.8', '151.101.1.1', '2606:4700::1111']) expect([ip, isPublicAddress(ip)]).toEqual([ip, true]);
+  });
+});
+
+describe('lien disparu (recommandations CA-22)', () => {
+  const isAllowed = () => true;
+  const serve = async (status: number, location?: string) => {
+    const server = createServer((req, res) => {
+      res.writeHead(req.url === '/fin' ? 404 : status, location ? { Location: location } : {});
+      res.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, close: () => server.close() };
+  };
+
+  it.each([[200, undefined, false], [404, undefined, true], [410, undefined, true], [403, undefined, false], [500, undefined, false], [301, '/fin', true], [302, '/', false]])(
+    'réponse %i vers %s → %s', async (status, location, gone) => {
+      const site = await serve(status, location);
+      expect(await linkIsGone(site.url, { isAllowed })).toBe(gone);
+      site.close();
+    });
+
+  it('n’appelle jamais une adresse privée, même après une redirection', async () => {
+    const site = await serve(200);
+    expect(await linkIsGone(site.url)).toBe(true);
+    expect(await linkIsGone('http://localhost:1/')).toBe(true);
+    site.close();
   });
 });
