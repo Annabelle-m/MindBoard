@@ -4,6 +4,7 @@ import { jwtVerify, SignJWT } from 'jose';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { isViolation } from './db.ts';
+import { hashRecoveryCode, newRecoveryCode } from './recovery-code.ts';
 import { ApiError } from './errors.ts';
 import { parse, text } from './validation.ts';
 
@@ -18,8 +19,10 @@ export interface User {
   email: string;
   created_at: Date;
   is_admin: boolean;
+  /** Le compte a un code de récupération. Le code et son hash ne sont jamais renvoyés. */
+  has_recovery_code: boolean;
 }
-export const USER_COLUMNS = 'id, first_name, last_name, email, created_at, is_admin';
+export const USER_COLUMNS = 'id, first_name, last_name, email, created_at, is_admin, recovery_code_hash IS NOT NULL AS has_recovery_code';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -52,13 +55,15 @@ export function authRoutes(app: FastifyInstance, { pool, jwtSecret }: AuthOption
   app.post('/auth/register', async (request, reply) => {
     const body = parse(registerBody, request.body);
     const passwordHash = await argon2.hash(body.password); // argon2id, sel aléatoire inclus
+    // Code de récupération (mot de passe oublié) : renvoyé cette fois seulement, seul son hash est conservé
+    const recoveryCode = newRecoveryCode();
     try {
       const { rows } = await pool.query<User>(
-        `INSERT INTO users (first_name, last_name, email, password_hash)
-         VALUES ($1, $2, $3, $4) RETURNING ${USER_COLUMNS}`,
-        [body.first_name, body.last_name, body.email, passwordHash],
+        `INSERT INTO users (first_name, last_name, email, password_hash, recovery_code_hash)
+         VALUES ($1, $2, $3, $4, $5) RETURNING ${USER_COLUMNS}`,
+        [body.first_name, body.last_name, body.email, passwordHash, await hashRecoveryCode(recoveryCode)],
       );
-      return reply.status(201).send({ user: rows[0] });
+      return reply.status(201).send({ user: rows[0], recovery_code: recoveryCode });
     } catch (error) {
       // L'unicité est garantie par PostgreSQL, y compris pour deux inscriptions simultanées
       if (isViolation(error, 'users_email_key')) {

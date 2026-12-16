@@ -465,9 +465,14 @@ body.popup { width: 370px; min-height: 0; padding: 1rem 1.1rem; background-color
 .popup #status:not(:empty) { margin-bottom: 0.85rem; }
 /* Information, pas erreur : la page ne peut pas être lue, la consigne suit. */
 .popup #status.muted:not(:empty) { margin: 0; padding: 0; border: none; background: none; color: var(--text); font-weight: 600; }
+.follow { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.6rem; }
+.follow button { flex: none; }
+.follow button.done { background: var(--success-pale); color: var(--success); border-color: transparent; opacity: 1; }
+.follow p, .follow p[role="status"]:not(:empty) { margin: 0; padding: 0; border: none; background: none; font-size: 0.88rem; line-height: 1.35; }
+.follow p.error { color: var(--error); }
 #unsupported-help { margin-top: 0.4rem; font-size: 0.93rem; color: var(--muted); }
 #popup-footer { margin-top: 0.75rem; padding-top: 0.4rem; border-top: 1px solid var(--border); }
-.popup-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+.popup-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; }
 .popup-nav button { flex-direction: column; gap: 0.25rem; padding: 0.55rem 0.2rem; border: none; background: none; font-size: 0.85rem; font-weight: 500; }
 .popup-nav button:hover { background: var(--accent-soft); color: var(--accent-text); }
 .popup-account { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.1rem; font-size: 0.82rem; }
@@ -576,6 +581,26 @@ body.popup { width: 370px; min-height: 0; padding: 1rem 1.1rem; background-color
 /* Recommandations de l'accueil, et centres d'intérêt du profil. */
 .reco-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .reco-list:empty { display: none; }
+/* Mes Favoris (A-10) */
+.feed-list { margin-top: 1rem; }
+.follow-form { display: grid; gap: 0.5rem; margin-bottom: 1rem; }
+.follow-form p { margin: 0; }
+.follow-fields { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.follow-fields input { flex: 1; min-width: 16rem; }
+#feed-loading, #feed-failed, #feed-empty { margin-top: 1rem; }
+.saved-mark { display: inline-flex; align-items: center; justify-content: center; width: 38px; min-height: 40px; border-radius: var(--radius-control); background: var(--success-pale); color: var(--success); }
+.saved-mark svg { width: 1.1rem; height: 1.1rem; }
+.subscriptions-panel { margin-bottom: 1.25rem; }
+.subscriptions-panel h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+.subscription-list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.subscription-list li { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.4rem; border-top: 1px solid var(--border); }
+.subscription-list li:first-child { border-top: none; }
+.subscription-list li > svg { flex: none; width: 1.2rem; height: 1.2rem; color: var(--accent-text); }
+.subscription-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.subscription-title { color: var(--text); font-weight: 650; overflow-wrap: anywhere; text-decoration: none; }
+a.subscription-title:hover { text-decoration: underline; }
+.subscription-text .muted { font-size: 0.87rem; }
+.subscription-list .icon-button.danger:hover { background: var(--error-pale); color: var(--error); }
 .reco { --category: var(--accent); display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; }
 .reco-cover { position: relative; overflow: hidden; border-radius: 17px 17px 0 0; } /* la carte ne coupe pas la liste des catégories, qui en dépasse */
 .reco-cover .thumbnail { width: 100%; height: 120px; border-radius: 0; font-size: 1.9rem; }
@@ -927,3 +952,13 @@ button.icon .icon { width: 18px; height: 18px; }
 .theme-switch input::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 30%); transition: transform 0.2s; }
 .theme-switch input:checked { background: var(--accent); }
 .theme-switch input:checked::after { transform: translateX(24px); }
+
+/* Mot de passe oublié (A-11) : code de récupération */
+.forgot-link { margin: 0.25rem 0 0; text-align: right; font-size: 0.9rem; }
+.recovery-code {
+  margin: 0.75rem 0; padding: 0.75rem; border: 1px dashed currentColor; border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.15rem; letter-spacing: 0.08em;
+  text-align: center; user-select: all; overflow-wrap: anywhere;
+}
+.recovery-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.05em; }
+.recovery-panel .pair, .recovery-actions .pair { display: flex; flex-direction: column; align-items: stretch; }

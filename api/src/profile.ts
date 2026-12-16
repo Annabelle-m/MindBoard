@@ -74,7 +74,7 @@ export function profileRoutes(app: FastifyInstance, { pool }: ProfileOptions) {
 }
 
 /** Un jeton volé ne suffit pas pour prendre ou détruire un compte : le mot de passe est redemandé. */
-async function requirePassword(pool: Pool, userId: number, password: string) {
+export async function requirePassword(pool: Pool, userId: number, password: string) {
   const { rows } = await pool.query<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = $1', [userId]);
   if (!rows[0] || !(await argon2.verify(rows[0].password_hash, password))) {
     throw new ApiError(403, 'WRONG_PASSWORD', 'Mot de passe actuel incorrect.');

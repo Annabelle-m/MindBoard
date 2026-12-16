@@ -41,7 +41,7 @@ interface ExerciseOptions {
   llmProviders: LlmProvider[];
 }
 
-/** Exercices d'un cours et leur correction (A-12), à déclarer dans le bloc protégé. */
+/** Exercices d'un cours et leur correction (A-13), à déclarer dans le bloc protégé. */
 export function exerciseRoutes(app: FastifyInstance, { pool, encryptionKey, llmProviders }: ExerciseOptions) {
   app.get('/generations/:id/exercises', async (request) => {
     const { id } = parse(idParams, request.params);

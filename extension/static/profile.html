@@ -60,6 +60,14 @@
               <button id="password-open" type="button">Modifier</button>
             </div>
           </div>
+          <div id="recovery-summary" class="stack">
+            <label for="recovery-state">Code de récupération</label>
+            <div class="row">
+              <input id="recovery-state" readonly aria-describedby="recovery-hint">
+              <button id="recovery-open" type="button">Nouveau code</button>
+            </div>
+            <p id="recovery-hint" class="muted hint">Il permet de choisir un nouveau mot de passe en cas d'oubli, depuis l'écran de connexion.</p>
+          </div>
           <div class="pair">
             <button id="profile-save" type="submit" form="profile-form" class="primary">Enregistrer</button>
             <button id="profile-cancel" type="button" form="profile-form">Annuler</button>
@@ -90,6 +98,20 @@
           <button id="password-cancel" type="button">Annuler</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="recovery-dialog" aria-labelledby="recovery-title">
+      <form id="recovery-form" class="stack" autocomplete="off">
+        <h2 id="recovery-title">Nouveau code de récupération</h2>
+        <p class="muted">L'ancien code ne fonctionnera plus. Le nouveau ne sera affiché qu'une fois.</p>
+        <label for="recovery-password">Votre mot de passe, pour confirmer que c'est bien vous</label>
+        <input id="recovery-password" type="password" required maxlength="128" autocomplete="current-password">
+        <p id="recovery-status" role="status"></p>
+        <div class="pair dialog-actions">
+          <button type="submit" class="primary">Générer</button>
+          <button id="recovery-cancel" type="button">Annuler</button>
+        </div>
+      </form>
+      <section id="recovery-panel" class="stack recovery-panel" hidden></section>
     </dialog>
     <dialog id="delete-dialog" aria-labelledby="delete-title">
       <form id="delete-form" class="stack" autocomplete="off">

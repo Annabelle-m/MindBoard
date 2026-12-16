@@ -1,6 +1,6 @@
 // Popup : formulaires de connexion et d'inscription sans jeton (B-02) ;
 // avec jeton, enregistrement de la page courante (B-04), « Résumer » et « Cours » (B-08).
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { authErrorMessage, logout, type User } from '../lib/auth';
 import { mountAuthForms } from '../lib/auth-forms';
 import { UnsupportedPageError, type Extracted, type Kind } from '../lib/page-support';
@@ -14,6 +14,8 @@ import { KIND_ICONS } from '../lib/article-row';
 import { mountPasswordToggles } from '../lib/password-field';
 import { libraryLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
 import { getToken, onTokenChange } from '../lib/storage';
+import { listSubscriptions, subscribe, subscriptionErrorMessage, type DetectedFeed } from '../lib/feeds';
+import { link } from '../lib/dom';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 mountPasswordToggles();
@@ -108,6 +110,7 @@ for (const element of [helpToggle, help]) {
 async function loadPage(): Promise<void> {
   pageForm.hidden = true;
   saveResult.hidden = true;
+  $('follow').hidden = true;
   saveBlock.hidden = false;
   details.hidden = false;
   details.open = false;
@@ -126,7 +129,7 @@ async function loadPage(): Promise<void> {
     for (const c of categories) categorySelect.add(new Option(c.name, String(c.id)));
     saveButton.disabled = false;
     pageForm.hidden = false;
-    await showPendingGeneration(page.url);
+    await Promise.all([showPendingGeneration(page.url), showFollow(tab?.id, page.url)]);
   } catch (e) {
     // Page non prise en charge : rien n'est cassé, on l'annonce comme une information, avec la marche à suivre.
     const unsupported = e instanceof UnsupportedPageError;
@@ -228,11 +231,68 @@ const showForm = mountAuthForms(say, showUser);
 
 $('logout').addEventListener('click', () => void logout());
 
-for (const [button, page] of [['open-home', 'home.html'], ['open-library', 'library.html'], ['open-whiteboard', 'whiteboard.html']]) {
-  $(button).addEventListener('click', async () => {
-    await chrome.tabs.create({ url: chrome.runtime.getURL(page) });
-    window.close();
-  });
+
+// --- Mes Favoris (A-10, favoris CA-12) : s'abonner au flux de la page ---
+const subscribeButton = $<HTMLButtonElement>('subscribe');
+let followUrl: string | null = null;
+
+function followState(state: 'none' | 'ready' | 'busy' | 'done', ...status: (Node | string)[]): void {
+  subscribeButton.disabled = state !== 'ready';
+  subscribeButton.classList.toggle('done', state === 'done');
+  $('subscribe-label').textContent = state === 'done' ? 'Abonné' : state === 'busy' ? 'Abonnement…' : "S'abonner";
+  $('follow-status').className = 'muted';
+  $('follow-status').replaceChildren(...status);
+}
+const favoritesLink = (label = 'Voir Mes Favoris') => {
+  const a = link('#', '', label);
+  a.addEventListener('click', (event) => { event.preventDefault(); void openPage('favorites.html'); });
+  return a;
+};
+
+/** Flux annoncé par la page ; déjà suivi ou non. Une erreur ici ne gêne pas l'enregistrement : le bloc reste caché. */
+async function showFollow(tabId: number | undefined, pageUrl: string): Promise<void> {
+  followUrl = null;
+  if (tabId === undefined) return;
+  try {
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func: () => (globalThis as any).__mindboardFeed() });
+    const feed = injection?.result as DetectedFeed | null;
+    if (!feed) {
+      followState('none', "Cette page n'annonce pas de flux à suivre.");
+    } else {
+      // Sur YouTube sans chaîne trouvée dans la page, l'API relira la page pour la trouver
+      followUrl = feed.url ?? pageUrl;
+      const subscriptions = feed.url ? await listSubscriptions() : [];
+      const known = subscriptions.find((s) => s.feed_url === feed.url);
+      if (known) followState('done', `Vous suivez « ${known.title} ». `, favoritesLink());
+      else followState('ready', feed.youtube ? 'Suivez les nouvelles vidéos de cette chaîne.' : 'Suivez les nouveaux articles de ce site.');
+    }
+    $('follow').hidden = false;
+  } catch {
+    $('follow').hidden = true;
+  }
+}
+
+subscribeButton.addEventListener('click', async () => {
+  if (!followUrl || subscribeButton.disabled) return;
+  followState('busy', 'Lecture du flux…');
+  try {
+    const subscription = await subscribe(followUrl);
+    followState('done', `Les nouveautés de « ${subscription.title} » arrivent dans `, favoritesLink('Mes Favoris'), '.');
+  } catch (e) {
+    const message = subscriptionErrorMessage(e);
+    if (e instanceof ApiError && e.code === 'SUBSCRIPTION_EXISTS') return followState('done', message, ' ', favoritesLink());
+    followState('ready', message);
+    $('follow-status').className = 'error';
+  }
+});
+
+async function openPage(page: string): Promise<void> {
+  await chrome.tabs.create({ url: chrome.runtime.getURL(page) });
+  window.close();
+}
+
+for (const [button, page] of [['open-home', 'home.html'], ['open-library', 'library.html'], ['open-favorites', 'favorites.html'], ['open-whiteboard', 'whiteboard.html']]) {
+  $(button).addEventListener('click', () => void openPage(page));
 }
 for (const link of document.querySelectorAll('.open-options')) {
   link.addEventListener('click', (e) => { e.preventDefault(); void chrome.runtime.openOptionsPage(); });

@@ -1,4 +1,4 @@
-// « S'entraîner » sous un cours (A-12, spec docs/specs/cours.md, CA-15 à CA-18).
+// « S'entraîner » sous un cours (A-13, spec docs/specs/cours.md, CA-15 à CA-18).
 // Énoncés, choix et corrections viennent de l'IA : Markdown assaini, ou texte seul.
 import { $, el } from '../lib/dom';
 import { createExercises, listExercises, submitAnswer, VERDICTS, type Answer, type Attempt, type Exercise } from '../lib/exercises';

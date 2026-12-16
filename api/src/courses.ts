@@ -26,7 +26,7 @@ export async function requireCourse(pool: Pool, userId: number, generationId: nu
   return generation;
 }
 
-/** Progression de lecture et cours récents (A-11), à déclarer dans le bloc protégé. */
+/** Progression de lecture et cours récents (A-12), à déclarer dans le bloc protégé. */
 export function courseRoutes(app: FastifyInstance, { pool }: { pool: Pool }) {
   app.put('/generations/:id/progress', async (request) => {
     const { id } = parse(idParams, request.params);

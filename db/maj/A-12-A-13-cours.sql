@@ -1,16 +1,16 @@
--- A-11 et A-12 : progression des cours et exercices, ajoutés à une base déjà créée sans toucher aux données existantes.
+-- A-12 et A-13 : progression des cours et exercices, ajoutés à une base déjà créée sans toucher aux données existantes.
 -- À exécuter une fois, avec le rôle propriétaire.
--- docker compose exec -T db psql -U mindboard_owner -d mindboard -v ON_ERROR_STOP=1 < db/maj/A-11-A-12-cours.sql
+-- docker compose exec -T db psql -U mindboard_owner -d mindboard -v ON_ERROR_STOP=1 < db/maj/A-12-A-13-cours.sql
 
 BEGIN;
 
 -- ---------------------------------------------------------------------------
--- Suivre un cours (A-11, A-12) : progression de lecture, exercices et réponses
+-- Suivre un cours (A-12, A-13) : progression de lecture, exercices et réponses
 -- ---------------------------------------------------------------------------
 CREATE TABLE course_progress (
   generation_id bigint PRIMARY KEY,
   user_id       bigint NOT NULL,
-  -- Part du cours déjà lue, en pour cent. Ne recule jamais (A-11)
+  -- Part du cours déjà lue, en pour cent. Ne recule jamais (A-12)
   progress      smallint NOT NULL,
   viewed_at     timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT course_progress_generation_fk FOREIGN KEY (generation_id, user_id)

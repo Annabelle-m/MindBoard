@@ -146,6 +146,13 @@ try {
   await popup.fill('#register-email', email.replace('ana', 'Ana'));
   await popup.fill('#register-password', 'au-moins-8');
   await popup.click('#register-form button[type=submit]');
+  // A-11 auth CA-33 : le code de récupération s'affiche, la connexion attend qu'il soit noté
+  await popup.waitForSelector('#recovery-panel:not([hidden])', { timeout: 5000 });
+  const firstCode = await popup.textContent('#recovery-panel .recovery-code');
+  await shot(popup, 'popup-code-recuperation');
+  check('A-11 CA-33 inscription → code affiché, pas encore connecté', /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(firstCode)
+    && !(await popup.isVisible('#main-view')) && !(await popup.isVisible('#login-form')));
+  await popup.click('#recovery-panel button.primary');
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
   check('B-02 CA-9 inscription → connecté', (await popup.textContent('#welcome')) === 'Connecté en tant que Ana Martin');
   await whiteboard.waitForSelector('#board:not([hidden])', { timeout: 5000 }).catch(() => {});
@@ -154,6 +161,33 @@ try {
   await popup.click('#logout');
   await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
   check('B-02 déconnexion → formulaires', !(await popup.isVisible('#main-view')));
+
+  // A-11 auth CA-32, CA-35 : mot de passe oublié, mauvais code puis bon code, et retour au mot de passe d'origine
+  const forgot = async (code, password) => {
+    await popup.click('#show-forgot');
+    await popup.fill('#forgot-email', email);
+    await popup.fill('#forgot-code', code);
+    await popup.fill('#forgot-password', password);
+    await popup.click('#forgot-form button[type=submit]');
+  };
+  await forgot('AAAA-BBBB-CCCC-DDDD', 'nouveau-secret');
+  check('A-11 CA-35 mauvais code → message dédié', await statusIs(popup, 'Email ou code de récupération incorrect'));
+  await shot(popup, 'popup-mot-de-passe-oublie');
+  await popup.click('#forgot-back');
+  await forgot(firstCode.toLowerCase(), 'nouveau-secret');
+  await popup.waitForSelector('#recovery-panel:not([hidden])', { timeout: 5000 });
+  const secondCode = await popup.textContent('#recovery-panel .recovery-code');
+  await popup.click('#recovery-panel button.primary');
+  await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
+  check('A-11 CA-32 bon code → nouveau code, puis connecté', secondCode !== firstCode && await popup.isVisible('#logout'));
+  await popup.click('#logout');
+  await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
+  await forgot(secondCode, 'au-moins-8'); // la suite se connecte avec le mot de passe d'origine
+  await popup.waitForSelector('#recovery-panel:not([hidden])', { timeout: 5000 });
+  await popup.click('#recovery-panel button.primary');
+  await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
+  await popup.click('#logout');
+  await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
 
   // Email déjà pris, avec une autre casse.
   await popup.click('#show-register');
@@ -498,7 +532,7 @@ try {
   check('B-09 whiteboard : le lien ouvre le cours dans un onglet', (await courseView.textContent('#generation-kind')) === 'Cours');
   await shot(wbGen, 'whiteboard-generations', { width: 1100, height: 650 });
 
-  // A-11, A-12 : progression, puis exercices sous le cours.
+  // A-12, A-13 : progression, puis exercices sous le cours.
   const fresh = (await apiCall(popup, 'POST', '/generations', { kind: 'course', level: 'beginner', card_ids: [genCard.id] })).body.generation; // jamais ouvert
   const progressSaved = async () => (await apiCall(popup, 'GET', '/courses/recent')).body.courses.find((c) => c.id === fresh.id)?.progress;
   const neverOpened = await progressSaved();
@@ -516,7 +550,7 @@ try {
   await freshView.reload();
   await freshView.waitForTimeout(900);
   steps.push(await progressSaved());
-  check(`A-11 CA-5 lecture : la progression avance avec les parties lues, sans dépasser 50 % tant qu'aucun exercice n'est fait, et ne recule pas (${steps})`, neverOpened === undefined
+  check(`A-12 CA-5 lecture : la progression avance avec les parties lues, sans dépasser 50 % tant qu'aucun exercice n'est fait, et ne recule pas (${steps})`, neverOpened === undefined
     && steps[0] < 50 && steps[0] <= steps[1] && steps[1] < 50 && steps[2] === 50 && steps[3] === 50);
   await freshView.close();
   await apiCall(popup, 'DELETE', `/generations/${fresh.id}`);
@@ -527,7 +561,7 @@ try {
   await courseView.click('#exercises-create');
   const preparing = (await courseView.isDisabled('#exercises-create')) && (await courseView.isVisible('#exercises-status .spinner'));
   await courseView.waitForSelector('#exercise-list > li', { timeout: 10_000 });
-  check('A-12 CA-16, CA-17 exercices créés à la demande : attente affichée, quatre sortes, HTML de l\'IA retiré', preparing
+  check('A-13 CA-16, CA-17 exercices créés à la demande : attente affichée, quatre sortes, HTML de l\'IA retiré', preparing
     && (await courseView.$$eval('.exercise .tag.kind', (els) => els.map((e) => e.textContent).join())) === 'À choix,Réponse écrite,Code,Code'
     && (await courseView.$$('.exercise img')).length === 0 && (await courseView.isHidden('#exercises-intro')) && !(await courseView.textContent('#exercise-list')).includes('Une structure triée'));
   await exercise(1).locator('.exercise-actions button').click();
@@ -538,7 +572,7 @@ try {
   await exercise(1).locator('input[value="2"]').check();
   const marksCleared = (await exercise(1).locator('.option.good').count()) === 0;
   await exercise(1).locator('.exercise-actions button').click();
-  check('A-12 CA-12 à choix : réponse vide refusée, presque, puis correct ; l\'ancienne correction s\'efface', emptyRefused && almost && marksCleared
+  check('A-13 CA-12 à choix : réponse vide refusée, presque, puis correct ; l\'ancienne correction s\'efface', emptyRefused && almost && marksCleared
     && (await verdictOf(1, 'Correct')) && (await exercise(1).locator('.option.good').count()) === 2 && (await courseView.textContent('#exercises-score')) === '1 / 4 réussis');
   await exercise(2).locator('textarea').fill('LLM indisponible');
   await exercise(2).locator('.exercise-actions button').click();
@@ -546,7 +580,7 @@ try {
   const answerKept = (await exercise(2).locator('textarea').inputValue()) === 'LLM indisponible';
   await exercise(2).locator('textarea').fill('Un index trie.');
   await exercise(2).locator('.exercise-actions button').click();
-  check('A-12 CA-13 écrit : IA indisponible, la réponse reste ; puis corrigée', answerKept && (await verdictOf(2, 'Correct')));
+  check('A-13 CA-13 écrit : IA indisponible, la réponse reste ; puis corrigée', answerKept && (await verdictOf(2, 'Correct')));
   const runs = async (n, code, wanted) => {
     await exercise(n).locator('textarea').fill(code);
     await exercise(n).locator('.run').click();
@@ -558,18 +592,18 @@ try {
   await shot(courseView, 'exercices', { width: 1100, height: 1500 });
   await exercise(3).locator('.exercise-actions button').click();
   const sqlCorrected = (await verdictOf(3, 'Correct')) && (await exercise(3).locator('.correction').textContent()).includes('Résultat reçu : 5 lignes');
-  check('A-12 CA-18 SQL exécuté dans le navigateur, erreur montrée, résultat transmis à la correction', sqlRuns && sqlFails && sqlCorrected);
+  check('A-13 CA-18 SQL exécuté dans le navigateur, erreur montrée, résultat transmis à la correction', sqlRuns && sqlFails && sqlCorrected);
   const jsRuns = await runs(4, 'console.log([1, 2].length + 1)', '3');
   const jsIsolated = await runs(4, "console.log([typeof fetch, typeof chrome, typeof document, typeof self].join())", 'undefined,undefined,undefined,undefined');
   const jsStopped = await runs(4, "console.log('avant'); while (true) {}", 'avant\nArrêté');
   const stillAlive = await runs(4, 'console.log(3)', '3');
-  check('A-12 CA-18 JavaScript : exécuté, sans réseau ni chrome ni page ; boucle infinie arrêtée, la page répond toujours', jsRuns && jsIsolated && jsStopped && stillAlive);
+  check('A-13 CA-18 JavaScript : exécuté, sans réseau ni chrome ni page ; boucle infinie arrêtée, la page répond toujours', jsRuns && jsIsolated && jsStopped && stillAlive);
   // Dans un setTimeout : Playwright lève l'interdiction pour le code qu'il évalue lui-même
   const pageEval = await courseView.evaluate(() => new Promise((done) => setTimeout(() => { try { done((0, eval)('1')); } catch { done('refusé'); } })));
-  check('A-12 CA-19 eval reste interdit dans les pages de l\'extension', pageEval === 'refusé');
+  check('A-13 CA-19 eval reste interdit dans les pages de l\'extension', pageEval === 'refusé');
   await courseView.reload();
   await courseView.waitForSelector('#exercise-list > li', { timeout: 10_000 });
-  check('A-12 CA-15 page rouverte : dernières réponses et corrections retrouvées', (await courseView.$$eval('.verdict', (els) => els.map((e) => e.textContent).join())) === 'Correct,Correct,Correct,'
+  check('A-13 CA-15 page rouverte : dernières réponses et corrections retrouvées', (await courseView.$$eval('.verdict', (els) => els.map((e) => e.textContent).join())) === 'Correct,Correct,Correct,'
     && (await exercise(2).locator('textarea').inputValue()) === 'Un index trie.' && (await exercise(1).locator('input:checked').count()) === 2);
   const recentHome = await open(id, 'home');
   await recentHome.waitForSelector('.course-card', { timeout: 5000 });
@@ -580,8 +614,8 @@ try {
   await verdictOf(4, 'Correct');
   await recentHome.reload();
   await recentHome.waitForSelector('.course-card', { timeout: 5000 });
-  check(`A-11 CA-1 progression : 100 % seulement quand tout est lu et que chaque exercice a une réponse (${threeOfFour} puis ${await shownProgress()})`, threeOfFour === '87 %' && (await shownProgress()) === '100 %');
-  check('A-11 CA-4 accueil : cours récent avec sa progression, à la place des catégories', (await recentHome.$eval('.course-card', (e) => [e.querySelector('.course-progress strong').textContent, e.querySelector('[role=progressbar]').ariaValueNow, e.querySelector('.course-resume').textContent].join())) === '100 %,100,Revoir'
+  check(`A-12 CA-1 progression : 100 % seulement quand tout est lu et que chaque exercice a une réponse (${threeOfFour} puis ${await shownProgress()})`, threeOfFour === '87 %' && (await shownProgress()) === '100 %');
+  check('A-12 CA-4 accueil : cours récent avec sa progression, à la place des catégories', (await recentHome.$eval('.course-card', (e) => [e.querySelector('.course-progress strong').textContent, e.querySelector('[role=progressbar]').ariaValueNow, e.querySelector('.course-resume').textContent].join())) === '100 %,100,Revoir'
     && (await recentHome.getAttribute('.course-title', 'href')) === `generation.html?id=${courseId}` && (await recentHome.$('#favorites')) === null);
   await recentHome.close();
 
@@ -719,7 +753,7 @@ try {
   // B-12 : navigation, accueil et bibliothèque. Compte neuf, pour partir d'un état connu.
   const navLabels = (tab) => tab.$$eval('#app-nav .nav-list .label', (els) => els.map((el) => el.textContent).join('|'));
   const currentPage = (tab) => tab.$eval('#app-nav [aria-current=page] .label', (el) => el.textContent);
-  const NAV = 'Accueil|Bibliothèque|Whiteboard|Paramètres';
+  const NAV = 'Accueil|Bibliothèque|Mes Favoris|Whiteboard|Paramètres';
   check('B-12 CA-1 navigation identique sur le whiteboard, les paramètres et la vue d\'une génération',
     (await navLabels(multi)) === NAV && (await navLabels(options)) === NAV && (await navLabels(multiPage)) === NAV
     && (await currentPage(multi)) === 'Whiteboard' && (await currentPage(options)) === 'Paramètres');
@@ -753,6 +787,8 @@ try {
   await popup.fill('#register-email', `zoe.${Date.now()}@exemple.fr`);
   await popup.fill('#register-password', 'au-moins-8');
   await popup.click('#register-form button[type=submit]');
+  await popup.waitForSelector('#recovery-panel:not([hidden])', { timeout: 5000 });
+  await popup.click('#recovery-panel button.primary');
   const backHome = await options.waitForURL(/\/home\.html$/, { timeout: 5000 }).then(() => true, () => false);
   check('auth CA-24 paramètres → page de connexion, puis accueil une fois connecté', optionsLeft && backHome);
   await options.goto(`chrome-extension://${id}/options.html`); // la suite utilise cet onglet comme page d'options

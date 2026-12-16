@@ -15,6 +15,8 @@ CREATE TABLE users (
   -- L'API enregistre l'email en minuscules : « Ana@x.fr » et « ana@x.fr » sont le même compte
   email         text NOT NULL,
   password_hash text NOT NULL,
+  -- Hash argon2id du code de récupération (mot de passe oublié, A-11). NULL : aucun code généré
+  recovery_code_hash text,
   -- Écrit seulement par le rôle propriétaire (npm run create-admins) : veille_api n'y a aucun droit d'écriture
   is_admin      boolean NOT NULL DEFAULT false,
   -- Langue dans laquelle l'IA écrit ses résumés et ses cours (A-06, CA-34)
@@ -26,7 +28,8 @@ CREATE TABLE users (
   CONSTRAINT users_email_format     CHECK (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' AND char_length(email) <= 254),
   CONSTRAINT users_first_name_len   CHECK (char_length(btrim(first_name)) BETWEEN 1 AND 100),
   CONSTRAINT users_last_name_len    CHECK (char_length(btrim(last_name)) BETWEEN 1 AND 100),
-  CONSTRAINT users_password_hash_nonempty CHECK (password_hash <> '')
+  CONSTRAINT users_password_hash_nonempty CHECK (password_hash <> ''),
+  CONSTRAINT users_recovery_code_hash_nonempty CHECK (recovery_code_hash <> '')
 );
 
 -- ---------------------------------------------------------------------------
@@ -221,12 +224,12 @@ CREATE TABLE trusted_domains (
 );
 
 -- ---------------------------------------------------------------------------
--- Suivre un cours (A-11, A-12) : progression de lecture, exercices et réponses
+-- Suivre un cours (A-12, A-13) : progression de lecture, exercices et réponses
 -- ---------------------------------------------------------------------------
 CREATE TABLE course_progress (
   generation_id bigint PRIMARY KEY,
   user_id       bigint NOT NULL,
-  -- Part du cours déjà lue, en pour cent. Ne recule jamais (A-11)
+  -- Part du cours déjà lue, en pour cent. Ne recule jamais (A-12)
   progress      smallint NOT NULL,
   viewed_at     timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT course_progress_generation_fk FOREIGN KEY (generation_id, user_id)
@@ -294,14 +297,64 @@ CREATE TABLE exercise_attempts (
 CREATE INDEX exercise_attempts_exercise_idx ON exercise_attempts (exercise_id, id DESC);
 
 -- ---------------------------------------------------------------------------
+-- Mes Favoris : abonnements à un flux RSS, Atom ou YouTube (A-10)
+-- ---------------------------------------------------------------------------
+CREATE TABLE subscriptions (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id      bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  feed_url     text NOT NULL,
+  site_url     text,
+  title        text NOT NULL,
+  kind         text NOT NULL,
+  -- Dernière lecture réussie du flux. NULL : jamais
+  refreshed_at timestamptz,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT subscriptions_id_user_key    UNIQUE (id, user_id),
+  -- Un même flux n'est suivi qu'une fois par utilisateur
+  CONSTRAINT subscriptions_user_feed_key  UNIQUE (user_id, feed_url),
+  CONSTRAINT subscriptions_feed_url_format CHECK (feed_url ~ '^https?://[^\s#]+$' AND char_length(feed_url) <= 2048),
+  CONSTRAINT subscriptions_site_url_format CHECK (site_url ~ '^https?://[^\s]+$' AND char_length(site_url) <= 2048),
+  CONSTRAINT subscriptions_title_len      CHECK (char_length(btrim(title)) BETWEEN 1 AND 300),
+  CONSTRAINT subscriptions_kind_check     CHECK (kind IN ('rss', 'youtube'))
+);
+
+-- ---------------------------------------------------------------------------
+-- Derniers articles et vidéos d'un abonnement (A-10)
+-- Ajouts, date de lecture et purge écrits dans une seule transaction, après la lecture des flux
+-- ---------------------------------------------------------------------------
+CREATE TABLE feed_items (
+  id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id         bigint NOT NULL,
+  subscription_id bigint NOT NULL,
+  url             text NOT NULL,
+  title           text NOT NULL,
+  kind            text NOT NULL,
+  published_at    timestamptz NOT NULL DEFAULT now(),
+  -- Supprimé du fil par l'utilisateur : gardé caché, pour qu'un rafraîchissement ne le ramène pas
+  dismissed       boolean NOT NULL DEFAULT false,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  -- Un lien n'apparaît qu'une fois par abonnement, même relu à chaque rafraîchissement
+  CONSTRAINT feed_items_subscription_url_key UNIQUE (subscription_id, url),
+  -- FK composite : l'élément et l'abonnement appartiennent au même utilisateur
+  CONSTRAINT feed_items_subscription_fk FOREIGN KEY (subscription_id, user_id)
+    REFERENCES subscriptions (id, user_id) ON DELETE CASCADE,
+  CONSTRAINT feed_items_url_format CHECK (url ~ '^https?://[^\s#]+$' AND char_length(url) <= 2048),
+  CONSTRAINT feed_items_title_len  CHECK (char_length(btrim(title)) BETWEEN 1 AND 300),
+  CONSTRAINT feed_items_kind_check CHECK (kind IN ('article', 'video'))
+);
+
+-- Le fil se lit par utilisateur, du plus récent au plus ancien
+CREATE INDEX feed_items_user_published_idx ON feed_items (user_id, published_at DESC);
+
+-- ---------------------------------------------------------------------------
 -- Droits de veille_api : le strict nécessaire, table par table
 -- (les suppressions en cascade sont faites par PostgreSQL, sans droit DELETE sur les tables filles)
 -- ---------------------------------------------------------------------------
 -- users : l'API crée, lit, supprime un compte, et n'écrit que ces colonnes
 -- (id et created_at restent figés ; is_admin n'est écrit que par le rôle propriétaire)
 GRANT SELECT, DELETE                 ON users              TO veille_api;
-GRANT INSERT (first_name, last_name, email, password_hash) ON users TO veille_api;
-GRANT UPDATE (first_name, last_name, email, password_hash, language) ON users TO veille_api;
+GRANT INSERT (first_name, last_name, email, password_hash, recovery_code_hash) ON users TO veille_api;
+GRANT UPDATE (first_name, last_name, email, password_hash, recovery_code_hash, language) ON users TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON user_llm_keys      TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON categories         TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cards              TO veille_api;
@@ -319,5 +372,9 @@ GRANT UPDATE (progress, viewed_at)   ON course_progress    TO veille_api;
 GRANT SELECT, INSERT                 ON exercises          TO veille_api;
 GRANT SELECT, INSERT                 ON exercise_options   TO veille_api;
 GRANT SELECT, INSERT                 ON exercise_attempts  TO veille_api;
+GRANT SELECT, INSERT, DELETE         ON subscriptions      TO veille_api;
+GRANT UPDATE (title, site_url, refreshed_at) ON subscriptions TO veille_api;
+GRANT SELECT, INSERT, DELETE         ON feed_items         TO veille_api; -- DELETE : purge au-delà de 30 par source
+GRANT UPDATE (dismissed)             ON feed_items         TO veille_api;
 
 COMMIT;

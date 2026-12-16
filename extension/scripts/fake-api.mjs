@@ -1,4 +1,4 @@
-// Fausse API conforme à docs/api.md pour /health, /auth/*, /me (GET, PATCH, DELETE), /me/llm-key, /cards, /categories, /preferences, /recommendations, POST et GET /generations.
+// Fausse API conforme à docs/api.md pour /health, /auth/* (dont reset-password), /me (GET, PATCH, DELETE), /me/recovery-code, /me/llm-key, /cards, /categories, /preferences, /recommendations, POST et GET /generations.
 // Génération : réponse factice après 800 ms, avec une section piégée (HTML et liens dangereux) ; 503 si le contenu d'une carte source contient « LLM indisponible ».
 // Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
@@ -31,6 +31,10 @@ export function createFakeApi() {
   let nextId = 1; // jamais réutilisé après une suppression, comme dans PostgreSQL
   const blocked = ['linkedin.com', 'facebook.com'];
   const KINDS = ['article', 'documentation', 'video', 'post'];
+  // Code de récupération (A-11) : gardé en clair ici, haché par la vraie API. Comparé sans casse, espaces ni tirets.
+  const plainCode = (code) => String(code ?? '').replace(/[\s-]/g, '').toUpperCase();
+  let codeCounter = 0;
+  const newCode = () => `TEST-CODE-${String(++codeCounter).padStart(4, '0')}-ABCD`;
   const error = (status, code, message, details) => [status, { error: { code, message, ...(details && { details }) } }];
 
   /** Comme la vraie API : sans position, la première place libre, 4 par ligne (cartes CA-16). */
@@ -61,24 +65,42 @@ export function createFakeApi() {
       if (users.some((u) => u.email === email)) return error(409, 'EMAIL_TAKEN', 'Un compte existe déjà avec cet email.');
       const user = {
         id: users.length + 1, first_name: body.first_name.trim(), last_name: body.last_name.trim(), email,
-        created_at: new Date().toISOString(),
+        created_at: new Date().toISOString(), has_recovery_code: true,
       };
-      users.push({ ...user, password: body.password });
-      return [201, { user }];
+      const recovery_code = newCode();
+      users.push({ ...user, password: body.password, recovery_code });
+      return [201, { user, recovery_code }];
+    }
+
+    if (method === 'POST' && path === '/auth/reset-password') {
+      if (typeof body?.new_password !== 'string' || body.new_password.length < 8 || body.new_password.length > 128)
+        return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'new_password', issue: 'too_small' }]);
+      const found = users.find((u) => u.email === String(body?.email ?? '').toLowerCase());
+      if (!found?.recovery_code || plainCode(found.recovery_code) !== plainCode(body?.recovery_code))
+        return error(401, 'INVALID_RECOVERY_CODE', 'Email ou code de récupération incorrect.');
+      found.password = body.new_password;
+      found.recovery_code = newCode();
+      return [200, { recovery_code: found.recovery_code }];
     }
 
     if (method === 'POST' && path === '/auth/login') {
       const found = users.find((u) => u.email === String(body?.email ?? '').toLowerCase() && u.password === body?.password);
       if (!found) return error(401, 'UNAUTHORIZED', 'Identifiants incorrects.');
-      const { password, ...user } = found;
+      const { password, recovery_code, ...user } = found;
       return [200, { token: `factice-${user.id}`, expires_at: new Date(Date.now() + 2 * 3600_000).toISOString(), user }];
     }
 
     const id = Number(/^Bearer factice-(\d+)$/.exec(headers.authorization ?? '')?.[1]);
     const current = users.find((u) => u.id === id);
     if (!current) return error(401, 'UNAUTHORIZED', 'Jeton absent, invalide ou expiré.');
+    if (method === 'POST' && path === '/me/recovery-code') {
+      if (body?.password !== current.password) return error(403, 'WRONG_PASSWORD', 'Mot de passe actuel incorrect.');
+      current.recovery_code = newCode();
+      current.has_recovery_code = true;
+      return [201, { recovery_code: current.recovery_code }];
+    }
     if (method === 'GET' && path === '/me') {
-      const { password, ...user } = current;
+      const { password, recovery_code, ...user } = current;
       return [200, { user }];
     }
 
@@ -101,7 +123,7 @@ export function createFakeApi() {
       if ('last_name' in b) current.last_name = b.last_name.trim();
       current.email = email;
       if ('new_password' in b) current.password = b.new_password;
-      const { password, ...user } = current;
+      const { password, recovery_code, ...user } = current;
       return [200, { user }];
     }
 

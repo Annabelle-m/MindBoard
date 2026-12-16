@@ -13,6 +13,7 @@ const anaUser = {
   id: expect.any(Number), first_name: 'Ana', last_name: 'Martin', email: 'ana@exemple.fr',
   created_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
   is_admin: false, // admin CA-1 : une inscription ne crée jamais d'admin
+  has_recovery_code: true, // CA-25 : code de récupération créé à l'inscription
 };
 
 const post = (url: string, payload: object) => app.inject({ method: 'POST', url, payload });
@@ -39,7 +40,7 @@ describe('POST /auth/register', () => {
   it('CA-1 : crée le compte, email en minuscules, sans renvoyer le hachage', async () => {
     const res = await register({ ...ana, first_name: '  Ana ' });
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toEqual({ user: anaUser });
+    expect(res.json()).toEqual({ user: anaUser, recovery_code: expect.stringMatching(/^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/) });
     const { rows } = await pool.query('SELECT first_name, email FROM users');
     expect(rows).toEqual([{ first_name: 'Ana', email: 'ana@exemple.fr' }]);
   });

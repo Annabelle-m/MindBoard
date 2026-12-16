@@ -22,6 +22,8 @@ ALTER TABLE course_progress    DISABLE ROW LEVEL SECURITY;
 ALTER TABLE exercises          DISABLE ROW LEVEL SECURITY;
 ALTER TABLE exercise_options   DISABLE ROW LEVEL SECURITY;
 ALTER TABLE exercise_attempts  DISABLE ROW LEVEL SECURITY;
+ALTER TABLE subscriptions      DISABLE ROW LEVEL SECURITY;
+ALTER TABLE feed_items         DISABLE ROW LEVEL SECURITY;
 
 -- Contrôle : une seule ligne attendue, veille_api
 SELECT DISTINCT grantee FROM information_schema.role_table_grants

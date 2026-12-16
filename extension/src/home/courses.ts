@@ -1,4 +1,4 @@
-// Encart « Cours récemment consultés » de l'accueil (A-11, spec docs/specs/cours.md, CA-4).
+// Encart « Cours récemment consultés » de l'accueil (A-12, spec docs/specs/cours.md, CA-4).
 import { relativeDay } from '../lib/article-row';
 import { safeHref } from '../lib/board';
 import { listRecentCourses, resumeLabel, type RecentCourse } from '../lib/courses';

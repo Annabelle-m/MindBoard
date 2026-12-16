@@ -1,4 +1,4 @@
-// Part lue d'un cours (A-11, spec docs/specs/cours.md, CA-5).
+// Part lue d'un cours (A-12, spec docs/specs/cours.md, CA-5).
 import { readingOf, saveReading } from '../lib/courses';
 
 /** Une partie est lue quand sa fin est apparue à l'écran. */

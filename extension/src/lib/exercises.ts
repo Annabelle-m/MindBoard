@@ -1,4 +1,4 @@
-// Exercices d'un cours et leur correction (A-12) : routes de docs/api.md, spec docs/specs/cours.md.
+// Exercices d'un cours et leur correction (A-13) : routes de docs/api.md, spec docs/specs/cours.md.
 import { api } from './api';
 
 export type Verdict = 'correct' | 'partial' | 'incorrect';

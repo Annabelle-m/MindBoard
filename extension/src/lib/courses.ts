@@ -1,4 +1,4 @@
-// Cours récents et progression de lecture (A-11) : routes de docs/api.md, spec docs/specs/cours.md.
+// Cours récents et progression de lecture (A-12) : routes de docs/api.md, spec docs/specs/cours.md.
 import { api } from './api';
 import type { Language } from './language';
 

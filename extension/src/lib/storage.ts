@@ -65,7 +65,7 @@ export function onTokenChange(callback: (token: string | null) => void): void {
   });
 }
 
-// Anciennes catégories favorites de l'accueil, remplacées par les cours récents (A-11) : seulement effacées avec le compte
+// Anciennes catégories favorites de l'accueil, remplacées par les cours récents (A-12) : seulement effacées avec le compte
 const favoritesKey = (userId: number) => `favorites:${userId}`;
 
 // --- Icônes choisies pour les catégories (CA-26) : identifiant de catégorie → nom d'icône, ou « none » ---

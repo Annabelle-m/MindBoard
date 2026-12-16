@@ -24,6 +24,7 @@
       <input id="login-email" name="email" type="email" autocomplete="email" required>
       <label for="login-password">Mot de passe</label>
       <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      <p class="forgot-link"><a href="#" id="show-forgot">Mot de passe oublié ?</a></p>
       <button type="submit" class="primary">Se connecter</button>
       <p class="muted">Pas de compte ? <a href="#" id="show-register">Créer un compte</a></p>
     </form>
@@ -41,6 +42,21 @@
       <button type="submit" class="primary">Créer mon compte</button>
       <p class="muted">Déjà un compte ? <a href="#" id="show-login">Se connecter</a></p>
     </form>
+
+    <form id="forgot-form" class="stack" hidden>
+      <h2>Mot de passe oublié</h2>
+      <p class="muted">Saisissez le code de récupération reçu à l'inscription, puis choisissez un nouveau mot de passe.</p>
+      <label for="forgot-email">Email</label>
+      <input id="forgot-email" name="email" type="email" autocomplete="email" required maxlength="254">
+      <label for="forgot-code">Code de récupération</label>
+      <input id="forgot-code" name="recovery_code" class="recovery-input" required maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX">
+      <label for="forgot-password">Nouveau mot de passe (8 caractères minimum)</label>
+      <input id="forgot-password" name="new_password" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+      <button type="submit" class="primary">Changer le mot de passe</button>
+      <p class="muted"><a href="#" id="forgot-back">Retour à la connexion</a></p>
+    </form>
+
+    <section id="recovery-panel" class="stack recovery-panel" aria-live="polite" hidden></section>
   </section>
 
   <section id="main-view" hidden>
@@ -65,6 +81,10 @@
         </div>
       </div>
       <p id="save-result" role="status" hidden><span data-icon="check"></span><span id="save-message"></span><a href="#" id="open-card">Voir dans la bibliothèque</a></p>
+      <div id="follow" class="follow" hidden>
+        <button id="subscribe" type="button"><span data-icon="rss"></span><span id="subscribe-label">S'abonner</span></button>
+        <p id="follow-status" class="muted" role="status"></p>
+      </div>
       <details id="page-details">
         <summary><span class="ai-icon" data-icon="sparkles"></span><span>Générer un résumé ou un cours<small>Type et catégorie au choix</small></span><span data-icon="chevron"></span></summary>
         <h2 class="choices-title">Choisir le type et la catégorie</h2>
@@ -96,6 +116,7 @@
       <nav class="popup-nav" aria-label="MindBoard">
         <button id="open-home" type="button"><span data-icon="home"></span>Accueil</button>
         <button id="open-library" type="button"><span data-icon="bookmark"></span>Bibliothèque</button>
+        <button id="open-favorites" type="button"><span data-icon="star"></span>Favoris</button>
         <button id="open-whiteboard" type="button"><span data-icon="board"></span>Whiteboard</button>
       </nav>
       <div class="popup-account">

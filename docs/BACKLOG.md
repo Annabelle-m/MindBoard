@@ -272,13 +272,21 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 - Base : tables `preferences` et `recommendations` ; les nouvelles propositions et la date du sujet s'écrivent dans une seule transaction, après les appels à l'IA.
 - Spec : [recommandations.md](specs/recommandations.md).
 
-### A-11 · Cours récemment consultés (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-06, B-09, B-12)
+### A-10 · Mes Favoris : abonnements RSS, Atom et YouTube (M, ajoutée le 16 décembre à la demande de Tom, dépend de A-03, A-09, B-12)
+
+- Popup : « S'abonner » sur une page qui annonce un flux RSS ou Atom, ou sur une page YouTube (flux public de la chaîne).
+- Page Mes Favoris : derniers articles et vidéos de tous les abonnements, filtre par source, « Actualiser », désabonnement, ajout par adresse. Pour chacun : cours, résumé ou garder.
+- L'API lit les flux (domaines interdits, adresses privées refusées). Rafraîchissement à l'ouverture de la page, au plus toutes les 30 minutes.
+- Base : tables `subscriptions` et `feed_items` ; ajouts, date de lecture et purge d'un rafraîchissement dans une seule transaction.
+- Spec : [favoris.md](specs/favoris.md).
+
+### A-12 · Cours récemment consultés (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-06, B-09, B-12)
 
 - Accueil : « Mes catégories » laisse place aux cours récemment consultés, avec une barre de progression. Les catégories restent dans la bibliothèque.
 - La progression suit la lecture et ne recule jamais. Elle est en base : elle suit l'utilisateur d'un navigateur à l'autre.
 - Spec : [cours.md](specs/cours.md) CA-1 à CA-5.
 
-### A-12 · Exercices interactifs corrigés (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-06, B-09)
+### A-13 · Exercices interactifs corrigés (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-06, B-09)
 
 - Sous un cours : des exercices à choix, à réponse écrite et, quand le sujet s'y prête, de code. Le JavaScript et le SQL s'exécutent dans un bac à sable, dans le navigateur.
 - Les choix sont corrigés par l'API sans IA ; l'IA corrige les réponses écrites et le code, avec une explication.

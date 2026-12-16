@@ -6,7 +6,7 @@
 
 - **URL de base** : configurable dans l'extension (page d'options) ; `http://localhost:3000` en développement.
 - **Format** : JSON en entrée et en sortie (`Content-Type: application/json`), UTF-8. Dates au format ISO 8601 (`2026-12-15T09:00:00.000Z`). Identifiants : nombres entiers.
-- **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register` et `POST /auth/login`. Jeton JWT HS256 valable 2 heures ([D-03](tasks/lot-0-cadrage.md)).
+- **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register`, `POST /auth/login` et `POST /auth/reset-password`. Jeton JWT HS256 valable 2 heures ([D-03](tasks/lot-0-cadrage.md)).
 - **Taille des corps** : 512 Ko au plus (au-delà : 413). Les champs inconnus sont refusés (400).
 - **Propriété** : chaque route ne voit que les données de l'utilisateur du jeton. Une ressource qui n'existe pas **ou** qui appartient à un autre utilisateur renvoie la même réponse 404, pour ne rien révéler.
 - **CORS** : non activé. L'extension appelle l'API depuis ses propres pages grâce à `host_permissions` (Chrome et Firefox ne lui appliquent pas CORS) ; un site web ne peut donc pas lire les réponses de l'API.
@@ -27,10 +27,13 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 403 | `FORBIDDEN` | route `/admin/*` appelée par un compte qui n'est pas admin |
 | 403 | `ADMIN_PROTECTED` | suppression d'un compte admin par `DELETE /admin/users/:id` |
 | 404 | `NOT_FOUND` | ressource absente ou appartenant à un autre utilisateur ; route inconnue |
-| 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS`, `DOMAIN_ALREADY_BLOCKED`, `PREFERENCE_EXISTS`, `TOO_MANY_PREFERENCES` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
+| 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS`, `DOMAIN_ALREADY_BLOCKED`, `PREFERENCE_EXISTS`, `TOO_MANY_PREFERENCES`, `SUBSCRIPTION_EXISTS`, `TOO_MANY_SUBSCRIPTIONS` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
 | 409 | `NOT_A_COURSE` | progression ou exercices demandés sur un résumé |
 | 413 | `PAYLOAD_TOO_LARGE` | corps de plus de 512 Ko, ou `content` de plus de 100 000 caractères |
 | 422 | `DOMAIN_BLOCKED` | URL d'un domaine interdit ou d'un de ses sous-domaines |
+| 422 | `NO_FEED` | l'adresse n'est ni un flux RSS ou Atom, ni une page qui en annonce un (favoris) |
+| 422 | `ADDRESS_NOT_ALLOWED` | adresse non publique : machine, réseau local, adresse réservée (favoris) |
+| 502 | `FEED_UNAVAILABLE` | site injoignable, en erreur, trop lent ou réponse trop grosse (favoris) |
 | 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide |
 | 503 | `SEARCH_UNAVAILABLE` | aucune recherche publique n'a répondu (recommandations) |
 | 500 | `INTERNAL_ERROR` | erreur inattendue (journalisée côté serveur, message générique) |
@@ -54,7 +57,8 @@ Vérifie que l'API répond et que la base est joignable. Sans authentification.
 ```
 
 - `first_name`, `last_name` : 1 à 100 caractères après suppression des espaces autour. `email` : format valide, 254 caractères au plus, mis en minuscules. `password` : 8 à 128 caractères.
-- **201** `{ "user": User }` · **400** · **409** `EMAIL_TAKEN`
+- **201** `{ "user": User, "recovery_code": "K7QF-2M9X-HD4R-8WZN" }` · **400** · **409** `EMAIL_TAKEN`
+- `recovery_code` est le code de récupération du compte ([mot de passe oublié](specs/auth.md#mot-de-passe-oublié)). Il n'est renvoyé **qu'une fois** : seul son hash est conservé.
 
 ### `POST /auth/login`
 
@@ -64,6 +68,28 @@ Vérifie que l'API répond et que la base est joignable. Sans authentification.
 
 - **200** `{ "token": "eyJ…", "expires_at": "…", "user": User }`
 - **401** `UNAUTHORIZED`, identique pour un email inconnu et un mauvais mot de passe.
+
+### `POST /auth/reset-password`
+
+Mot de passe oublié : remplace le mot de passe grâce au code de récupération, sans jeton.
+
+```json
+{ "email": "ana@exemple.fr", "recovery_code": "k7qf 2m9x hd4r 8wzn", "new_password": "au-moins-8" }
+```
+
+- `recovery_code` : 16 caractères de l'alphabet du code ; casse, espaces et tirets ignorés. `new_password` : 8 à 128 caractères.
+- **200** `{ "recovery_code": "…" }` : le code utilisé ne vaut plus rien, un nouveau code est renvoyé, une seule fois. L'utilisateur se connecte ensuite avec `POST /auth/login`.
+- **400** · **401** `INVALID_RECOVERY_CODE`, identique pour un email inconnu, un compte sans code et un mauvais code. Rien n'est modifié.
+
+### `POST /me/recovery-code`
+
+Génère un nouveau code de récupération (comptes créés avant A-11, code perdu). L'ancien ne vaut plus rien.
+
+```json
+{ "password": "mot-de-passe-actuel" }
+```
+
+- **201** `{ "recovery_code": "…" }`, renvoyé une seule fois · **400** · **403** `WRONG_PASSWORD`
 
 ### `GET /me`
 
@@ -99,7 +125,7 @@ Supprime le compte **et toutes ses données** : cartes, catégories, résumés e
 
 - **204** · **400** · **403** `WRONG_PASSWORD`. Le jeton cesse ensuite de fonctionner (401).
 
-`User` : `{ "id": 1, "first_name": "Ana", "last_name": "Martin", "email": "ana@exemple.fr", "created_at": "…", "is_admin": false }`. `password_hash` n'est jamais renvoyé.
+`User` : `{ "id": 1, "first_name": "Ana", "last_name": "Martin", "email": "ana@exemple.fr", "created_at": "…", "is_admin": false, "has_recovery_code": true }`. `password_hash` n'est jamais renvoyé. `has_recovery_code` indique si le compte a un code de récupération (le code lui-même n'est jamais relu).
 
 ## Cartes — [spec](specs/cartes.md)
 
@@ -289,6 +315,46 @@ Ces routes ne concernent que les cours : sur un résumé, **409** `NOT_A_COURSE`
 
 - `status` : `accepted` (gardée, résumé ou cours) ou `dismissed` (supprimée).
 - **204** · **400** · **404**
+
+## Mes Favoris — [spec](specs/favoris.md)
+
+`Subscription` : `{ "id", "title", "feed_url", "site_url", "kind", "refreshed_at", "created_at" }`. `kind` : `rss` (RSS ou Atom) ou `youtube`. `site_url` peut être `null`.
+`FeedItem` : `{ "id", "subscription_id", "source", "url", "title", "kind", "published_at", "saved" }`. `source` est le titre de l'abonnement ; `kind` vaut `article` ou `video` ; `saved` est vrai si le lien est déjà une carte.
+
+### `GET /subscriptions`
+
+- **200** `{ "subscriptions": [Subscription, …] }`, triés par titre.
+
+### `POST /subscriptions`
+
+```json
+{ "url": "https://blog.exemple.fr/" }
+```
+
+- `url` : adresse `http(s)` d'un flux RSS ou Atom, ou d'une page qui en annonce un. L'API lit l'adresse (8 s, 2 Mo, 3 redirections au plus), puis enregistre l'abonnement et ses éléments dans une transaction.
+- **201** `{ "subscription": Subscription }` · **400** · **409** `SUBSCRIPTION_EXISTS` ou `TOO_MANY_SUBSCRIPTIONS` (20 au plus) · **422** `NO_FEED`, `DOMAIN_BLOCKED` ou `ADDRESS_NOT_ALLOWED` · **502** `FEED_UNAVAILABLE`
+
+### `DELETE /subscriptions/:id`
+
+- Supprime aussi ses éléments. **204** · **404**
+
+### `POST /subscriptions/refresh`
+
+```json
+{ "force": true }
+```
+
+- Corps facultatif. Relit les abonnements lus il y a plus de 30 minutes ; avec `force`, tous.
+- **200** `{ "items": [FeedItem, …], "due": 0, "failed": [3] }` : comme `GET /feed`, plus les identifiants des abonnements dont le flux n'a pas pu être lu.
+
+### `DELETE /feed/:id`
+
+- Supprime un élément du fil : il est caché, et un rafraîchissement ne le ramène pas. **204** · **404** (élément d'un autre utilisateur ou inconnu)
+
+### `GET /feed`
+
+- Filtre facultatif `?subscription=<id>`.
+- **200** `{ "items": [FeedItem, …], "due": 2 }` : éléments non supprimés, 100 au plus, les plus récents d'abord ; `due` compte les abonnements à relire. **404** si l'abonnement filtré n'existe pas ou n'est pas à l'utilisateur.
 
 ## Clé LLM de l'utilisateur — [spec](specs/cle-api.md)
 

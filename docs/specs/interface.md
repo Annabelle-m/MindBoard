@@ -33,7 +33,7 @@ Routes : `/me`, `/cards`, `/categories` et `/generations`, dont `PATCH /me` et `
 
 ## Critères d'acceptation
 
-- **CA-1** La navigation a le même ordre sur toutes les pages (popup exclu) : Accueil, Bibliothèque, Whiteboard, puis, en bas, **Paramètres juste au-dessus du compte**. Elle signale la page courante (`aria-current`) et affiche le nom et l'email du compte ; « Déconnexion » efface le jeton. Paramètres reste visible sans session : la page contient l'adresse de l'API.
+- **CA-1** La navigation a le même ordre sur toutes les pages (popup exclu) : Accueil, Bibliothèque, Mes Favoris ([favoris](favoris.md), CA-13), Whiteboard, puis, en bas, **Paramètres juste au-dessus du compte**. Elle signale la page courante (`aria-current`) et affiche le nom et l'email du compte ; « Déconnexion » efface le jeton. Paramètres reste visible sans session : la page contient l'adresse de l'API.
 - **CA-2** Sans jeton, Accueil et Bibliothèque invitent à se connecter depuis le popup et n'affichent aucune donnée.
 - **CA-3** Le fil d'attente contient exactement les cartes sans résumé ni cours, les plus récentes d'abord. L'accueil en montre 3, puis « Voir tout » mène à la bibliothèque filtrée.
 - **CA-4** « Résumé » ou « Cours » dans le fil : attente affichée, boutons de la ligne désactivés, un seul envoi. Succès → la carte quitte le fil et un lien ouvre le résultat. Échec → message, et la carte reste avec ses boutons réactivés.

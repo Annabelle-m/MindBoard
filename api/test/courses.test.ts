@@ -7,7 +7,7 @@ import { testConfig } from './helpers/db.ts';
 import { startFakeLlm } from './helpers/fake-llm.ts';
 import { createSession, type Session } from './helpers/session.ts';
 
-// Spec : docs/specs/cours.md (A-11 et A-12)
+// Spec : docs/specs/cours.md (A-12 et A-13)
 const { database, jwtSecret, llmEncryptionKey } = testConfig();
 const pool = createPool(database);
 const llm = await startFakeLlm();
@@ -39,7 +39,7 @@ const write = async (user: Session, title = 'Les index', kind: 'course' | 'summa
 };
 const status = (res: { statusCode: number; json: () => any }) => [res.statusCode, res.json().error?.code];
 
-describe('A-11 : progression et cours récents', () => {
+describe('A-12 : progression et cours récents', () => {
   const read = (user: Session, id: number, part: unknown) => user.request('PUT', `/generations/${id}/progress`, { read: part });
   const recent = async (user: Session) => (await user.request('GET', '/courses/recent')).json().courses;
 
@@ -99,7 +99,7 @@ const reply = (...exercises: object[]) => ({ text: JSON.stringify({ exercises })
 const create = (user: Session, id: number) => user.request('POST', `/generations/${id}/exercises`);
 const counts = async () => (await pool.query('SELECT (SELECT count(*) FROM exercises) AS exercises, (SELECT count(*) FROM exercise_options) AS options, (SELECT count(*) FROM exercise_attempts) AS attempts')).rows[0];
 
-describe('A-12 : créer les exercices', () => {
+describe('A-13 : créer les exercices', () => {
   it('CA-6, CA-10 : créés dans l’ordre, sans révéler les réponses ; la seconde fois, sans l’IA', async () => {
     const id = await write(ana);
     expect((await ana.request('GET', `/generations/${id}/exercises`)).json()).toEqual({ exercises: [] });
@@ -160,7 +160,7 @@ describe('A-12 : créer les exercices', () => {
   });
 });
 
-describe('A-12 : répondre', () => {
+describe('A-13 : répondre', () => {
   const answer = (user: Session, id: number, body: object) => user.request('POST', `/exercises/${id}/attempts`, body);
   const setup = async () => {
     const id = await write(ana);

@@ -44,7 +44,7 @@ describe('PATCH /me : informations', () => {
     const res = await patch({ first_name: '  Anaïs ', last_name: 'Dupont' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
-      user: { id: ana.id, first_name: 'Anaïs', last_name: 'Dupont', email: 'ana@exemple.fr', created_at: expect.any(String), is_admin: false },
+      user: { id: ana.id, first_name: 'Anaïs', last_name: 'Dupont', email: 'ana@exemple.fr', created_at: expect.any(String), is_admin: false, has_recovery_code: true },
     });
     expect((await ana.request('GET', '/me')).json().user).toMatchObject({ first_name: 'Anaïs', last_name: 'Dupont' });
   });

@@ -16,12 +16,16 @@ Chaque membre lance son API en local. Les deux API se connectent à la même bas
 
 ## Mettre à jour une base déjà créée
 
-Une base créée avant les recommandations (A-09) n'a ni leurs tables, ni la langue des résumés et des cours. Dans le **SQL Editor**, exécuter dans l'ordre, sans perte de données :
+Une base créée avant une évolution du schéma n'a pas ses nouvelles tables. Dans le **SQL Editor**, exécuter, sans perte de données, chaque script manquant **une seule fois**, dans l'ordre :
 
-1. [`db/maj/A-09-recommandations.sql`](../../db/maj/A-09-recommandations.sql), une seule fois ;
-2. [`db/maj/A-09-langue-et-sites.sql`](../../db/maj/A-09-langue-et-sites.sql), une seule fois ;
-3. [`db/maj/A-11-A-12-cours.sql`](../../db/maj/A-11-A-12-cours.sql), une seule fois ;
-4. [`db/supabase/03-apres-schema.sql`](../../db/supabase/03-apres-schema.sql), de nouveau : il couvre aussi ces tables et peut être rejoué.
+1. [`db/maj/A-09-recommandations.sql`](../../db/maj/A-09-recommandations.sql) : tables `preferences` et `recommendations` ;
+2. [`db/maj/A-10-favoris.sql`](../../db/maj/A-10-favoris.sql) : tables `subscriptions` et `feed_items` (Mes Favoris) ;
+3. [`db/maj/A-10b-favoris-supprimer.sql`](../../db/maj/A-10b-favoris-supprimer.sql) : colonne `feed_items.dismissed` (élément supprimé du fil). Sans effet si la base a déjà passé la nouvelle version du script 2 : il peut être exécuté dans tous les cas.
+4. [`db/maj/A-11-mot-de-passe-oublie.sql`](../../db/maj/A-11-mot-de-passe-oublie.sql) : colonne `users.recovery_code_hash` (mot de passe oublié) ;
+5. [`db/maj/A-09-langue-et-sites.sql`](../../db/maj/A-09-langue-et-sites.sql) : langue des résumés et des cours, et table `trusted_domains` ;
+6. [`db/maj/A-12-A-13-cours.sql`](../../db/maj/A-12-A-13-cours.sql) : progression des cours et exercices.
+
+Puis rejouer [`db/supabase/03-apres-schema.sql`](../../db/supabase/03-apres-schema.sql) : il couvre aussi ces tables et peut être rejoué. Un script déjà passé échoue sur `relation … already exists` sans rien modifier, grâce à sa transaction.
 
 ## Le `.env`
 

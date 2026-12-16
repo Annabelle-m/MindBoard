@@ -1,11 +1,11 @@
 ---
 statut: en cours
-backlog: A-11
+backlog: A-12
 responsable: Annabelle
 branche: claude/project-thread-dwe7ck
 ---
 
-# A-11 - Cours récemment consultés
+# A-12 - Cours récemment consultés
 
 ## Objectif
 

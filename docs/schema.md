@@ -22,6 +22,8 @@ erDiagram
   exercises ||--o{ exercise_attempts : reçoit
   users ||--o{ preferences : renseigne
   preferences ||--o{ recommendations : "donne lieu à"
+  users ||--o{ subscriptions : "s'abonne"
+  subscriptions ||--o{ feed_items : publie
 ```
 
 `blocked_domains` et `trusted_domains` sont des listes communes, sans lien avec les utilisateurs.
@@ -37,6 +39,7 @@ erDiagram
 | `email` | `text` | `NOT NULL`, **unique** (`users_email_key`), en minuscules (`users_email_lowercase`), format `x@y.z` |
 | `password_hash` | `text` | `NOT NULL`, non vide (hash argon2id, jamais renvoyé par l'API) |
 | `language` | `text` | langue des résumés et des cours : `fr` (par défaut), `en`, `es`, `de` ou `it` |
+| `recovery_code_hash` | `text` | non vide (`users_recovery_code_hash_nonempty`) ; hash argon2id du code de récupération ([mot de passe oublié](specs/auth.md#mot-de-passe-oublié)), jamais renvoyé. `NULL` : aucun code généré |
 | `is_admin` | `boolean` | `NOT NULL`, `false` par défaut ; seul le rôle propriétaire l'écrit ([espace admin](specs/admin.md)) |
 | `created_at` | `timestamptz` | `NOT NULL`, `now()` par défaut |
 
@@ -128,7 +131,7 @@ Sites vérifiés, les seuls d'où peut venir une recommandation (A-09). Liste co
 
 ### `course_progress`
 
-Progression de lecture d'un cours (A-11), une ligne par cours consulté.
+Progression de lecture d'un cours (A-12), une ligne par cours consulté.
 
 | Colonne | Type | Règles |
 | --- | --- | --- |
@@ -139,7 +142,7 @@ Progression de lecture d'un cours (A-11), une ligne par cours consulté.
 
 ### `exercises`
 
-Exercices d'un cours (A-12), créés avec leurs choix dans une seule transaction.
+Exercices d'un cours (A-13), créés avec leurs choix dans une seule transaction.
 
 | Colonne | Type | Règles |
 | --- | --- | --- |
@@ -169,6 +172,40 @@ Exercices d'un cours (A-12), créés avec leurs choix dans une seule transaction
 | `verdict` | `text` | `correct`, `partial` ou `incorrect` |
 | `feedback` | `text` | 1 à 5 000 caractères |
 | `created_at` | `timestamptz` | `now()` par défaut |
+
+### `subscriptions`
+
+Abonnements de la page Mes Favoris (A-10) : un flux RSS ou Atom, ou celui d'une chaîne YouTube.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `user_id` | `bigint` | FK → `users`, cascade |
+| `feed_url` | `text` | adresse du flux, `http(s)`, 2 048 caractères au plus ; **unique par utilisateur** (`subscriptions_user_feed_key`) |
+| `site_url` | `text` | facultatif ; page du site ou de la chaîne, `http(s)` |
+| `title` | `text` | 1 à 300 caractères |
+| `kind` | `text` | `rss` ou `youtube` |
+| `refreshed_at` | `timestamptz` | dernière lecture réussie du flux |
+| `created_at` | `timestamptz` | `now()` par défaut |
+
+`UNIQUE (id, user_id)` sert de cible à la clé étrangère composite de `feed_items`. 20 abonnements au plus par utilisateur, vérifié par l'API.
+
+### `feed_items`
+
+Derniers articles et vidéos d'un abonnement (A-10). Un rafraîchissement ajoute les nouveaux, met à jour `subscriptions.refreshed_at` et ne garde que les 30 plus récents par abonnement, dans une seule transaction.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `user_id`, `subscription_id` | `bigint` | FK composite → `subscriptions (id, user_id)`, cascade : même utilisateur garanti |
+| `url` | `text` | `http(s)`, 2 048 caractères au plus ; **unique par abonnement** (`feed_items_subscription_url_key`) |
+| `title` | `text` | 1 à 300 caractères |
+| `kind` | `text` | `article` ou `video` |
+| `published_at` | `timestamptz` | date annoncée par le flux, sinon date de la première lecture |
+| `dismissed` | `boolean` | `false` par défaut ; `true` : supprimé du fil par l'utilisateur, gardé caché pour qu'un rafraîchissement ne le ramène pas |
+| `created_at` | `timestamptz` | `now()` par défaut |
+
+Index `feed_items_user_published_idx (user_id, published_at DESC)` : le fil est lu dans cet ordre.
 
 ### `blocked_domains`
 
@@ -230,7 +267,7 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 
 | Table | Droits de `veille_api` |
 | --- | --- |
-| `users` | `SELECT`, `DELETE`, `INSERT` et `UPDATE` limités à `first_name`, `last_name`, `email` et `password_hash`, et `UPDATE` à `language` (`id` et `created_at` ne se modifient pas ; `is_admin` ne s'écrit pas, ni à l'inscription ni après) |
+| `users` | `SELECT`, `DELETE`, `INSERT` et `UPDATE` limités à `first_name`, `last_name`, `email`, `password_hash` et `recovery_code_hash`, et `UPDATE` à `language` (`id` et `created_at` ne se modifient pas ; `is_admin` ne s'écrit pas, ni à l'inscription ni après) |
 | `user_llm_keys`, `categories`, `cards` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
 | `blocked_domains` | `SELECT`, `INSERT`, `DELETE` (espace admin) |
 | `generations` | `SELECT`, `INSERT`, `DELETE` |
@@ -240,6 +277,8 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 | `trusted_domains` | `SELECT` |
 | `course_progress` | `SELECT`, `INSERT`, `UPDATE` limité à `progress` et `viewed_at` |
 | `exercises`, `exercise_options`, `exercise_attempts` | `SELECT`, `INSERT` (supprimées en cascade) |
+| `subscriptions` | `SELECT`, `INSERT`, `DELETE`, `UPDATE` limité à `title`, `site_url` et `refreshed_at` |
+| `feed_items` | `SELECT`, `INSERT`, `DELETE` (purge au-delà de 30 éléments par abonnement), `UPDATE` limité à `dismissed` |
 
 `veille_api` ne possède aucune table et ne peut rien créer dans `public` : `DROP TABLE`, `ALTER TABLE` et `CREATE TABLE` sont refusés.
 

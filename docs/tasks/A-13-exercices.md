@@ -1,11 +1,11 @@
 ---
 statut: en cours
-backlog: A-12
+backlog: A-13
 responsable: Annabelle
 branche: claude/project-thread-dwe7ck
 ---
 
-# A-12 - Exercices interactifs corrigés
+# A-13 - Exercices interactifs corrigés
 
 ## Objectif
 

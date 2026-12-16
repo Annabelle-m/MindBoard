@@ -1,6 +1,6 @@
 # Spec · Suivre un cours
 
-> Tâches : [A-11](../tasks/A-11-cours-recents.md) et [A-12](../tasks/A-12-exercices.md). Routes : [api.md](../api.md). Tables : [schema.md](../schema.md). Spec liée : [génération](generation.md).
+> Tâches : [A-12](../tasks/A-12-cours-recents.md) et [A-13](../tasks/A-13-exercices.md). Routes : [api.md](../api.md). Tables : [schema.md](../schema.md). Spec liée : [génération](generation.md).
 
 ## Comportement
 
@@ -18,7 +18,7 @@ Les réponses à choix sont corrigées par l'API, sans IA. Les réponses écrite
 
 ## Critères d'acceptation
 
-### Cours récents et progression (A-11)
+### Cours récents et progression (A-12)
 
 - **CA-1** La progression d'un cours compte pour moitié la lecture et pour moitié les exercices auxquels l'utilisateur a répondu, juste ou non. Sans aucune réponse, ou sans exercices créés, elle ne dépasse donc pas 50 %.
 - **CA-20** `PUT /generations/:id/progress` enregistre la part lue (0 à 100) et la date de consultation, et renvoie la progression du cours. La part lue ne recule jamais, même si une valeur plus petite arrive. Valeur invalide → 400.
@@ -27,7 +27,7 @@ Les réponses à choix sont corrigées par l'API, sans IA. Les réponses écrite
 - **CA-4** (extension) Accueil : « Mes catégories » est remplacé par les cours récents, avec titre, barre et pourcentage, « Commencer », « Continuer » ou « Revoir ». Sans cours consulté, un message l'explique.
 - **CA-5** (extension) Lecture d'un cours : une partie compte comme lue quand sa fin est apparue à l'écran. La part lue vaut 100 quand elles le sont toutes.
 
-### Créer les exercices (A-12)
+### Créer les exercices (A-13)
 
 - **CA-6** `POST /generations/:id/exercises` crée les exercices d'un cours → 201. S'ils existent déjà → 200 avec les mêmes, sans appeler l'IA. Cours d'un autre → 404 ; résumé → 409 `NOT_A_COURSE`.
 - **CA-7** Exercices et choix sont écrits dans une seule transaction, après l'appel à l'IA : une erreur ne laisse rien en base.

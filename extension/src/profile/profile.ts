@@ -1,8 +1,9 @@
 // Mon profil (B-12 CA-15, B-13 CA-16 à CA-19) : informations modifiables, mot de passe, suppression du compte.
-import type { User } from '../lib/auth';
+import { renewRecoveryCode, type User } from '../lib/auth';
 import { $ } from '../lib/dom';
 import { mountPasswordToggles } from '../lib/password-field';
 import { changePassword, deleteAccount, profileErrorMessage, updateProfile } from '../lib/profile';
+import { showRecoveryCode } from '../lib/recovery-code';
 import { announceUserUpdated, initials, mountShell } from '../lib/shell';
 
 mountPasswordToggles();
@@ -13,6 +14,9 @@ const passwordDialog = $<HTMLDialogElement>('password-dialog');
 const deleteForm = $<HTMLFormElement>('delete-form');
 const deleteDialog = $<HTMLDialogElement>('delete-dialog');
 const passwordRow = $('profile-password-row');
+const recoveryForm = $<HTMLFormElement>('recovery-form');
+const recoveryDialog = $<HTMLDialogElement>('recovery-dialog');
+const recoveryPanel = $('recovery-panel');
 const currentPassword = input('profile-current-password');
 
 let current: User | null = null;
@@ -54,6 +58,11 @@ function fill(user: User): void {
   input('profile-email').value = user.email;
   $('profile-since').textContent = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' }).format(new Date(user.created_at));
   syncPasswordRow();
+  showRecoveryState(user.has_recovery_code !== false); // absent : API antérieure à A-11
+}
+
+function showRecoveryState(hasCode: boolean): void {
+  input('recovery-state').value = hasCode ? 'Code enregistré (jamais réaffiché)' : 'Aucun code : générez-en un';
 }
 
 input('profile-email').addEventListener('input', syncPasswordRow);
@@ -126,6 +135,44 @@ passwordForm.addEventListener('submit', (event) => {
   });
 });
 
+// Code de récupération (auth CA-34) : mot de passe redemandé, puis code montré une seule fois
+$('recovery-open').addEventListener('click', () => {
+  say('profile-status');
+  recoveryDialog.showModal();
+  input('recovery-password').focus();
+});
+function clearRecovery(): void {
+  recoveryForm.reset();
+  recoveryForm.hidden = false;
+  recoveryPanel.hidden = true;
+  recoveryPanel.replaceChildren(); // le code ne reste pas dans la page
+  say('recovery-status');
+}
+$('recovery-cancel').addEventListener('click', () => {
+  clearRecovery();
+  recoveryDialog.close();
+});
+recoveryDialog.addEventListener('close', clearRecovery);
+
+recoveryForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void busy(recoveryForm, async () => {
+    say('recovery-status');
+    try {
+      const code = await renewRecoveryCode(input('recovery-password').value);
+      if (current) current = { ...current, has_recovery_code: true };
+      showRecoveryState(true);
+      recoveryForm.hidden = true;
+      recoveryPanel.hidden = false;
+      showRecoveryCode(recoveryPanel, code,
+        "Notez ce code et gardez-le en lieu sûr. Il remplace l'ancien et ne sera plus affiché.",
+        () => recoveryDialog.close(), "J'ai noté mon code");
+    } catch (e) {
+      say('recovery-status', profileErrorMessage(e));
+    }
+  });
+});
+
 $('delete-open').addEventListener('click', () => {
   deleteDialog.showModal();
   input('delete-password').focus();
@@ -164,6 +211,7 @@ await mountShell((user) => {
   if (user) return fill(user);
   current = null;
   passwordDialog.close();
+  recoveryDialog.close();
   deleteDialog.close();
   $('logged-out').textContent = deleted
     ? 'Votre compte a été supprimé. Toutes vos données ont été effacées.'
