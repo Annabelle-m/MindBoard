@@ -13,6 +13,8 @@ import { preferenceRoutes } from './preferences.ts';
 import { profileRoutes } from './profile.ts';
 import { recommendationRoutes } from './recommendations.ts';
 import { PUBLIC_SEARCH, type SearchConfig } from './search.ts';
+import type { FeedOptions } from './feeds.ts';
+import { subscriptionRoutes } from './subscriptions.ts';
 
 const BODY_LIMIT = 512 * 1024;
 
@@ -25,12 +27,14 @@ interface AppOptions {
   llmProviders?: LlmProvider[];
   /** Recherches publiques des recommandations. Les tests les remplacent par un faux serveur. */
   search?: SearchConfig;
+  /** Lecture des flux de Mes Favoris. Les tests autorisent leur faux site local. */
+  feeds?: FeedOptions;
   /** Destination des journaux. Sans elle, l'application ne journalise rien (tests). */
   logStream?: Writable;
 }
 
 /** Construit l'application sans ouvrir de port : les tests l'appellent avec app.inject(). */
-export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [], search = PUBLIC_SEARCH, logStream }: AppOptions) {
+export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [], search = PUBLIC_SEARCH, feeds = {}, logStream }: AppOptions) {
   const app = Fastify({
     bodyLimit: BODY_LIMIT,
     logger: logStream ? { stream: logStream, serializers: { err: serializeError } } : false,
@@ -64,6 +68,7 @@ export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [],
     generationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders });
     preferenceRoutes(secured, { pool });
     recommendationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders, search });
+    subscriptionRoutes(secured, { pool, feeds });
     adminRoutes(secured, { pool });
   });
 
