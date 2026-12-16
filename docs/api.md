@@ -6,7 +6,7 @@
 
 - **URL de base** : configurable dans l'extension (page d'options) ; `http://localhost:3000` en développement.
 - **Format** : JSON en entrée et en sortie (`Content-Type: application/json`), UTF-8. Dates au format ISO 8601 (`2026-12-15T09:00:00.000Z`). Identifiants : nombres entiers.
-- **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register` et `POST /auth/login`. Jeton JWT HS256 valable 2 heures ([D-03](tasks/lot-0-cadrage.md)).
+- **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register`, `POST /auth/login` et `POST /auth/reset-password`. Jeton JWT HS256 valable 2 heures ([D-03](tasks/lot-0-cadrage.md)).
 - **Taille des corps** : 512 Ko au plus (au-delà : 413). Les champs inconnus sont refusés (400).
 - **Propriété** : chaque route ne voit que les données de l'utilisateur du jeton. Une ressource qui n'existe pas **ou** qui appartient à un autre utilisateur renvoie la même réponse 404, pour ne rien révéler.
 - **CORS** : non activé. L'extension appelle l'API depuis ses propres pages grâce à `host_permissions` (Chrome et Firefox ne lui appliquent pas CORS) ; un site web ne peut donc pas lire les réponses de l'API.
@@ -56,7 +56,8 @@ Vérifie que l'API répond et que la base est joignable. Sans authentification.
 ```
 
 - `first_name`, `last_name` : 1 à 100 caractères après suppression des espaces autour. `email` : format valide, 254 caractères au plus, mis en minuscules. `password` : 8 à 128 caractères.
-- **201** `{ "user": User }` · **400** · **409** `EMAIL_TAKEN`
+- **201** `{ "user": User, "recovery_code": "K7QF-2M9X-HD4R-8WZN" }` · **400** · **409** `EMAIL_TAKEN`
+- `recovery_code` est le code de récupération du compte ([mot de passe oublié](specs/auth.md#mot-de-passe-oublié)). Il n'est renvoyé **qu'une fois** : seul son hash est conservé.
 
 ### `POST /auth/login`
 
@@ -66,6 +67,28 @@ Vérifie que l'API répond et que la base est joignable. Sans authentification.
 
 - **200** `{ "token": "eyJ…", "expires_at": "…", "user": User }`
 - **401** `UNAUTHORIZED`, identique pour un email inconnu et un mauvais mot de passe.
+
+### `POST /auth/reset-password`
+
+Mot de passe oublié : remplace le mot de passe grâce au code de récupération, sans jeton.
+
+```json
+{ "email": "ana@exemple.fr", "recovery_code": "k7qf 2m9x hd4r 8wzn", "new_password": "au-moins-8" }
+```
+
+- `recovery_code` : 16 caractères de l'alphabet du code ; casse, espaces et tirets ignorés. `new_password` : 8 à 128 caractères.
+- **200** `{ "recovery_code": "…" }` : le code utilisé ne vaut plus rien, un nouveau code est renvoyé, une seule fois. L'utilisateur se connecte ensuite avec `POST /auth/login`.
+- **400** · **401** `INVALID_RECOVERY_CODE`, identique pour un email inconnu, un compte sans code et un mauvais code. Rien n'est modifié.
+
+### `POST /me/recovery-code`
+
+Génère un nouveau code de récupération (comptes créés avant A-11, code perdu). L'ancien ne vaut plus rien.
+
+```json
+{ "password": "mot-de-passe-actuel" }
+```
+
+- **201** `{ "recovery_code": "…" }`, renvoyé une seule fois · **400** · **403** `WRONG_PASSWORD`
 
 ### `GET /me`
 
@@ -92,7 +115,7 @@ Supprime le compte **et toutes ses données** : cartes, catégories, résumés e
 
 - **204** · **400** · **403** `WRONG_PASSWORD`. Le jeton cesse ensuite de fonctionner (401).
 
-`User` : `{ "id": 1, "first_name": "Ana", "last_name": "Martin", "email": "ana@exemple.fr", "created_at": "…", "is_admin": false }`. `password_hash` n'est jamais renvoyé.
+`User` : `{ "id": 1, "first_name": "Ana", "last_name": "Martin", "email": "ana@exemple.fr", "created_at": "…", "is_admin": false, "has_recovery_code": true }`. `password_hash` n'est jamais renvoyé. `has_recovery_code` indique si le compte a un code de récupération (le code lui-même n'est jamais relu).
 
 ## Cartes — [spec](specs/cartes.md)
 

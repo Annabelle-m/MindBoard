@@ -8,7 +8,7 @@ L'utilisateur crée un compte (prénom, nom, email, mot de passe) puis se connec
 
 ## Critères d'acceptation
 
-- **CA-1** Une inscription valide renvoie 201 et l'utilisateur sans `password_hash` ; l'email est enregistré en minuscules.
+- **CA-1** Une inscription valide renvoie 201, l'utilisateur sans `password_hash` et son code de récupération (CA-25) ; l'email est enregistré en minuscules.
 - **CA-2** Inscription avec un email déjà utilisé, même avec une autre casse (`Ana@x.fr` puis `ana@x.fr`) → 409 `EMAIL_TAKEN` ; un seul utilisateur en base.
 - **CA-3** Inscription invalide (email mal formé, mot de passe de moins de 8 caractères, prénom vide, champ inconnu) → 400 avec le champ en cause dans `details` ; aucune ligne créée.
 - **CA-4** Le mot de passe est stocké haché (argon2id) : la colonne `password_hash` ne contient jamais le mot de passe en clair.
@@ -33,6 +33,26 @@ L'utilisateur crée un compte (prénom, nom, email, mot de passe) puis se connec
 - **CA-10** (extension) Une réponse 401 sur n'importe quelle route efface le jeton et ramène à l'écran de connexion.
 - **CA-11** (extension) Messages clairs pour 400 (champ en cause), 401 (« Email ou mot de passe incorrect ») et 409 (« Un compte existe déjà avec cet email »).
 
+## Mot de passe oublié
+
+> Tâche A-11, ajoutée le 16 décembre à la demande de Tom. Aucun service d'e-mail : la preuve d'identité est un **code de récupération**, donné à l'utilisateur à l'inscription, comme les codes de secours d'un compte à double authentification.
+
+Le code compte 16 caractères (alphabet Crockford sans `I`, `L`, `O`, `U`, soit 80 bits d'aléa), affiché par groupes de 4 : `K7QF-2M9X-HD4R-8WZN`. Il n'est montré qu'une fois ; la base n'en garde que le hash argon2id, comme pour le mot de passe. Il sert une seule fois : après une réinitialisation, un nouveau code le remplace et est affiché à son tour.
+
+- **CA-25** L'inscription renvoie `recovery_code` au format `XXXX-XXXX-XXXX-XXXX`. La base contient seulement son hash argon2id, jamais le code en clair. `User.has_recovery_code` vaut `true`.
+- **CA-26** `POST /auth/reset-password` avec le bon email et le bon code (casse, espaces et tirets ignorés) → 200 avec un nouveau code. La connexion marche avec le nouveau mot de passe, plus avec l'ancien.
+- **CA-27** Le code utilisé ne fonctionne plus (401) ; le nouveau code fonctionne. Deux réinitialisations simultanées avec le même code : une seule réussit.
+- **CA-28** Email inconnu, compte sans code ou mauvais code → même réponse 401 `INVALID_RECOVERY_CODE` (même code, même message) ; aucun compte n'est modifié.
+- **CA-29** Corps invalide (email mal formé, code de mauvaise longueur ou avec un caractère hors alphabet, `new_password` trop court, champ inconnu) → 400 avec le champ en cause ; rien n'est modifié.
+- **CA-30** `POST /me/recovery-code` avec le bon `password` → 201 avec un nouveau code ; l'ancien ne fonctionne plus. Mot de passe faux → 403 `WRONG_PASSWORD`, absent → 400, et l'ancien code reste valable.
+- **CA-31** Le hash du code n'est jamais renvoyé par l'API (`/me`, `/auth/login`, `/admin/users`).
+- **CA-32** (extension) Le formulaire de connexion propose « Mot de passe oublié ? », qui ouvre un formulaire email + code + nouveau mot de passe. En cas de succès, le nouveau code est affiché, puis l'utilisateur est connecté.
+- **CA-33** (extension) Après une inscription, le code est affiché avec un bouton pour le copier, et l'utilisateur n'est connecté qu'après avoir confirmé l'avoir noté.
+- **CA-34** (extension) Le profil indique si le compte a un code et permet d'en générer un nouveau avec son mot de passe ; le code est alors affiché une fois.
+- **CA-35** (extension) Messages clairs : 401 → « Email ou code de récupération incorrect ».
+
+Limite assumée : sans limitation du nombre d'essais, la sécurité repose sur les 80 bits d'aléa du code et sur la lenteur d'argon2. Un code perdu sans être connecté ne peut plus être remplacé : il faut alors l'aide d'un admin (hors périmètre).
+
 ## Hors périmètre
 
-Mot de passe oublié et révocation des jetons. Changer son mot de passe ne déconnecte pas les jetons déjà émis : ils restent valables jusqu'à leur expiration, 2 heures au plus (limite assumée à l'oral).
+Envoi d'e-mails et révocation des jetons. Changer son mot de passe ne déconnecte pas les jetons déjà émis : ils restent valables jusqu'à leur expiration, 2 heures au plus (limite assumée à l'oral).

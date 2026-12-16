@@ -15,6 +15,8 @@ CREATE TABLE users (
   -- L'API enregistre l'email en minuscules : « Ana@x.fr » et « ana@x.fr » sont le même compte
   email         text NOT NULL,
   password_hash text NOT NULL,
+  -- Hash argon2id du code de récupération (mot de passe oublié, A-11). NULL : aucun code généré
+  recovery_code_hash text,
   -- Écrit seulement par le rôle propriétaire (npm run create-admins) : veille_api n'y a aucun droit d'écriture
   is_admin      boolean NOT NULL DEFAULT false,
   created_at    timestamptz NOT NULL DEFAULT now(),
@@ -23,7 +25,8 @@ CREATE TABLE users (
   CONSTRAINT users_email_format     CHECK (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' AND char_length(email) <= 254),
   CONSTRAINT users_first_name_len   CHECK (char_length(btrim(first_name)) BETWEEN 1 AND 100),
   CONSTRAINT users_last_name_len    CHECK (char_length(btrim(last_name)) BETWEEN 1 AND 100),
-  CONSTRAINT users_password_hash_nonempty CHECK (password_hash <> '')
+  CONSTRAINT users_password_hash_nonempty CHECK (password_hash <> ''),
+  CONSTRAINT users_recovery_code_hash_nonempty CHECK (recovery_code_hash <> '')
 );
 
 -- ---------------------------------------------------------------------------
@@ -259,8 +262,8 @@ CREATE INDEX feed_items_user_published_idx ON feed_items (user_id, published_at 
 -- users : l'API crée, lit, supprime un compte, et n'écrit que ces quatre colonnes
 -- (id et created_at restent figés ; is_admin n'est écrit que par le rôle propriétaire)
 GRANT SELECT, DELETE                 ON users              TO veille_api;
-GRANT INSERT (first_name, last_name, email, password_hash) ON users TO veille_api;
-GRANT UPDATE (first_name, last_name, email, password_hash) ON users TO veille_api;
+GRANT INSERT (first_name, last_name, email, password_hash, recovery_code_hash) ON users TO veille_api;
+GRANT UPDATE (first_name, last_name, email, password_hash, recovery_code_hash) ON users TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON user_llm_keys      TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON categories         TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cards              TO veille_api;

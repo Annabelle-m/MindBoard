@@ -865,3 +865,13 @@ button.icon .icon { width: 18px; height: 18px; }
 .theme-switch input::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 30%); transition: transform 0.2s; }
 .theme-switch input:checked { background: var(--accent); }
 .theme-switch input:checked::after { transform: translateX(24px); }
+
+/* Mot de passe oublié (A-11) : code de récupération */
+.forgot-link { margin: 0.25rem 0 0; text-align: right; font-size: 0.9rem; }
+.recovery-code {
+  margin: 0.75rem 0; padding: 0.75rem; border: 1px dashed currentColor; border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.15rem; letter-spacing: 0.08em;
+  text-align: center; user-select: all; overflow-wrap: anywhere;
+}
+.recovery-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.05em; }
+.recovery-panel .pair, .recovery-actions .pair { display: flex; flex-direction: column; align-items: stretch; }
