@@ -23,6 +23,10 @@ Le script se connecte avec le rôle propriétaire, car `veille_api` ne peut pas 
 
 Pour avoir des comptes à administrer, l'API lancée (`cd api && npm start`), exécuter depuis la racine `node scripts/demo-users.mjs` : 8 utilisateurs fictifs (`…@demo.mindboard.fr`, mot de passe `demo-mindboard`) avec catégories et articles. Le script est relançable sans créer de doublon.
 
+## Base hébergée (Supabase)
+
+Pour partager une seule base entre plusieurs postes, l'API peut se connecter à un PostgreSQL hébergé au lieu du conteneur Docker. Dans `.env` : `POSTGRES_HOST` (hôte du *Session pooler*), `POSTGRES_DB=postgres`, `API_DB_USER=veille_api.<ref>`, `POSTGRES_USER=postgres.<ref>`, et `POSTGRES_SSL_CA` avec le chemin du certificat racine téléchargé dans *Database Settings > SSL Configuration*. Ce dernier active une connexion chiffrée où le certificat du serveur est vérifié. Vide, l'API se connecte sans SSL, comme au conteneur local. Les tests (`npm test`) restent sur la base Docker, car ils vident leur base.
+
 ## Identité visuelle
 
 | Fichier | Usage |
