@@ -49,7 +49,8 @@ Déjà fait chez Annabelle.
 - **Droits au plus juste** : `UPDATE` sur 4 colonnes seulement, pour que `id` et `created_at` restent figés même si l'API se trompait. `DELETE` sur `users` ; les tables filles se vident par cascade, sans droit `DELETE` supplémentaire.
 - **Suppression en un seul `DELETE`** : PostgreSQL supprime le compte et tout ce qui en dépend dans la même instruction, donc tout ou rien. Un test compte les lignes de 7 tables avant et après, avec un second utilisateur qui reste intact.
 - **Aucun identifiant dans l'URL** : `/me` ne concerne que le compte du jeton, un utilisateur ne peut pas en viser un autre.
-- **Limite connue** : changer son mot de passe ne déconnecte pas les jetons déjà émis, valables 2 heures au plus (pas de table de sessions, D-03). Pas de limitation du nombre d'essais de mot de passe, comme pour la connexion.
+- **Sessions** : depuis le 16 décembre, changer son mot de passe refuse les jetons déjà émis ([auth](../specs/auth.md), CA-37).
+- **Limite connue** : pas de limitation du nombre d'essais de mot de passe, comme pour la connexion.
 - **`GET /me` déplacé** dans `src/profile.ts` avec les deux nouvelles routes.
 - **Tests existants** : aucun changé. La recette SQL des droits a changé, car elle exigeait qu'un `UPDATE users` soit refusé : elle vérifie maintenant que les 4 colonnes sont modifiables et que `created_at` ne l'est pas.
 

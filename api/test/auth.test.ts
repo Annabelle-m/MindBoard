@@ -24,11 +24,15 @@ const me = (authorization?: string) =>
 const countUsers = async () => (await pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n;
 
 /** Fabrique un jeton, par défaut identique à ceux de l'API. */
-function makeToken({ sub = '1', secret = jwtSecret, expiresIn = 60, alg = 'HS256' } = {}) {
-  const now = Math.floor(Date.now() / 1000);
-  return new SignJWT().setProtectedHeader({ alg }).setSubject(sub)
-    .setIssuedAt(now).setExpirationTime(now + expiresIn).sign(new TextEncoder().encode(secret));
+async function makeToken({ sub = '1', secret = jwtSecret, expiresIn = 60, age = 0, alg = 'HS256', pwd = '' } = {}) {
+  const now = Math.floor(Date.now() / 1000) - age;
+  // La marque du mot de passe vient d'un vrai jeton du même compte
+  pwd ||= claims((await login(ana.email, ana.password)).json().token).pwd;
+  return new SignJWT({ pwd }).setProtectedHeader({ alg }).setSubject(sub)
+    .setIssuedAt(now).setExpirationTime(now + age + expiresIn).sign(new TextEncoder().encode(secret));
 }
+
+const claims = (token: string) => JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString());
 
 beforeEach(() => resetTestDatabase());
 afterAll(async () => {
@@ -98,7 +102,7 @@ describe('POST /auth/register', () => {
 });
 
 describe('POST /auth/login', () => {
-  it('CA-5 : jeton valable 2 heures et utilisateur', async () => {
+  it('CA-5 : jeton valable 30 jours et utilisateur', async () => {
     await register();
     const before = Date.now();
     const res = await login('ANA@exemple.fr', ana.password);
@@ -107,10 +111,9 @@ describe('POST /auth/login', () => {
 
     const { token, expires_at } = res.json();
     const lifetime = Date.parse(expires_at) - before;
-    expect(Math.abs(lifetime - 2 * 3600 * 1000)).toBeLessThan(5000);
-    // Le jeton expire à la date annoncée et ne contient que l'identifiant
-    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
-    expect(payload).toEqual({ sub: String(res.json().user.id), iat: expect.any(Number), exp: Date.parse(expires_at) / 1000 });
+    expect(Math.abs(lifetime - 30 * 86_400 * 1000)).toBeLessThan(5000);
+    // Le jeton expire à la date annoncée et ne contient que l'identifiant et la marque du mot de passe, qui n'en dit rien
+    expect(claims(token)).toEqual({ sub: String(res.json().user.id), pwd: expect.stringMatching(/^[\w-]{16}$/), iat: expect.any(Number), exp: Date.parse(expires_at) / 1000 });
   });
 
   it('CA-6 : email inconnu et mauvais mot de passe → même réponse 401', async () => {
@@ -151,6 +154,7 @@ describe('GET /me', () => {
     ['jeton sans « Bearer »', async () => makeToken()],
     ['jeton signé avec un autre secret', async () => `Bearer ${await makeToken({ secret: 'autre-secret-de-plus-de-32-caracteres' })}`],
     ['jeton expiré', async () => `Bearer ${await makeToken({ expiresIn: -1 })}`],
+    ['jeton d’avant les sessions de 30 jours, sans marque', async () => `Bearer ${await makeToken({ pwd: 'inconnue' })}`],
     ['autre algorithme de signature', async () => `Bearer ${await makeToken({ alg: 'HS512' })}`],
     ['jeton non signé (alg none)', async () => {
       const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -161,6 +165,43 @@ describe('GET /me', () => {
     const res = await me(await authorization());
     expect(res.statusCode).toBe(401);
     expect(res.json()).toEqual({ error: { code: 'UNAUTHORIZED', message: expect.any(String) } });
+  });
+
+  it('CA-36 : un jeton de plus de 24 h est remplacé, un jeton récent non', async () => {
+    await register();
+    expect((await me(`Bearer ${await makeToken({ age: 23 * 3600 })}`)).headers['x-session-token']).toBeUndefined();
+    const res = await me(`Bearer ${await makeToken({ age: 25 * 3600 })}`);
+    const renewed = res.headers['x-session-token'] as string;
+    expect(claims(renewed)).toMatchObject({ sub: '1' });
+    expect(claims(renewed).exp - Date.now() / 1000).toBeGreaterThan(29.9 * 86_400);
+    expect((await me(`Bearer ${renewed}`)).statusCode).toBe(200);
+  });
+
+  it('CA-36 : un jeton expiré ou refusé n’est jamais remplacé', async () => {
+    await register();
+    const res = await me(`Bearer ${await makeToken({ age: 31 * 86_400, expiresIn: -1 })}`);
+    expect([res.statusCode, res.headers['x-session-token']]).toEqual([401, undefined]);
+  });
+
+  it('CA-37 : changer de mot de passe ferme les autres sessions, pas celle qui le change', async () => {
+    await register();
+    const [phone, laptop] = [(await login(ana.email, ana.password)).json().token, await makeToken({ age: 60 })];
+    const res = await app.inject({
+      method: 'PATCH', url: '/me', headers: { authorization: `Bearer ${laptop}` }, payload: { new_password: 'nouveau-secret', current_password: ana.password },
+    });
+    expect(res.statusCode).toBe(200);
+    for (const old of [phone, laptop]) expect((await me(`Bearer ${old}`)).statusCode).toBe(401);
+    expect((await me(`Bearer ${res.headers['x-session-token']}`)).statusCode).toBe(200);
+  });
+
+  it('CA-37 : réinitialiser le mot de passe ferme toutes les sessions ; changer de nom, non', async () => {
+    const code = (await register()).json().recovery_code;
+    const { token } = (await login(ana.email, ana.password)).json();
+    const headers = { authorization: `Bearer ${token}` };
+    expect((await app.inject({ method: 'PATCH', url: '/me', headers, payload: { first_name: 'Anaïs' } })).headers['x-session-token']).toBeUndefined();
+    expect((await me(`Bearer ${token}`)).statusCode).toBe(200);
+    await app.inject({ method: 'POST', url: '/auth/reset-password', payload: { email: ana.email, recovery_code: code, new_password: 'nouveau-secret' } });
+    expect((await me(`Bearer ${token}`)).statusCode).toBe(401);
   });
 
   it('CA-12 : jeton d’un compte qui n’existe plus → 401', async () => {

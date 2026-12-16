@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import argon2 from 'argon2';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { jwtVerify, SignJWT } from 'jose';
@@ -9,7 +10,11 @@ import { ApiError } from './errors.ts';
 import { parse, text } from './validation.ts';
 
 const ALGORITHM = 'HS256';
-const TOKEN_LIFETIME_SECONDS = 2 * 60 * 60;
+/** 30 jours sans utiliser MindBoard (CA-36). */
+const TOKEN_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
+/** Un jeton plus ancien est remplacé à la première requête : la session se prolonge tant qu'on s'en sert. */
+const RENEW_AFTER_SECONDS = 24 * 60 * 60;
+const TOKEN_HEADER = 'x-session-token';
 
 /** Utilisateur tel que l'API le renvoie : jamais de password_hash. */
 export interface User {
@@ -28,6 +33,8 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Utilisateur authentifié. Défini seulement sur les routes protégées par requireUser. */
     user: User;
+    /** Joint un nouveau jeton à la réponse, dans l'en-tête X-Session-Token. */
+    renewSession: (passwordHash: string) => Promise<void>;
   }
 }
 
@@ -85,39 +92,55 @@ export function authRoutes(app: FastifyInstance, { pool, jwtSecret }: AuthOption
       throw new ApiError(401, 'UNAUTHORIZED', 'Email ou mot de passe incorrect.');
     }
 
-    const { password_hash: _, ...user } = found;
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const expiresAt = issuedAt + TOKEN_LIFETIME_SECONDS;
-    const token = await new SignJWT()
-      .setProtectedHeader({ alg: ALGORITHM })
-      .setSubject(String(user.id))
-      .setIssuedAt(issuedAt)
-      .setExpirationTime(expiresAt)
-      .sign(key);
-    return { token, expires_at: new Date(expiresAt * 1000), user };
+    const { password_hash, ...user } = found;
+    return { ...await issueToken(user.id, password_hash, key), user };
   });
 }
+
+async function issueToken(userId: number, passwordHash: string, key: Uint8Array) {
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const expiresAt = issuedAt + TOKEN_LIFETIME_SECONDS;
+  const token = await new SignJWT({ pwd: passwordMark(passwordHash) })
+    .setProtectedHeader({ alg: ALGORITHM })
+    .setSubject(String(userId))
+    .setIssuedAt(issuedAt)
+    .setExpirationTime(expiresAt)
+    .sign(key);
+  return { token, expires_at: new Date(expiresAt * 1000) };
+}
+
+/**
+ * Marque du mot de passe en cours, portée par le jeton : changer de mot de passe ferme toutes les sessions (CA-37),
+ * sans table de sessions. C'est un extrait du hash du hash : il ne dit rien du mot de passe.
+ */
+const passwordMark = (passwordHash: string) => createHash('sha256').update(passwordHash).digest('base64url').slice(0, 16);
 
 /** Protège toutes les routes déclarées dans `app` : 401 sans jeton valide, sinon request.user est défini. */
 export function requireUser(app: FastifyInstance, { pool, jwtSecret }: AuthOptions) {
   const key = new TextEncoder().encode(jwtSecret);
 
   // onRequest s'exécute avant la lecture du corps : rien n'est traité pour un inconnu
-  app.addHook('onRequest', async (request) => {
-    const userId = await readUserId(request, key);
-    const { rows } = await pool.query<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [userId]);
+  app.addHook('onRequest', async (request, reply) => {
+    const { sub, pwd, iat } = await readToken(request, key);
+    const { rows } = await pool.query<User & { password_hash: string }>(`SELECT ${USER_COLUMNS}, password_hash FROM users WHERE id = $1`, [sub]);
     if (!rows[0]) throw unauthorized();
-    request.user = rows[0];
+    const { password_hash, ...user } = rows[0];
+    if (pwd !== passwordMark(password_hash)) throw unauthorized();
+    request.user = user;
+    request.renewSession = async (passwordHash) => {
+      void reply.header(TOKEN_HEADER, (await issueToken(user.id, passwordHash, key)).token).header('cache-control', 'no-store');
+    };
+    if (Date.now() / 1000 - iat > RENEW_AFTER_SECONDS) await request.renewSession(password_hash);
   });
 }
 
-async function readUserId(request: FastifyRequest, key: Uint8Array): Promise<string> {
+async function readToken(request: FastifyRequest, key: Uint8Array): Promise<{ sub: string; iat: number; pwd: unknown }> {
   const token = /^Bearer (\S+)$/i.exec(request.headers.authorization ?? '')?.[1];
   if (!token) throw unauthorized();
   try {
     // L'algorithme est imposé : celui annoncé par le jeton n'est pas digne de confiance
-    const { payload } = await jwtVerify(token, key, { algorithms: [ALGORITHM], requiredClaims: ['sub', 'exp'] });
-    return payload.sub!;
+    const { payload } = await jwtVerify(token, key, { algorithms: [ALGORITHM], requiredClaims: ['sub', 'iat', 'exp'] });
+    return { sub: payload.sub!, iat: payload.iat!, pwd: payload.pwd };
   } catch {
     throw unauthorized();
   }

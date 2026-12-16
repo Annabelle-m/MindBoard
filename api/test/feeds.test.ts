@@ -77,6 +77,11 @@ describe('CA-1 : flux annoncé par une page', () => {
     ]);
   });
 
+  it('chaîne YouTube par son nom (@…) : flux annoncé loin dans la page', () => {
+    const html = `<script>${'x'.repeat(700_000)}</script><link rel="alternate" type="application/rss+xml" title="RSS" href="https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv">`;
+    expect(findFeedLinks(html, 'https://www.youtube.com/@exemple')).toEqual(['https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv']);
+  });
+
   it('page d’une chaîne YouTube : flux de la chaîne', () => {
     expect(findFeedLinks('', 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv/videos'))
       .toEqual(['https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv']);

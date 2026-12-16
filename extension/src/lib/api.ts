@@ -3,7 +3,7 @@
 // - jeton ajouté automatiquement en Authorization: Bearer ;
 // - 401 sur une route protégée : le jeton est supprimé, ce qui ramène les pages à l'écran de connexion
 //   (elles écoutent onTokenChange).
-import { clearToken, getApiUrl, getToken } from './storage';
+import { clearToken, getApiUrl, getToken, setToken } from './storage';
 
 export class ApiError extends Error {
   constructor(
@@ -33,11 +33,9 @@ export interface ApiOptions {
 
 export async function api<T = unknown>(path: string, { method = 'GET', body, auth = true }: ApiOptions = {}): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' });
+  const token = auth ? await getToken() : null;
   if (body !== undefined) headers.set('Content-Type', 'application/json');
-  if (auth) {
-    const token = await getToken();
-    if (token) headers.set('Authorization', `Bearer ${token}`);
-  }
+  if (token) headers.set('Authorization', `Bearer ${token}`);
 
   let response: Response;
   try {
@@ -50,11 +48,16 @@ export async function api<T = unknown>(path: string, { method = 'GET', body, aut
     throw new NetworkError();
   }
 
+  // Session prolongée (auth CA-38), sauf si l'utilisateur s'est déconnecté ou a changé de compte pendant la requête
+  const renewed = response.headers.get('X-Session-Token');
+  if (renewed && token && (await getToken()) === token) await setToken(renewed);
+
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    if (response.status === 401 && auth) await clearToken();
+    // Le jeton refusé peut avoir été remplacé entre-temps par une autre requête : on garde alors le nouveau
+    if (response.status === 401 && auth && (await getToken()) === token) await clearToken();
     const error = data?.error;
     throw new ApiError(
       response.status,

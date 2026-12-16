@@ -110,4 +110,22 @@ describe('Erreurs', () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     await expect(api('/cards/1', { method: 'DELETE' })).resolves.toBeUndefined();
   });
+
+  it('auth CA-38 : le jeton prolongé remplace l\'ancien, sauf après une déconnexion', async () => {
+    const store = installFakeChrome({ token: 'ancien' });
+    const renewed = () => new Response('{}', { status: 200, headers: { 'X-Session-Token': 'nouveau' } });
+    fetchMock.mockImplementationOnce(async () => renewed());
+    await api('/me');
+    expect(store.token).toBe('nouveau');
+    fetchMock.mockImplementationOnce(async () => { delete store.token; return renewed(); });
+    await api('/me');
+    expect(store.token).toBeUndefined();
+  });
+
+  it('auth CA-38 : un 401 sur un jeton déjà remplacé ne déconnecte pas', async () => {
+    const store = installFakeChrome({ token: 'ancien' });
+    fetchMock.mockImplementationOnce(async () => { store.token = 'nouveau'; return new Response('{}', { status: 401 }); });
+    await expect(api('/me')).rejects.toMatchObject({ status: 401 });
+    expect(store.token).toBe('nouveau');
+  });
 });

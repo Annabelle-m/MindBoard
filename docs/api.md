@@ -6,7 +6,7 @@
 
 - **URL de base** : configurable dans l'extension (page d'options) ; par défaut l'API hébergée `https://mindboard-api-a8lr.onrender.com` ([docs/config/render.md](config/render.md)), `http://localhost:3000` en développement.
 - **Format** : JSON en entrée et en sortie (`Content-Type: application/json`), UTF-8. Dates au format ISO 8601 (`2026-12-15T09:00:00.000Z`). Identifiants : nombres entiers.
-- **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register`, `POST /auth/login` et `POST /auth/reset-password`. Jeton JWT HS256 valable 2 heures ([D-03](tasks/lot-0-cadrage.md)).
+- **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register`, `POST /auth/login` et `POST /auth/reset-password`. Jeton JWT HS256 valable 30 jours. S'il a plus de 24 h, la réponse contient un nouveau jeton dans `X-Session-Token`, à utiliser à la place ([D-03](tasks/lot-0-cadrage.md)).
 - **Taille des corps** : 512 Ko au plus (au-delà : 413). Les champs inconnus sont refusés (400).
 - **Propriété** : chaque route ne voit que les données de l'utilisateur du jeton. Une ressource qui n'existe pas **ou** qui appartient à un autre utilisateur renvoie la même réponse 404, pour ne rien révéler.
 - **CORS** : non activé. L'extension appelle l'API depuis ses propres pages grâce à `host_permissions` (Chrome et Firefox ne lui appliquent pas CORS) ; un site web ne peut donc pas lire les réponses de l'API.
@@ -104,7 +104,7 @@ Génère un nouveau code de récupération (comptes créés avant A-11, code per
 - Au moins un champ parmi `first_name`, `last_name`, `email` et `new_password`. Mêmes règles qu'à l'inscription. Les champs absents ne changent pas.
 - `current_password` est **obligatoire dès que `email` ou `new_password` est envoyé**, et inutile pour les noms.
 - **200** `{ "user": User }` · **400** · **403** `WRONG_PASSWORD` · **409** `EMAIL_TAKEN`
-- Changer le mot de passe ne révoque pas les jetons déjà émis (pas de table de sessions, D-03).
+- Changer le mot de passe refuse tous les jetons déjà émis (401). La réponse contient le nouveau jeton de cet appareil dans `X-Session-Token`.
 
 ### `GET /me/language` et `PUT /me/language`
 

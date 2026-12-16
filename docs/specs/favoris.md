@@ -26,8 +26,8 @@ Un article ne devient une carte que si l'utilisateur le demande : sinon le white
 
 ### Abonnements
 
-- **CA-1** `POST /subscriptions` avec `url` (adresse `http` ou `https`, 2 048 caractères au plus) → 201 avec l'abonnement, dont le titre est celui du flux. L'adresse peut être celle du flux, ou d'une page qui annonce un flux (le premier annoncé est suivi). Les éléments du flux sont enregistrés dans la même transaction que l'abonnement. Champ absent, inconnu ou adresse invalide → 400, rien n'est écrit.
-- **CA-2** Adresse lisible, mais ni flux ni page qui en annonce un → 422 `NO_FEED`. Site injoignable, réponse en erreur, trop lente (8 s) ou trop grosse (2 Mo) → 502 `FEED_UNAVAILABLE`. Rien n'est écrit.
+- **CA-1** `POST /subscriptions` avec `url` (adresse `http` ou `https`, 2 048 caractères au plus) → 201 avec l'abonnement, dont le titre est celui du flux. L'adresse peut être celle du flux, ou d'une page qui annonce un flux (le premier annoncé est suivi). Si la page n'en annonce pas, l'API essaie les adresses habituelles (`/feed`, `/rss`, `/rss.xml`, `/feed.xml`, `/atom.xml`, `/index.xml`), sous la page puis à la racine du site. Les éléments du flux sont enregistrés dans la même transaction que l'abonnement. Champ absent, inconnu ou adresse invalide → 400, rien n'est écrit.
+- **CA-2** Adresse lisible, mais ni flux ni page qui en annonce un → 422 `NO_FEED`. Site injoignable, réponse en erreur, trop lente (8 s) ou flux trop gros (2 Mo) → 502 `FEED_UNAVAILABLE`. Rien n'est écrit. Une page web de plus de 2 Mo n'est lue que jusqu'à cette limite.
 - **CA-3** Déjà abonné au même flux → 409 `SUBSCRIPTION_EXISTS`, garanti par PostgreSQL (`subscriptions_user_feed_key`). Un autre utilisateur peut s'abonner au même flux.
 - **CA-4** 20 abonnements au plus par utilisateur : le vingt et unième → 409 `TOO_MANY_SUBSCRIPTIONS`.
 - **CA-5** Domaine interdit, pour l'adresse donnée comme pour le flux trouvé → 422 `DOMAIN_BLOCKED`. Les éléments d'un flux qui pointent vers un domaine interdit sont écartés.
