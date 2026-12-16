@@ -9,7 +9,7 @@ Toutes les pages de l'extension suivent le design : mêmes couleurs, mêmes comp
 - **Connexion** (`login.html`) : connexion et inscription ; c'est là que mène « Déconnexion » depuis une page ([auth](auth.md), CA-24).
 - **Accueil** (`home.html`) : salutation, recherche, **fil d'attente** (cartes sans résumé ni cours), [recommandations](recommandations.md) et [cours récemment consultés](cours.md), avec leur progression.
 - **Bibliothèque** (`library.html`) : toutes les cartes rangées dans un encart par catégorie, sur 3 colonnes, ou en liste ; recherche, filtres et tri.
-- **Paramètres** (`options.html`) : à gauche, les catégories et les [centres d'intérêt](recommandations.md) ; à droite, le choix de l'IA (service gratuit ou clé personnelle), la langue des résumés et des cours ([génération](generation.md), CA-36), puis l'état du serveur.
+- **Paramètres** (`options.html`) : à gauche, les catégories et les [centres d'intérêt](recommandations.md) ; à droite, le choix de l'IA (service gratuit ou l'une de ses [clés](cle-api.md)), la langue des résumés et des cours ([génération](generation.md), CA-36), puis l'état du serveur.
 - **Mon profil** (`profile.html`) : informations du compte, qu'on peut modifier, changement de mot de passe et suppression du compte.
 
 Chaque champ de mot de passe de l'extension a un bouton « œil » qui l'affiche ou le masque.

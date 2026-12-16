@@ -9,7 +9,7 @@
 // B-08 : « Résumer » et « Cours » depuis le popup : carte créée ou réutilisée, attente, double clic, 503, onglet ouvert.
 // B-09 : vue d'une génération (sources, fournisseur, Markdown assaini) ; résumés et cours d'une carte dans le whiteboard.
 // B-10 : whiteboard : plusieurs cartes sélectionnées (Maj+clic), l'ordre de sélection devient l'ordre des sources ; 503.
-// B-11 : options : clé LLM enregistrée (••••1234), refusée, remplacée, supprimée ; champ vidé, rien dans chrome.storage.
+// B-11 : options : clés LLM ajoutées (••••1234), refusées, activées, désactivées, supprimées ; champ vidé, rien dans chrome.storage.
 // B-12 : navigation commune, accueil (fil d'attente, favorites) et bibliothèque (recherche, filtres, suppression).
 // Avec la vraie API, lancer aussi le faux LLM (scripts/fake-llm.mjs) et l'API avec GEMINI_BASE_URL=http://127.0.0.1:4010.
 // Usage : npm run check:chrome (la première fois : npx playwright install chromium).
@@ -55,7 +55,8 @@ await new Promise((ok) => pages.listen(8081, '127.0.0.1', ok));
 
 const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'mindboard-')), {
   channel: 'chromium', // nouveau mode headless : seul à charger les extensions
-  args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
+  // L'API en ligne est rendue injoignable : un contrôle ne doit jamais créer de compte dans la vraie base.
+  args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--host-resolver-rules=MAP *.onrender.com ~NOTFOUND'],
 });
 const errors = [];
 let failed = false;
@@ -109,8 +110,11 @@ try {
   const id = new URL(worker.url()).host;
   check(`B-01 service worker démarré (${worker.url()})`, worker.url().endsWith('/background.js'));
 
+  // L'URL par défaut est celle de l'API en ligne (vérifiée par tests/storage.test.ts) : ici, on vise l'API locale.
+  await worker.evaluate(() => chrome.storage.local.set({ apiUrl: 'http://localhost:3000' }));
+
   const options = await open(id, 'options');
-  check('B-01 options : URL par défaut', (await options.inputValue('#api-url')) === 'http://localhost:3000');
+  check('B-01 options : URL de l\'API réglée', (await options.inputValue('#api-url')) === 'http://localhost:3000');
   check('CA-34 sans compte : encart « Serveur » masqué', await options.isHidden('#server-section'));
 
   const whiteboard = await open(id, 'whiteboard');
@@ -362,7 +366,7 @@ try {
   await drag(wb, second.id, 200, 50);
   const reverted = await statusIs(wb, "La carte n'a pas pu être déplacée : Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
   const back = await cardBox(wb, second.id);
-  await wb.evaluate(() => chrome.storage.local.remove('apiUrl'));
+  await wb.evaluate(() => chrome.storage.local.set({ apiUrl: 'http://localhost:3000' }));
   check("B-06 CA-3 échec de l'API : message, et carte remise à sa place d'origine", reverted && back.left === '550px' && back.top === '400px'
     && (await apiCall(popup, 'GET', `/cards/${second.id}`)).body.card.pos_x === 550);
 
@@ -702,12 +706,16 @@ try {
 
   // B-11 : clé LLM depuis la page d'options (déjà ouverte avant la connexion : elle suit onTokenChange).
   const llmStatusIs = (text, timeout = 5000) => options.waitForFunction((t) => document.getElementById('llm-status').textContent === t, text, { timeout }).then(() => true, () => false);
-  const current = () => options.textContent('#llm-current');
+  // Lignes du choix : texte, et celle qui est utilisée
+  const choices = () => options.$$eval('#llm-choices .choice', (rows) => rows.map((row) => [row.querySelector('.choice-text').innerText.replace(/\s*\n\s*/g, ' · '),
+    row.querySelector('input').checked && row.classList.contains('active') && row.querySelector('.choice-state').textContent === 'Utilisé']));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const FREE = 'Service gratuit · Inclus dans MindBoard, rien à configurer.';
+  const serverKeys = async () => (await apiCall(popup, 'GET', '/me/llm-keys')).body.llm_keys;
   const storageHas = (secret) => options.evaluate(async (s) => JSON.stringify(await chrome.storage.local.get(null)).includes(s), secret);
   await options.waitForSelector('#llm-panel:not([hidden])', { timeout: 5000 });
-  await options.waitForFunction(() => document.getElementById('llm-current').textContent !== '', null, { timeout: 5000 });
-  check('B-11 connecté, sans clé : formulaire et « Aucune clé »', (await current()).startsWith('Aucune clé enregistrée')
-    && (await options.isHidden('#llm-delete')) && (await options.isHidden('#llm-logged-out')));
+  await options.waitForFunction(() => document.querySelector('#llm-free.active'), null, { timeout: 5000 });
+  check('B-11 CA-16 connecté, sans clé : service gratuit utilisé', same(await choices(), [[FREE, true]]) && (await options.isHidden('#llm-logged-out')));
   await options.click('#llm-details summary');
   check('B-13 CA-20 paramètres : œil sur la clé d\'API', await eyeWorks(options, '#llm-api-key'));
   // URL en http:// : le champ type=url l'accepte, l'API la refuse.
@@ -717,38 +725,45 @@ try {
   await options.click('#llm-save');
   check('B-11 CA-3 URL en http:// : message, champ de la clé vidé, rien d\'enregistré',
     await llmStatusIs("L'URL doit commencer par https:// et ne contenir ni identifiant, ni « ? », ni « # »."
-    ) && (await options.inputValue('#llm-api-key')) === '' && (await apiCall(popup, 'GET', '/me/llm-key')).status === 404);
+    ) && (await options.inputValue('#llm-api-key')) === '' && (await serverKeys()).length === 0);
   await options.fill('#llm-url', 'https://api.exemple.fr/v1/');
   await options.fill('#llm-api-key', 'sk-test-secret-1234');
   await options.click('#llm-save');
-  const savedKey = (await apiCall(popup, 'GET', '/me/llm-key')).body?.llm_key;
-  check('B-11 CA-7 clé enregistrée : ••••1234 affiché, champ vidé, clé absente de chrome.storage',
-    await llmStatusIs('Clé enregistrée.') && (await current()).startsWith('Clé ••••1234 · modele-test · https://api.exemple.fr/v1 ·')
-    && (await options.inputValue('#llm-api-key')) === '' && !(await storageHas('sk-test-secret'))
-    && savedKey?.key_last4 === '1234' && savedKey.base_url === 'https://api.exemple.fr/v1' && !JSON.stringify(savedKey).includes('sk-test')
-    && (await options.textContent('#llm-save')) === 'Remplacer la clé' && (await options.isVisible('#llm-delete')));
-  await shot(options, 'options-cle-llm', { width: 560, height: 700 });
-  await options.reload();
-  await options.waitForFunction(() => document.getElementById('llm-current').textContent.startsWith('Clé'), null, { timeout: 5000 });
-  check('B-11 après rechargement : clé masquée, URL et modèle préremplis, champ de la clé vide',
-    (await current()).startsWith('Clé ••••1234') && (await options.inputValue('#llm-url')) === 'https://api.exemple.fr/v1'
-    && (await options.inputValue('#llm-model')) === 'modele-test' && (await options.inputValue('#llm-api-key')) === '');
-  await options.click('#llm-details summary'); // replié au rechargement
+  const ONE = 'modele-test · api.exemple.fr · ••••1234';
+  const TWO = 'autre-modele · llm.exemple.fr · ••••9876';
+  check('B-11 CA-7 clé ajoutée : ••••1234 affiché et utilisé, champ vidé, clé absente de chrome.storage',
+    await llmStatusIs('Clé enregistrée et utilisée.') && same(await choices(), [[FREE, false], [ONE, true]])
+    && (await options.inputValue('#llm-api-key')) === '' && !(await storageHas('sk-test-secret')) && !JSON.stringify(await serverKeys()).includes('sk-test'));
+  await options.click('#llm-details summary'); // replié après l'ajout
+  await options.fill('#llm-url', 'https://llm.exemple.fr/v1');
   await options.fill('#llm-model', 'autre-modele');
   await options.fill('#llm-api-key', 'sk-autre-cle-9876');
   await options.click('#llm-save');
-  check('B-11 CA-7 remplacer : nouveau modèle et ••••9876',
-    await llmStatusIs('Clé enregistrée.') && (await current()).startsWith('Clé ••••9876 · autre-modele')
-    && (await apiCall(popup, 'GET', '/me/llm-key')).body.llm_key.key_last4 === '9876' && !(await storageHas('sk-autre')));
+  await options.waitForFunction(() => document.querySelectorAll('.own-key').length === 2, null, { timeout: 5000 });
+  check('B-11 CA-14 seconde clé : elle est utilisée, la première est gardée', same(await choices(), [[FREE, false], [ONE, false], [TWO, true]]));
+  await shot(options, 'options-cle-llm', { width: 1280, height: 900 });
+  await options.click('#llm-free');
+  check('B-11 CA-16 un clic sur le service gratuit : clés gardées, aucune utilisée',
+    await llmStatusIs('Service gratuit utilisé. Vos clés restent enregistrées.') && same(await choices(), [[FREE, true], [ONE, false], [TWO, false]])
+    && same((await serverKeys()).map((k) => k.active), [false, false]));
+  await options.click(`.own-key .choice:has-text("modele-test")`);
+  await llmStatusIs('Votre clé est utilisée.');
+  await options.reload();
+  await options.waitForFunction(() => document.querySelectorAll('.own-key').length === 2, null, { timeout: 5000 });
+  check('B-11 CA-16 un clic sur une clé : utilisée, toujours après rechargement', same(await choices(), [[FREE, false], [ONE, true], [TWO, false]]));
+  await options.evaluate(() => chrome.storage.local.set({ apiUrl: 'http://localhost:3999' }));
+  await options.click('#llm-free');
+  const failedSwitch = await llmStatusIs("Serveur injoignable, vérifiez qu'il est démarré puis réessayez") && same(await choices(), [[FREE, false], [ONE, true], [TWO, false]]);
+  await options.evaluate(() => chrome.storage.local.set({ apiUrl: 'http://localhost:3000' }));
+  check('B-11 CA-16 échec : message, et l\'ancien choix reste affiché', failedSwitch);
   options.once('dialog', (d) => d.dismiss());
-  await options.click('#llm-delete');
+  await options.click('.own-key .choice-delete');
   await options.waitForTimeout(300);
-  const keptAfterCancel = (await apiCall(popup, 'GET', '/me/llm-key')).status === 200;
+  const keptAfterCancel = (await serverKeys()).length === 2;
   options.once('dialog', (d) => d.accept());
-  await options.click('#llm-delete');
-  check('B-11 CA-7 supprimer : annulation sans effet, puis clé supprimée',
-    keptAfterCancel && await llmStatusIs('Clé supprimée.') && (await current()).startsWith('Aucune clé enregistrée')
-    && (await apiCall(popup, 'GET', '/me/llm-key')).status === 404 && (await options.isHidden('#llm-delete')));
+  await options.click('.own-key .choice-delete');
+  check('B-11 CA-7, CA-15 supprimer la clé utilisée : annulation sans effet, puis retour au service gratuit, l\'autre gardée',
+    keptAfterCancel && await llmStatusIs('Clé supprimée.') && same(await choices(), [[FREE, true], [TWO, false]]));
 
   // B-12 : navigation, accueil et bibliothèque. Compte neuf, pour partir d'un état connu.
   const navLabels = (tab) => tab.$$eval('#app-nav .nav-list .label', (els) => els.map((el) => el.textContent).join('|'));

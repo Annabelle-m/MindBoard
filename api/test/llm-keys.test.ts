@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { createPool } from '../src/db.ts';
-import { testConfig } from './helpers/db.ts';
+import { asOwner, testConfig } from './helpers/db.ts';
 import { startFakeLlm } from './helpers/fake-llm.ts';
 import { createSession, type Session } from './helpers/session.ts';
 
@@ -47,24 +47,27 @@ afterAll(async () => {
   await llm.close();
 });
 
-const put = (user: Session, payload: object = body) => user.request('PUT', '/me/llm-key', payload);
+const add = (user: Session, payload: object = body) => user.request('POST', '/me/llm-keys', payload);
 const save = async (user: Session, payload: object = body) => {
-  const res = await put(user, payload);
-  expect(res.statusCode).toBe(200);
+  const res = await add(user, payload);
+  expect(res.statusCode).toBe(201);
   return res;
 };
-const read = (user: Session) => user.request('GET', '/me/llm-key');
-const rows = async () => (await pool.query('SELECT * FROM user_llm_keys ORDER BY user_id')).rows;
+const read = (user: Session) => user.request('GET', '/me/llm-keys');
+const list = async (user: Session): Promise<{ id: number; key_last4: string; active: boolean }[]> => (await read(user)).json().llm_keys;
+const idOf = (res: { json(): { llm_key: { id: number } } }) => res.json().llm_key.id;
+const activate = (user: Session, id: number, active = true) => user.request('PATCH', `/me/llm-keys/${id}`, { active });
+const rows = async () => (await pool.query('SELECT * FROM user_llm_keys ORDER BY id')).rows;
 
-it.each(['GET', 'PUT', 'DELETE'] as const)('CA-8 : %s /me/llm-key exige un jeton', async (method) => {
-  expect((await app.inject({ method, url: '/me/llm-key' })).statusCode).toBe(401);
+it.each([['GET', ''], ['POST', ''], ['PATCH', '/1'], ['DELETE', '/1']] as const)('CA-8 : %s /me/llm-keys%s exige un jeton', async (method, path) => {
+  expect((await app.inject({ method, url: `/me/llm-keys${path}` })).statusCode).toBe(401);
 });
 
 describe('enregistrer, consulter, supprimer', () => {
-  it('CA-1 : PUT renvoie les 4 derniers caractères, la clé est chiffrée en base', async () => {
-    const expected = { llm_key: { base_url: BASE_URL, model: 'modele-user', key_last4: '1234', updated_at: expect.any(String) } };
-    expect((await save(ana)).json()).toEqual(expected);
-    expect((await read(ana)).json()).toEqual(expected);
+  it('CA-1 : POST renvoie les 4 derniers caractères, la clé est chiffrée en base', async () => {
+    const expected = { id: expect.any(Number), base_url: BASE_URL, model: 'modele-user', key_last4: '1234', active: true, updated_at: expect.any(String) };
+    expect((await save(ana)).json()).toEqual({ llm_key: expected });
+    expect((await read(ana)).json()).toEqual({ llm_keys: [expected] });
 
     const [row] = await rows();
     expect(row.user_id).toBe(ana.id);
@@ -76,9 +79,8 @@ describe('enregistrer, consulter, supprimer', () => {
 
   it('CA-2 : la même clé enregistrée deux fois donne deux IV et deux chiffrés différents', async () => {
     await save(ana);
-    const [first] = await rows();
     await save(ana);
-    const [second] = await rows();
+    const [first, second] = await rows();
     expect(second.key_iv).not.toEqual(first.key_iv);
     expect(second.key_ciphertext).not.toEqual(first.key_ciphertext);
   });
@@ -97,46 +99,88 @@ describe('enregistrer, consulter, supprimer', () => {
     ['CA-3 : clé absente', { api_key: undefined }, 'api_key', 'required'],
     ['CA-3 : modèle vide', { model: '  ' }, 'model', 'too_small'],
     ['CA-3 : champ inconnu', { user_id: 1 }, 'user_id', 'unknown'],
-  ])('%s → 400, la clé précédente est intacte (CA-9)', async (_label, change, field, issue) => {
+  ])('%s → 400, les clés précédentes sont intactes (CA-9)', async (_label, change, field, issue) => {
     const refused = { ...body, ...change };
-    expect((await put(ana, refused)).statusCode).toBe(400);
+    expect((await add(ana, refused)).statusCode).toBe(400);
     expect(await rows()).toEqual([]);
 
     await save(ana);
     const before = await rows();
-    const res = await put(ana, refused);
+    const res = await add(ana, refused);
     expect(res.statusCode).toBe(400);
     expect(res.json().error.details).toEqual([{ field, issue }]);
     expect(await rows()).toEqual(before);
   });
 
-  it('CA-9, CA-10 : un second PUT remplace tout, sur une seule ligne, sans « / » final', async () => {
-    await save(ana);
-    await save(ana, { base_url: 'https://autre.exemple/api//', model: 'autre', api_key: 'sk-nouvelle-9876' });
-    expect((await read(ana)).json().llm_key)
-      .toMatchObject({ base_url: 'https://autre.exemple/api', model: 'autre', key_last4: '9876' });
-    expect(await rows()).toHaveLength(1);
+  it('CA-10 : les « / » finaux de l’adresse sont retirés', async () => {
+    expect((await save(ana, { ...body, base_url: 'https://autre.exemple/api//' })).json().llm_key.base_url).toBe('https://autre.exemple/api');
   });
 
-  it('CA-5 : 404 sans clé ; DELETE → 204, puis 404', async () => {
-    expect((await read(ana)).statusCode).toBe(404);
-    expect((await ana.request('DELETE', '/me/llm-key')).statusCode).toBe(404);
-    await save(ana);
-    expect((await ana.request('DELETE', '/me/llm-key')).statusCode).toBe(204);
-    expect((await read(ana)).json().error.code).toBe('NOT_FOUND');
+  it('CA-5 : liste vide sans clé ; DELETE → 204, puis 404', async () => {
+    expect((await read(ana)).json()).toEqual({ llm_keys: [] });
+    const url = `/me/llm-keys/${idOf(await save(ana))}`;
+    expect((await ana.request('DELETE', url)).statusCode).toBe(204);
+    expect((await ana.request('DELETE', url)).json().error.code).toBe('NOT_FOUND');
     expect(await rows()).toEqual([]);
   });
 
-  it('CA-8 : la clé d’un autre n’est ni visible, ni supprimée, ni modifiée', async () => {
-    await save(ana);
+  it('CA-8 : les clés d’un autre ne sont ni visibles, ni supprimées, ni modifiées', async () => {
+    const id = idOf(await save(ana));
+    const own = idOf(await save(tom, { ...body, api_key: 'sk-cle-de-tom-5678' }));
     const before = await rows();
-    expect((await read(tom)).statusCode).toBe(404);
-    expect((await tom.request('DELETE', '/me/llm-key')).statusCode).toBe(404);
-    expect(await rows()).toEqual(before);
+    expect((await list(tom)).map((key) => key.id)).toEqual([own]);
+    for (const active of [true, false]) expect((await activate(tom, id, active)).statusCode).toBe(404);
+    expect((await tom.request('DELETE', `/me/llm-keys/${id}`)).statusCode).toBe(404);
+    expect(await rows()).toEqual(before); // la clé active de Tom l'est restée
+  });
+});
 
-    await save(tom, { ...body, api_key: 'sk-cle-de-tom-5678' });
-    expect((await read(ana)).json().llm_key.key_last4).toBe('1234');
-    expect((await read(tom)).json().llm_key.key_last4).toBe('5678');
+describe('choisir la clé utilisée', () => {
+  const active = async (user: Session) => (await list(user)).map((key) => [key.key_last4, key.active]);
+  const two = async () => [idOf(await save(ana)), idOf(await save(ana, { ...body, api_key: 'sk-seconde-cle-9876' }))] as const;
+
+  it('CA-14 : ajouter une clé l’active et garde l’autre ; activer l’une désactive l’autre', async () => {
+    const [first] = await two();
+    expect(await active(ana)).toEqual([['1234', false], ['9876', true]]);
+    expect((await activate(ana, first)).json().llm_key).toMatchObject({ id: first, active: true });
+    expect(await active(ana)).toEqual([['1234', true], ['9876', false]]);
+  });
+
+  it('CA-15 : désactiver ou supprimer la clé active → aucune active, les autres conservées', async () => {
+    const [first, second] = await two();
+    expect((await activate(ana, second, false)).json().llm_key.active).toBe(false);
+    expect(await active(ana)).toEqual([['1234', false], ['9876', false]]);
+    await activate(ana, second);
+    await ana.request('DELETE', `/me/llm-keys/${second}`);
+    expect(await active(ana)).toEqual([['1234', false]]);
+    expect((await activate(ana, first)).statusCode).toBe(200);
+  });
+
+  it('CA-14 : PostgreSQL refuse deux clés actives ; deux activations simultanées n’en laissent qu’une', async () => {
+    const [first, second] = await two();
+    await expect(pool.query('UPDATE user_llm_keys SET is_active = true WHERE user_id = $1', [ana.id]))
+      .rejects.toMatchObject({ constraint: 'user_llm_keys_one_active' });
+    const answers = await Promise.all([first, second, first, second].map((id) => activate(ana, id)));
+    expect(answers.map((res) => res.statusCode)).toEqual([200, 200, 200, 200]);
+    expect((await list(ana)).filter((key) => key.active)).toHaveLength(1);
+  });
+
+  it('CA-14 : clé inconnue ou corps invalide → l’ancienne reste active', async () => {
+    await save(ana);
+    expect((await activate(ana, 999_999)).statusCode).toBe(404);
+    const { id } = (await list(ana))[0]!;
+    for (const payload of [{}, { active: 'oui' }, { active: true, model: 'x' }]) {
+      expect((await ana.request('PATCH', `/me/llm-keys/${id}`, payload)).statusCode).toBe(400);
+    }
+    expect(await active(ana)).toEqual([['1234', true]]);
+  });
+
+  it('CA-17 : la sixième clé est refusée, rien ne change', async () => {
+    for (let n = 0; n < 5; n++) await save(ana);
+    const before = await rows();
+    const res = await add(ana);
+    expect([res.statusCode, res.json().error.code]).toEqual([409, 'TOO_MANY_KEYS']);
+    expect(await rows()).toEqual(before);
   });
 });
 
@@ -144,7 +188,7 @@ describe('génération avec la clé de l’utilisateur', () => {
   const answer = { text: JSON.stringify({ title: 'Titre', sections: [{ title: 'T', content: 'C' }] }) };
   const generate = async (user: Session, server = app) => {
     const card = await user.request('POST', '/cards', {
-      url: `https://exemple.fr/${user.id}`, title: 'Titre', kind: 'article', content: 'Contenu',
+      url: `https://exemple.fr/${user.id}/${llm.requests.length}`, title: 'Titre', kind: 'article', content: 'Contenu',
     });
     return server.inject({
       method: 'POST', url: '/generations', headers: user.headers,
@@ -174,6 +218,17 @@ describe('génération avec la clé de l’utilisateur', () => {
     expect(llm.requests[1]!.authorization).toBe('Bearer cle-secrete-gemini');
   });
 
+  it('CA-15 : une clé désactivée n’est jamais appelée ; réactivée, elle resert', async () => {
+    llm.replies.user = answer;
+    llm.replies.gemini = answer;
+    const id = idOf(await save(ana));
+    await activate(ana, id, false);
+    expect((await generate(ana)).json().generation.provider).toBe('gemini');
+    expect(called()).toEqual(['gemini']);
+    await activate(ana, id);
+    expect((await generate(ana)).json().generation.provider).toBe('user');
+  });
+
   it('CA-8 : la clé d’Ana ne sert pas aux générations de Tom', async () => {
     llm.replies.user = answer;
     llm.replies.gemini = answer;
@@ -198,23 +253,28 @@ describe('génération avec la clé de l’utilisateur', () => {
     llm.replies.user = answer;
     llm.replies.gemini = answer;
     await save(ana);
-    await pool.query('UPDATE user_llm_keys SET key_ciphertext = set_byte(key_ciphertext, 0, get_byte(key_ciphertext, 0) # 1)');
+    // Le rôle de l'API n'a pas le droit de modifier une clé, seulement de l'activer
+    const alter = 'UPDATE user_llm_keys SET key_ciphertext = set_byte(key_ciphertext, 0, get_byte(key_ciphertext, 0) # 1)';
+    await expect(pool.query(alter)).rejects.toMatchObject({ code: '42501' });
+    await asOwner((client) => client.query(alter));
     expect((await generate(ana)).json().generation.provider).toBe('gemini');
     expect(called()).toEqual(['gemini']);
   });
 
   it('CA-4 : aucune réponse ni aucun journal ne contient la clé, même en cas d’échec', async () => {
     llm.replies.user = { status: 500 };
+    const saved = await save(ana);
     const responses = [
-      await save(ana),
+      saved,
       await read(ana),
-      await put(ana, { ...body, base_url: 'http://refuse.exemple' }),
-      await put(ana, { ...body, api_key: `${KEY} ` + 'x'.repeat(500) }),
+      await activate(ana, idOf(saved)),
+      await add(ana, { ...body, base_url: 'http://refuse.exemple' }),
+      await add(ana, { ...body, api_key: `${KEY} ` + 'x'.repeat(500) }),
       await ana.request('GET', '/me'),
       await generate(ana),
-      await ana.request('DELETE', '/me/llm-key'),
+      await ana.request('DELETE', `/me/llm-keys/${idOf(saved)}`),
     ];
-    expect(responses.map((res) => res.statusCode)).toEqual([200, 200, 400, 400, 200, 503, 204]);
+    expect(responses.map((res) => res.statusCode)).toEqual([201, 200, 200, 400, 400, 200, 503, 204]);
     for (const res of responses) expect(res.body).not.toContain(KEY);
     // Les journaux ont bien été capturés, et l'échec de ce fournisseur s'y trouve
     expect(logs).toContain('"provider":"user"');

@@ -1,4 +1,4 @@
-// Fausse API conforme à docs/api.md pour /health, /auth/* (dont reset-password), /me (GET, PATCH, DELETE), /me/recovery-code, /me/llm-key, /cards, /categories, /preferences, /recommendations, POST et GET /generations.
+// Fausse API conforme à docs/api.md pour /health, /auth/* (dont reset-password), /me (GET, PATCH, DELETE), /me/recovery-code, /me/llm-keys, /cards, /categories, /preferences, /recommendations, POST et GET /generations.
 // Génération : réponse factice après 800 ms, avec une section piégée (HTML et liens dangereux) ; 503 si le contenu d'une carte source contient « LLM indisponible ».
 // Sert aux tests sans PostgreSQL ; la vraie API (api/) reste la référence. Validation volontairement réduite.
 // Données en mémoire, perdues à l'arrêt. Aucun vrai JWT : le jeton est « factice-<id> ».
@@ -33,6 +33,7 @@ export function createFakeApi() {
   const KINDS = ['article', 'documentation', 'video', 'post'];
   // Code de récupération (A-11) : gardé en clair ici, haché par la vraie API. Comparé sans casse, espaces ni tirets.
   const plainCode = (code) => String(code ?? '').replace(/[\s-]/g, '').toUpperCase();
+  let llmKeyId = 0;
   let codeCounter = 0;
   const newCode = () => `TEST-CODE-${String(++codeCounter).padStart(4, '0')}-ABCD`;
   const error = (status, code, message, details) => [status, { error: { code, message, ...(details && { details }) } }];
@@ -138,25 +139,33 @@ export function createFakeApi() {
       return [204, null];
     }
 
-    // Clé LLM : gardée en clair en mémoire (fausse API seulement) ; jamais renvoyée, comme dans la vraie API.
-    if (path === '/me/llm-key') {
-      const shown = (k) => ({ base_url: k.base_url, model: k.model, key_last4: k.api_key.slice(-4), updated_at: k.updated_at });
-      if (method === 'GET') return current.llmKey ? [200, { llm_key: shown(current.llmKey) }] : error(404, 'NOT_FOUND', 'Aucune clé LLM enregistrée.');
-      if (method === 'DELETE') {
-        if (!current.llmKey) return error(404, 'NOT_FOUND', 'Aucune clé LLM enregistrée.');
-        delete current.llmKey;
-        return [204, null];
-      }
-      if (method === 'PUT') {
+    // Clés LLM : gardées en clair en mémoire (fausse API seulement) ; jamais renvoyées, comme dans la vraie API.
+    if (path === '/me/llm-keys' || path.startsWith('/me/llm-keys/')) {
+      current.llmKeys ??= [];
+      const shown = (k) => ({ id: k.id, base_url: k.base_url, model: k.model, key_last4: k.api_key.slice(-4), active: k.active, updated_at: k.updated_at });
+      if (method === 'GET') return [200, { llm_keys: current.llmKeys.map(shown) }];
+      if (method === 'POST') {
         const details = [];
         if (typeof body?.base_url !== 'string' || !/^https:\/\/[\w.~:/%-]+$/.test(body.base_url) || body.base_url.length > 500)
           details.push({ field: 'base_url', issue: 'invalid' });
         if (typeof body?.model !== 'string' || !body.model.trim() || body.model.length > 200) details.push({ field: 'model', issue: 'invalid' });
         if (typeof body?.api_key !== 'string' || !/^[!-~]{8,500}$/.test(body.api_key)) details.push({ field: 'api_key', issue: 'invalid' });
         if (details.length) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', details);
-        current.llmKey = { base_url: body.base_url.replace(/\/+$/, ''), model: body.model.trim(), api_key: body.api_key, updated_at: new Date().toISOString() };
-        return [200, { llm_key: shown(current.llmKey) }];
+        if (current.llmKeys.length >= 5) return error(409, 'TOO_MANY_KEYS', 'Vous avez déjà 5 clés : supprimez-en une.');
+        for (const k of current.llmKeys) k.active = false;
+        const key = { id: (llmKeyId += 1), base_url: body.base_url.replace(/\/+$/, ''), model: body.model.trim(), api_key: body.api_key, active: true, updated_at: new Date().toISOString() };
+        current.llmKeys.push(key);
+        return [201, { llm_key: shown(key) }];
       }
+      const key = current.llmKeys.find((k) => k.id === Number(path.split('/')[3]));
+      if (!key) return error(404, 'NOT_FOUND', 'Clé LLM introuvable.');
+      if (method === 'PATCH') {
+        if (body.active) for (const k of current.llmKeys) k.active = false;
+        key.active = body.active;
+        return [200, { llm_key: shown(key) }];
+      }
+      current.llmKeys.splice(current.llmKeys.indexOf(key), 1);
+      return [204, null];
     }
 
     if (method === 'GET' && path === '/categories') {

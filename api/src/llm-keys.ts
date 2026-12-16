@@ -1,10 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { ApiError } from './errors.ts';
 import type { LlmProvider } from './llm.ts';
-import { parse, text } from './validation.ts';
+import { idParams, parse, text } from './validation.ts';
 
 const CIPHER = 'aes-256-gcm';
 const IV_BYTES = 12;
@@ -12,12 +12,14 @@ const CONTENT_BUDGET = 40_000;
 
 /** Clé telle que l'API la renvoie : seuls les 4 derniers caractères sont visibles. */
 interface LlmKey {
+  id: number;
   base_url: string;
   model: string;
   key_last4: string;
+  active: boolean;
   updated_at: Date;
 }
-const LLM_KEY_COLUMNS = 'base_url, model, key_last4, updated_at';
+const LLM_KEY_COLUMNS = 'id, base_url, model, key_last4, is_active AS active, updated_at';
 
 /** Clé chiffrée, telle qu'elle est enregistrée. */
 interface EncryptedKey {
@@ -34,7 +36,12 @@ const keyBody = z.strictObject({
   api_key: z.string().trim().min(8).max(500).regex(/^[!-~]*$/),
 });
 
-const keyNotFound = () => new ApiError(404, 'NOT_FOUND', 'Aucune clé LLM enregistrée.');
+const updateBody = z.strictObject({ active: z.boolean() });
+
+/** Clés par utilisateur (CA-17). */
+const MAX_KEYS = 5;
+
+const keyNotFound = () => new ApiError(404, 'NOT_FOUND', 'Clé LLM introuvable.');
 
 interface LlmKeyOptions {
   pool: Pool;
@@ -42,47 +49,83 @@ interface LlmKeyOptions {
   encryptionKey: Buffer;
 }
 
-/** Routes de la clé LLM personnelle, à déclarer dans le bloc protégé. Chaque requête SQL est filtrée par user_id. */
+/** Routes des clés LLM personnelles, à déclarer dans le bloc protégé. Chaque requête SQL est filtrée par user_id. */
 export function llmKeyRoutes(app: FastifyInstance, { pool, encryptionKey }: LlmKeyOptions) {
-  app.get('/me/llm-key', async (request) => {
+  app.get('/me/llm-keys', async (request) => {
     const { rows } = await pool.query<LlmKey>(
-      `SELECT ${LLM_KEY_COLUMNS} FROM user_llm_keys WHERE user_id = $1`, [request.user.id]);
-    if (!rows[0]) throw keyNotFound();
-    return { llm_key: rows[0] };
+      `SELECT ${LLM_KEY_COLUMNS} FROM user_llm_keys WHERE user_id = $1 ORDER BY id`, [request.user.id]);
+    return { llm_keys: rows };
   });
 
-  app.put('/me/llm-key', async (request) => {
+  app.post('/me/llm-keys', async (request, reply) => {
     const body = parse(keyBody, request.body);
     const encrypted = encrypt(body.api_key, encryptionKey);
-    // user_id est la clé primaire : un second enregistrement remplace le premier
-    const { rows } = await pool.query<LlmKey>(
-      `INSERT INTO user_llm_keys (user_id, base_url, model, key_ciphertext, key_iv, key_tag, key_last4)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (user_id) DO UPDATE SET
-         base_url = EXCLUDED.base_url, model = EXCLUDED.model, key_ciphertext = EXCLUDED.key_ciphertext,
-         key_iv = EXCLUDED.key_iv, key_tag = EXCLUDED.key_tag, key_last4 = EXCLUDED.key_last4, updated_at = now()
-       RETURNING ${LLM_KEY_COLUMNS}`,
-      [request.user.id, body.base_url, body.model,
-        encrypted.key_ciphertext, encrypted.key_iv, encrypted.key_tag, body.api_key.slice(-4)]);
-    return { llm_key: rows[0] };
+    const key = await changeKeys(pool, request.user.id, async (client) => {
+      const { rows: [count] } = await client.query<{ keys: number }>('SELECT count(*)::int AS keys FROM user_llm_keys WHERE user_id = $1', [request.user.id]);
+      if (count!.keys >= MAX_KEYS) throw new ApiError(409, 'TOO_MANY_KEYS', `Vous avez déjà ${MAX_KEYS} clés : supprimez-en une.`);
+      await deactivate(client, request.user.id);
+      const { rows } = await client.query<LlmKey>(
+        `INSERT INTO user_llm_keys (user_id, is_active, base_url, model, key_ciphertext, key_iv, key_tag, key_last4)
+         VALUES ($1, true, $2, $3, $4, $5, $6, $7) RETURNING ${LLM_KEY_COLUMNS}`,
+        [request.user.id, body.base_url, body.model,
+          encrypted.key_ciphertext, encrypted.key_iv, encrypted.key_tag, body.api_key.slice(-4)]);
+      return rows[0];
+    });
+    return reply.status(201).send({ llm_key: key });
   });
 
-  app.delete('/me/llm-key', async (request, reply) => {
-    const { rowCount } = await pool.query('DELETE FROM user_llm_keys WHERE user_id = $1', [request.user.id]);
+  app.patch('/me/llm-keys/:id', async (request) => {
+    const { id } = parse(idParams, request.params);
+    const { active } = parse(updateBody, request.body);
+    const key = await changeKeys(pool, request.user.id, async (client) => {
+      if (active) await deactivate(client, request.user.id);
+      const { rows } = await client.query<LlmKey>(
+        `UPDATE user_llm_keys SET is_active = $3 WHERE id = $1 AND user_id = $2 RETURNING ${LLM_KEY_COLUMNS}`, [id, request.user.id, active]);
+      if (!rows[0]) throw keyNotFound(); // l'ancienne clé active le reste
+      return rows[0];
+    });
+    return { llm_key: key };
+  });
+
+  app.delete('/me/llm-keys/:id', async (request, reply) => {
+    const { id } = parse(idParams, request.params);
+    const { rowCount } = await pool.query('DELETE FROM user_llm_keys WHERE id = $1 AND user_id = $2', [id, request.user.id]);
     if (rowCount === 0) throw keyNotFound();
     return reply.status(204).send();
   });
 }
 
+const deactivate = (client: PoolClient, userId: number) =>
+  client.query('UPDATE user_llm_keys SET is_active = false WHERE user_id = $1 AND is_active', [userId]);
+
+/** Une seule transaction (CA-14). L'utilisateur est verrouillé : deux changements simultanés passent l'un après l'autre. */
+async function changeKeys<T>(pool: Pool, userId: number, change: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  let broken: Error | undefined;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    const result = await change(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    // Si même ROLLBACK échoue, la connexion est perdue : le pool doit la jeter
+    await client.query('ROLLBACK').catch((rollbackError: Error) => { broken = rollbackError; });
+    throw error;
+  } finally {
+    client.release(broken);
+  }
+}
+
 /**
- * Fournisseur personnel de l'utilisateur, à essayer avant le relais gratuit. Liste vide s'il n'a pas de clé,
+ * Fournisseur personnel de l'utilisateur, à essayer avant le relais gratuit. Liste vide s'il n'a pas de clé active,
  * ou si elle est indéchiffrable : une clé inutilisable ne doit pas empêcher de générer.
  */
 export async function loadUserProvider(
   { pool, encryptionKey }: LlmKeyOptions, userId: number, log: FastifyBaseLogger,
 ): Promise<LlmProvider[]> {
   const { rows: [row] } = await pool.query<Pick<LlmKey, 'base_url' | 'model'> & EncryptedKey>(
-    'SELECT base_url, model, key_ciphertext, key_iv, key_tag FROM user_llm_keys WHERE user_id = $1', [userId]);
+    'SELECT base_url, model, key_ciphertext, key_iv, key_tag FROM user_llm_keys WHERE user_id = $1 AND is_active', [userId]);
   if (!row) return [];
   try {
     const apiKey = decrypt(row, encryptionKey);

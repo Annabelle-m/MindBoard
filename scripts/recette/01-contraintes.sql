@@ -50,7 +50,7 @@ SELECT r AS resultat FROM (VALUES
   (pg_temp.essai('source : position hors 0..9',    $q$INSERT INTO generation_sources VALUES (4001, 1001, 3001, 10)$q$)),
   (pg_temp.essai('section : même position deux fois', $q$INSERT INTO sections VALUES (4001, 0, 'Autre', 'Contenu')$q$)),
   (pg_temp.essai('section au titre vide',          $q$INSERT INTO sections VALUES (4001, 1, '   ', 'Contenu')$q$)),
-  (pg_temp.essai('clé LLM en http://',             $q$INSERT INTO user_llm_keys VALUES (1001, 'http://api.exemple.fr', 'm', '\x00', '\x000000000000000000000000', '\x00000000000000000000000000000000', '1234')$q$)),
+  (pg_temp.essai('clé LLM en http://',             $q$INSERT INTO user_llm_keys (user_id, is_active, base_url, model, key_ciphertext, key_iv, key_tag, key_last4) VALUES (1001, true, 'http://api.exemple.fr', 'm', '\x00', '\x000000000000000000000000', '\x00000000000000000000000000000000', '1234')$q$)),
   (pg_temp.essai('domaine bloqué en majuscules',   $q$INSERT INTO blocked_domains VALUES ('X.COM', 'raison')$q$))
 ) AS t(r);
 

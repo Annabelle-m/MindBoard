@@ -33,10 +33,12 @@ CREATE TABLE users (
 );
 
 -- ---------------------------------------------------------------------------
--- Clé LLM payante d'un utilisateur (au plus une), chiffrée en AES-256-GCM par l'API
+-- Clés LLM payantes d'un utilisateur, chiffrées en AES-256-GCM par l'API. Aucune active : service gratuit
 -- ---------------------------------------------------------------------------
 CREATE TABLE user_llm_keys (
-  user_id        bigint PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id        bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  is_active      boolean NOT NULL,
   base_url       text NOT NULL,
   model          text NOT NULL,
   key_ciphertext bytea NOT NULL,
@@ -50,6 +52,9 @@ CREATE TABLE user_llm_keys (
   CONSTRAINT user_llm_keys_tag_len        CHECK (octet_length(key_tag) = 16),
   CONSTRAINT user_llm_keys_last4_len      CHECK (char_length(key_last4) = 4)
 );
+CREATE INDEX user_llm_keys_user_idx ON user_llm_keys (user_id);
+-- Une seule clé active par utilisateur
+CREATE UNIQUE INDEX user_llm_keys_one_active ON user_llm_keys (user_id) WHERE is_active;
 
 -- ---------------------------------------------------------------------------
 -- Catégories (propres à chaque utilisateur)
@@ -355,7 +360,8 @@ CREATE INDEX feed_items_user_published_idx ON feed_items (user_id, published_at 
 GRANT SELECT, DELETE                 ON users              TO veille_api;
 GRANT INSERT (first_name, last_name, email, password_hash, recovery_code_hash) ON users TO veille_api;
 GRANT UPDATE (first_name, last_name, email, password_hash, recovery_code_hash, language) ON users TO veille_api;
-GRANT SELECT, INSERT, UPDATE, DELETE ON user_llm_keys      TO veille_api;
+GRANT SELECT, INSERT, DELETE         ON user_llm_keys      TO veille_api;
+GRANT UPDATE (is_active)             ON user_llm_keys      TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON categories         TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cards              TO veille_api;
 GRANT SELECT, INSERT, DELETE         ON blocked_domains    TO veille_api; -- espace admin

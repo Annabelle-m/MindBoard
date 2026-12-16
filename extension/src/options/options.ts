@@ -1,11 +1,13 @@
 // Options : URL de l'API. Une URL autre que localhost demande l'autorisation d'accès à cet hôte
 // (optional_host_permissions).
-// B-11 : clé LLM personnelle (spec docs/specs/cle-api.md, CA-7) : afficher ••••1234, remplacer, supprimer.
+// B-11 : clés LLM personnelles (spec docs/specs/cle-api.md, CA-7 et CA-16) : ajouter, choisir celle qui sert ou le service gratuit, supprimer.
 // Le champ de la clé est vidé après chaque envoi ; la clé n'est jamais conservée dans l'extension.
 import { api, ApiError } from '../lib/api';
 import type { User } from '../lib/auth';
+import { el } from '../lib/dom';
 import { formatDate } from '../lib/generations';
-import { deleteLlmKey, getLlmKey, llmKeyErrorMessage, maskedKey, saveLlmKey, type LlmKey } from '../lib/llm-key';
+import { icon } from '../lib/icons';
+import { addLlmKey, deleteLlmKey, listLlmKeys, llmKeyErrorMessage, maskedKey, setLlmKeyActive, type LlmKey } from '../lib/llm-key';
 import { mountPasswordToggles } from '../lib/password-field';
 import { mountShell } from '../lib/shell';
 import { currentTheme, setTheme, THEME_KEY } from '../lib/theme';
@@ -97,7 +99,7 @@ const llmUrl = $<HTMLInputElement>('llm-url');
 const llmModel = $<HTMLInputElement>('llm-model');
 const llmKey = $<HTMLInputElement>('llm-api-key');
 const llmSave = $<HTMLButtonElement>('llm-save');
-const llmDelete = $<HTMLButtonElement>('llm-delete');
+const llmChoices = $('llm-choices');
 const llmStatus = $('llm-status');
 
 function sayLlm(message = '', kind: 'ok' | 'error' = 'error'): void {
@@ -105,27 +107,70 @@ function sayLlm(message = '', kind: 'ok' | 'error' = 'error'): void {
   llmStatus.className = kind;
 }
 
+/** Clés affichées, pour revenir à l'ancien choix si l'API refuse le nouveau (CA-16). */
+let llmKeys: LlmKey[] = [];
+
 function setBusy(busy: boolean): void {
   llmSave.disabled = busy;
-  llmDelete.disabled = busy;
+  for (const control of llmChoices.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) control.disabled = busy;
 }
 
-/** Clé actuelle : URL et modèle préremplis pour la remplacer ; le champ de la clé reste toujours vide. */
-function showKey(key: LlmKey | null): void {
-  $('llm-current').textContent = key
-    ? `Clé ${maskedKey(key.key_last4)} · ${key.model} · ${key.base_url} · mise à jour le ${formatDate(key.updated_at)}`
-    : 'Aucune clé enregistrée : les générations utilisent le relais gratuit.';
-  if (key) {
-    llmUrl.value = key.base_url;
-    llmModel.value = key.model;
-  }
-  for (const [id, active] of [['llm-own', key !== null], ['llm-free', key === null]] as const) {
-    $(id).classList.toggle('active', active);
-    $(id).querySelector('.choice-state')!.textContent = active ? 'Utilisé' : '';
-  }
-  llmSave.textContent = key ? 'Remplacer la clé' : 'Enregistrer la clé';
-  llmDelete.hidden = !key;
+function keyRow(key: LlmKey): HTMLElement {
+  const radio = el('input');
+  Object.assign(radio, { type: 'radio', name: 'llm', value: String(key.id) });
+  const choice = el('label', 'choice', radio, el('span', 'choice-icon', icon('key')),
+    el('span', 'choice-text', el('strong', '', key.model), el('span', '', `${new URL(key.base_url).hostname} · ${maskedKey(key.key_last4)}`)),
+    el('span', 'choice-state'));
+  choice.title = `${key.base_url}, ajoutée le ${formatDate(key.updated_at)}`;
+  const remove = el('button', 'choice-delete', icon('trash'));
+  remove.type = 'button';
+  remove.title = 'Supprimer cette clé';
+  remove.setAttribute('aria-label', `Supprimer la clé ${key.model} ${maskedKey(key.key_last4)}`);
+  remove.addEventListener('click', () => {
+    if (confirm('Supprimer cette clé ? Pour ne plus l\'utiliser sans la perdre, choisissez plutôt le service gratuit.')) void change(() => deleteLlmKey(key.id), 'Clé supprimée.');
+  });
+  return el('div', 'choice-row own-key', choice, remove);
 }
+
+/** Service gratuit et clés dans un seul choix (CA-16). */
+function showKeys(keys: LlmKey[]): void {
+  llmKeys = keys;
+  llmChoices.querySelectorAll('.own-key').forEach((row) => row.remove());
+  llmChoices.append(...keys.map(keyRow));
+  const used = String(keys.find((key) => key.active)?.id ?? 'free');
+  for (const radio of llmChoices.querySelectorAll<HTMLInputElement>('input')) {
+    radio.checked = radio.value === used;
+    const choice = radio.closest('.choice')!;
+    choice.classList.toggle('active', radio.checked);
+    choice.querySelector('.choice-state')!.textContent = radio.checked ? 'Utilisé' : '';
+  }
+  $('llm-hint').textContent = keys.length ? 'Les autres restent enregistrées.' : 'Pour utiliser votre compte chez un fournisseur.';
+}
+
+/** Change les clés, puis réaffiche ce que l'API a vraiment enregistré. Rend false en cas d'erreur. */
+async function change(request: () => Promise<unknown>, done: string): Promise<boolean> {
+  setBusy(true);
+  try {
+    await request();
+    showKeys(await listLlmKeys());
+    sayLlm(done, 'ok');
+    return true;
+  } catch (e) {
+    showKeys(llmKeys);
+    sayLlm(llmKeyErrorMessage(e));
+    return false;
+  } finally {
+    setBusy(false);
+  }
+}
+
+llmChoices.addEventListener('change', async (event) => {
+  const { value } = event.target as HTMLInputElement;
+  const active = llmKeys.find((key) => key.active);
+  if (value !== 'free') await change(() => setLlmKeyActive(Number(value), true), 'Votre clé est utilisée.');
+  else if (active) await change(() => setLlmKeyActive(active.id, false), 'Service gratuit utilisé. Vos clés restent enregistrées.');
+  llmChoices.querySelector<HTMLInputElement>('input:checked')?.focus(); // la liste vient d'être refaite
+});
 
 async function renderLlm(token: string | null): Promise<void> {
   $('llm-logged-out').hidden = token !== null;
@@ -134,9 +179,8 @@ async function renderLlm(token: string | null): Promise<void> {
   sayLlm();
   if (token === null) return;
   try {
-    showKey(await getLlmKey());
+    showKeys(await listLlmKeys());
   } catch (e) {
-    $('llm-current').textContent = '';
     sayLlm(llmKeyErrorMessage(e));
   }
 }
@@ -145,29 +189,9 @@ llmForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const apiKey = llmKey.value;
   llmKey.value = ''; // vidé dès l'envoi, que l'API accepte ou non (CA-7)
-  setBusy(true);
-  try {
-    showKey(await saveLlmKey({ base_url: llmUrl.value, model: llmModel.value, api_key: apiKey }));
-    sayLlm('Clé enregistrée.', 'ok');
-  } catch (e) {
-    sayLlm(llmKeyErrorMessage(e));
-  } finally {
-    setBusy(false);
-  }
-});
-
-llmDelete.addEventListener('click', async () => {
-  if (!confirm('Supprimer votre clé LLM ? Les générations utiliseront le relais gratuit.')) return;
-  setBusy(true);
-  try {
-    await deleteLlmKey();
-    showKey(null);
-    sayLlm('Clé supprimée.', 'ok');
-  } catch (e) {
-    sayLlm(llmKeyErrorMessage(e));
-  } finally {
-    setBusy(false);
-  }
+  if (!await change(() => addLlmKey({ base_url: llmUrl.value, model: llmModel.value, api_key: apiKey }), 'Clé enregistrée et utilisée.')) return;
+  llmForm.reset();
+  $<HTMLDetailsElement>('llm-details').open = false;
 });
 
 const shell = mountShell((user) => {

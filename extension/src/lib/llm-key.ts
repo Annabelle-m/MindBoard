@@ -1,12 +1,14 @@
-// Clé LLM personnelle (B-11, spec docs/specs/cle-api.md, CA-7) : GET, PUT et DELETE /me/llm-key.
+// Clés LLM personnelles (B-11, spec docs/specs/cle-api.md, CA-7 et CA-16) : /me/llm-keys.
 // La clé part directement à l'API, qui la chiffre ; l'extension ne la conserve jamais (ni storage, ni variable globale).
 import { api, ApiError, NetworkError } from './api';
 
 /** Clé telle que l'API la renvoie : jamais la clé elle-même, seulement ses 4 derniers caractères. */
 export interface LlmKey {
+  id: number;
   base_url: string;
   model: string;
   key_last4: string;
+  active: boolean;
   updated_at: string;
 }
 
@@ -16,26 +18,25 @@ export interface LlmKeyInput {
   api_key: string;
 }
 
-/** null si l'utilisateur n'a pas de clé (404). */
-export async function getLlmKey(): Promise<LlmKey | null> {
-  try {
-    return (await api<{ llm_key: LlmKey }>('/me/llm-key')).llm_key;
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
-    throw e;
-  }
+export async function listLlmKeys(): Promise<LlmKey[]> {
+  return (await api<{ llm_keys: LlmKey[] }>('/me/llm-keys')).llm_keys;
 }
 
-/** Crée ou remplace la clé. Les espaces autour de l'URL et du modèle sont retirés ; la clé est envoyée telle quelle. */
-export async function saveLlmKey(input: LlmKeyInput): Promise<LlmKey> {
+/** Ajoute une clé, qui devient la clé utilisée. Les espaces autour de l'URL et du modèle sont retirés ; la clé est envoyée telle quelle. */
+export async function addLlmKey(input: LlmKeyInput): Promise<LlmKey> {
   const body = { base_url: input.base_url.trim(), model: input.model.trim(), api_key: input.api_key };
-  return (await api<{ llm_key: LlmKey }>('/me/llm-key', { method: 'PUT', body })).llm_key;
+  return (await api<{ llm_key: LlmKey }>('/me/llm-keys', { method: 'POST', body })).llm_key;
+}
+
+/** Utilise cette clé, ou la garde sans l'utiliser (CA-14, CA-15). */
+export async function setLlmKeyActive(id: number, active: boolean): Promise<void> {
+  await api(`/me/llm-keys/${id}`, { method: 'PATCH', body: { active } });
 }
 
 /** Une clé déjà supprimée (404, depuis un autre navigateur par exemple) n'est pas une erreur. */
-export async function deleteLlmKey(): Promise<void> {
+export async function deleteLlmKey(id: number): Promise<void> {
   try {
-    await api('/me/llm-key', { method: 'DELETE' });
+    await api(`/me/llm-keys/${id}`, { method: 'DELETE' });
   } catch (e) {
     if (!(e instanceof ApiError && e.status === 404)) throw e;
   }

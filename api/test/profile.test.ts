@@ -158,8 +158,8 @@ describe('DELETE /me', () => {
       await pool.query('INSERT INTO generation_sources (generation_id, user_id, card_id, position) VALUES ($1, $2, $3, $4)', [generation.id, user.id, cardId, position]);
       await pool.query("INSERT INTO sections (generation_id, position, title, content) VALUES ($1, $2, 'Titre', 'Contenu')", [generation.id, position]);
     }
-    const key = await user.request('PUT', '/me/llm-key', { base_url: 'https://llm.exemple.fr/v1', model: 'm', api_key: 'sk-1234567890' });
-    expect(key.statusCode).toBe(200);
+    const key = await user.request('POST', '/me/llm-keys', { base_url: 'https://llm.exemple.fr/v1', model: 'm', api_key: 'sk-1234567890' });
+    expect(key.statusCode).toBe(201);
   }
   const TABLES = ['users', 'categories', 'cards', 'generations', 'generation_sources', 'sections', 'user_llm_keys'];
   const counts = async () => Object.fromEntries(await Promise.all(TABLES.map(async (table) => [table, await count(table)])));

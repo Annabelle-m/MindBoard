@@ -8,7 +8,7 @@ Chaque utilisateur possède ses catégories, ses cartes (un seul whiteboard par 
 
 ```mermaid
 erDiagram
-  users ||--o| user_llm_keys : "a au plus une"
+  users ||--o{ user_llm_keys : "enregistre"
   users ||--o{ categories : possède
   users ||--o{ cards : possède
   users ||--o{ generations : possède
@@ -49,11 +49,13 @@ L'API met l'email en minuscules avant d'écrire : `Ana@x.fr` et `ana@x.fr` donne
 
 ### `user_llm_keys`
 
-Clé LLM payante d'un utilisateur, au plus une (clé primaire = `user_id`). Chiffrée par l'API en AES-256-GCM (A-07).
+Clés LLM payantes d'un utilisateur, chiffrées par l'API en AES-256-GCM (A-07). **Une seule active au plus** par utilisateur, garanti par l'index unique partiel `user_llm_keys_one_active` (`UNIQUE (user_id) WHERE is_active`). Aucune active : service gratuit.
 
 | Colonne | Type | Règles |
 | --- | --- | --- |
-| `user_id` | `bigint` | clé primaire, FK → `users`, suppression en cascade |
+| `id` | `bigint` identity | clé primaire |
+| `user_id` | `bigint` | FK → `users`, suppression en cascade |
+| `is_active` | `boolean` | clé utilisée en ce moment |
 | `base_url` | `text` | `https://` uniquement (`user_llm_keys_base_url_https`) |
 | `model` | `text` | 1 à 200 caractères |
 | `key_ciphertext` | `bytea` | `NOT NULL` |
@@ -268,7 +270,8 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 | Table | Droits de `veille_api` |
 | --- | --- |
 | `users` | `SELECT`, `DELETE`, `INSERT` et `UPDATE` limités à `first_name`, `last_name`, `email`, `password_hash` et `recovery_code_hash`, et `UPDATE` à `language` (`id` et `created_at` ne se modifient pas ; `is_admin` ne s'écrit pas, ni à l'inscription ni après) |
-| `user_llm_keys`, `categories`, `cards` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `user_llm_keys` | `SELECT`, `INSERT`, `DELETE`, `UPDATE` limité à `is_active` |
+| `categories`, `cards` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
 | `blocked_domains` | `SELECT`, `INSERT`, `DELETE` (espace admin) |
 | `generations` | `SELECT`, `INSERT`, `DELETE` |
 | `generation_sources`, `sections` | `SELECT`, `INSERT` (supprimées en cascade par PostgreSQL) |

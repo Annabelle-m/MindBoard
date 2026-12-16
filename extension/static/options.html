@@ -73,16 +73,20 @@
         </header>
         <p id="llm-logged-out" hidden><a href="login.html">Connectez-vous</a> pour choisir votre IA.</p>
         <div id="llm-panel" hidden>
-          <div id="llm-free" class="choice">
-            <span class="choice-icon" data-icon="sparkles"></span>
-            <div><strong>Service gratuit</strong><p>Inclus dans MindBoard, rien à configurer.</p></div>
-            <span class="choice-state"></span>
+          <div id="llm-choices" role="radiogroup" aria-labelledby="llm-title">
+            <div class="choice-row">
+              <label id="llm-free" class="choice">
+                <input type="radio" name="llm" value="free">
+                <span class="choice-icon" data-icon="sparkles"></span>
+                <span class="choice-text"><strong>Service gratuit</strong><span>Inclus dans MindBoard, rien à configurer.</span></span>
+                <span class="choice-state"></span>
+              </label>
+            </div>
           </div>
           <details id="llm-details" class="choice-details">
-            <summary id="llm-own" class="choice">
-              <span class="choice-icon" data-icon="key"></span>
-              <div><strong>Ma propre clé</strong><p id="llm-current"></p></div>
-              <span class="choice-state"></span>
+            <summary class="choice">
+              <span class="choice-icon" data-icon="plus"></span>
+              <span class="choice-text"><strong>Ajouter une clé</strong><span id="llm-hint"></span></span>
               <span data-icon="chevron"></span>
             </summary>
             <form id="llm-form" class="stack" autocomplete="off">
@@ -102,7 +106,6 @@
               <p class="muted hint">Chiffrée par le serveur. L'extension ne la garde pas.</p>
               <div class="actions">
                 <button id="llm-save" type="submit" class="primary">Enregistrer la clé</button>
-                <button id="llm-delete" type="button" class="danger" hidden>Supprimer la clé</button>
               </div>
             </form>
           </details>

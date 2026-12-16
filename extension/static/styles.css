@@ -516,13 +516,23 @@ body.popup { width: 370px; min-height: 0; padding: 1rem 1.1rem; background-color
 .category-rows .delete:hover { background: var(--error-pale); color: var(--error); }
 /* Choix : l'option utilisée se voit au premier coup d'œil. */
 .choice { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; }
-.choice > div { flex: 1; min-width: 0; }
-.choice p { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.93rem; overflow-wrap: anywhere; }
+.choice-text { display: grid; gap: 0.1rem; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.choice-text > strong { font-size: 1.02rem; }
+.choice-text > span { color: var(--muted); font-size: 0.93rem; font-weight: 400; }
+.choice-row { position: relative; }
+.choice-row + .choice-row { margin-top: 0.7rem; }
+.choice-row .choice { margin: 0; cursor: pointer; font-weight: inherit; }
+.choice-row .choice:hover { border-color: var(--accent-border); }
+.choice-row input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.choice-row .choice:has(input:focus-visible) { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+.own-key .choice { padding-right: 4rem; }
+.choice-delete { position: absolute; top: 50%; right: 0.8rem; width: 40px; min-height: 40px; padding: 0; transform: translateY(-50%); border-color: transparent; background: none; color: var(--muted); }
+.choice-delete:hover { background: var(--error-pale); color: var(--error); }
 .choice.active { border-color: var(--accent); background: var(--accent-soft); }
-.choice-icon { width: 44px; height: 44px; border-radius: 13px; background: var(--surface-alt); color: var(--muted); font-size: 1.15rem; }
+.choice-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; background: var(--surface-alt); color: var(--muted); font-size: 1.15rem; }
 .choice.active .choice-icon { background: linear-gradient(135deg, #f0813f, var(--accent)); color: #fff; }
 .choice-state:not(:empty) { padding: 0.25rem 0.75rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.82rem; font-weight: 600; }
-.choice + .choice-details { margin-top: 0.7rem; }
+.choice-details { margin-top: 0.7rem; }
 .choice-details summary { cursor: pointer; list-style: none; }
 .choice-details summary::-webkit-details-marker { display: none; }
 .choice-details summary:hover { border-color: var(--accent-border); }

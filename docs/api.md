@@ -358,23 +358,32 @@ Ces routes ne concernent que les cours : sur un résumé, **409** `NOT_A_COURSE`
 
 ## Clé LLM de l'utilisateur — [spec](specs/cle-api.md)
 
-### `GET /me/llm-key`
+### `GET /me/llm-keys`
 
-- **200** `{ "llm_key": { "base_url": "https://…", "model": "…", "key_last4": "1234", "updated_at": "…" } }` · **404** si aucune clé.
+- **200** `{ "llm_keys": [{ "id": 1, "base_url": "https://…", "model": "…", "key_last4": "1234", "active": true, "updated_at": "…" }] }`, de la plus ancienne à la plus récente. Aucune active : service gratuit.
 - La clé elle-même n'est jamais renvoyée.
 
-### `PUT /me/llm-key`
+### `POST /me/llm-keys`
 
 ```json
 { "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini", "api_key": "sk-…" }
 ```
 
-- Crée ou remplace la clé ; les trois champs sont obligatoires. `base_url` : `https://` uniquement, 500 caractères au plus, sans identifiant, requête (`?`) ni fragment (`#`) ; les `/` finaux sont retirés. `model` : 1 à 200 caractères. `api_key` : 8 à 500 caractères ASCII visibles, sans espace.
-- **200** `{ "llm_key": { "base_url", "model", "key_last4", "updated_at" } }` · **400**
+- Ajoute une clé et l'active ; les autres sont gardées, inactives. Les trois champs sont obligatoires. `base_url` : `https://` uniquement, 500 caractères au plus, sans identifiant, requête (`?`) ni fragment (`#`) ; les `/` finaux sont retirés. `model` : 1 à 200 caractères. `api_key` : 8 à 500 caractères ASCII visibles, sans espace.
+- **201** `{ "llm_key": { … } }` · **400** · **409** `TOO_MANY_KEYS` : 5 clés au plus.
 
-### `DELETE /me/llm-key`
+### `PATCH /me/llm-keys/:id`
 
-- **204** · **404** si aucune clé.
+```json
+{ "active": true }
+```
+
+- `true` : utilise cette clé, et désactive celle qui l'était. `false` : la garde sans l'utiliser, retour au service gratuit.
+- **200** `{ "llm_key": { … } }` · **400** · **404**
+
+### `DELETE /me/llm-keys/:id`
+
+- **204** · **404**. Supprimer la clé active revient au service gratuit.
 
 ## Administration — [spec](specs/admin.md)
 
