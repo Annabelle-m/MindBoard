@@ -104,9 +104,9 @@ describe('PATCH /me : mot de passe', () => {
     expect((await login('ana@exemple.fr', PASSWORD)).statusCode).toBe(200);
   });
 
-  it('le jeton déjà émis reste valable après un changement de mot de passe (limite assumée)', async () => {
+  it('auth CA-37 : le jeton déjà émis est refusé après un changement de mot de passe', async () => {
     await patch({ new_password: NEW_PASSWORD, current_password: PASSWORD });
-    expect((await ana.request('GET', '/me')).statusCode).toBe(200);
+    expect((await ana.request('GET', '/me')).statusCode).toBe(401);
   });
 });
 

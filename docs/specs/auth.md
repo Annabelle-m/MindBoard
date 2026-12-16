@@ -12,9 +12,12 @@ L'utilisateur crée un compte (prénom, nom, email, mot de passe) puis se connec
 - **CA-2** Inscription avec un email déjà utilisé, même avec une autre casse (`Ana@x.fr` puis `ana@x.fr`) → 409 `EMAIL_TAKEN` ; un seul utilisateur en base.
 - **CA-3** Inscription invalide (email mal formé, mot de passe de moins de 8 caractères, prénom vide, champ inconnu) → 400 avec le champ en cause dans `details` ; aucune ligne créée.
 - **CA-4** Le mot de passe est stocké haché (argon2id) : la colonne `password_hash` ne contient jamais le mot de passe en clair.
-- **CA-5** Connexion correcte → 200 avec `token`, `expires_at` (2 h plus tard) et l'utilisateur.
+- **CA-5** Connexion correcte → 200 avec `token`, `expires_at` (30 jours plus tard) et l'utilisateur.
 - **CA-6** Email inconnu et mauvais mot de passe → même réponse 401 `UNAUTHORIZED` (même code, même message).
 - **CA-7** Route protégée sans jeton, avec un jeton mal signé ou avec un jeton expiré → 401.
+- **CA-36** Rester connecté (demande d'Annabelle, 16 décembre) : la session dure 30 jours et se prolonge à l'usage. Un jeton émis depuis plus de 24 h est remplacé à la requête suivante : le nouveau arrive dans l'en-tête `X-Session-Token`. Il faut se reconnecter seulement après 30 jours sans utiliser MindBoard.
+- **CA-37** Changer ou réinitialiser son mot de passe ferme toutes les sessions : les jetons déjà émis → 401. L'appareil qui change le mot de passe depuis le profil reste connecté, avec un nouveau jeton. Le jeton porte pour cela une marque du mot de passe en cours, sans table de sessions.
+- **CA-38** (extension) Le nouveau jeton remplace l'ancien sans recharger les pages ouvertes. Il est ignoré si l'utilisateur s'est déconnecté entre-temps.
 - **CA-8** `GET /me` avec un jeton valide → l'utilisateur du jeton.
 - **CA-12** Jeton valide d'un compte qui n'existe plus (base recréée, par exemple) → 401.
 - **CA-13** `JWT_SECRET` absent ou de moins de 32 caractères → l'API refuse de démarrer.

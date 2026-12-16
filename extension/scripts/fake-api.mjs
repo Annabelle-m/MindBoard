@@ -88,7 +88,7 @@ export function createFakeApi() {
       const found = users.find((u) => u.email === String(body?.email ?? '').toLowerCase() && u.password === body?.password);
       if (!found) return error(401, 'UNAUTHORIZED', 'Identifiants incorrects.');
       const { password, recovery_code, ...user } = found;
-      return [200, { token: `factice-${user.id}`, expires_at: new Date(Date.now() + 2 * 3600_000).toISOString(), user }];
+      return [200, { token: `factice-${user.id}`, expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(), user }];
     }
 
     const id = Number(/^Bearer factice-(\d+)$/.exec(headers.authorization ?? '')?.[1]);

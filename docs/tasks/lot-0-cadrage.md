@@ -25,7 +25,7 @@ Aucune. Le projet repart de zéro le 15 décembre : la base n'existe plus. Sa cr
 | --- | --- | --- | --- |
 | D-01 | Stack de l'API | Node 22, TypeScript, Fastify, zod, `pg`, Vitest | retenue (15 déc.) |
 | D-02 | Stack de l'extension | TypeScript + esbuild, API `chrome.*`, sans framework | retenue (15 déc.) |
-| D-03 | Authentification | JWT signé par l'API, 2 h, `Authorization: Bearer` | retenue (15 déc.) |
+| D-03 | Authentification | JWT signé par l'API, 30 jours prolongés à l'usage, `Authorization: Bearer` | retenue (15 déc.), durée portée de 2 h à 30 jours le 16 déc. |
 | D-04 | Contenu extrait | `cards.content`, 1 à 100 000 caractères | retenue, dans le schéma fusionné (A-00) |
 | D-05 | Posts de réseaux sociaux | `kind = 'post'` ; `linkedin.com`, `facebook.com` bloqués | retenue, dans le schéma fusionné (A-00) |
 | D-06 | Format de sortie du LLM | JSON `{ title, sections[] }`, Markdown | retenue (15 déc.) |

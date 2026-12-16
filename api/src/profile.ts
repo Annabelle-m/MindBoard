@@ -38,6 +38,7 @@ export function profileRoutes(app: FastifyInstance, { pool }: ProfileOptions) {
     }
     if (currentPassword !== undefined) await requirePassword(pool, request.user.id, currentPassword);
 
+    const newHash = newPassword && await argon2.hash(newPassword);
     try {
       // COALESCE garde la valeur actuelle des champs absents
       const { rows } = await pool.query<User>(
@@ -47,8 +48,10 @@ export function profileRoutes(app: FastifyInstance, { pool }: ProfileOptions) {
            email = COALESCE($4, email),
            password_hash = COALESCE($5, password_hash)
          WHERE id = $1 RETURNING ${USER_COLUMNS}`,
-        [request.user.id, fields.first_name, fields.last_name, fields.email, newPassword && await argon2.hash(newPassword)],
+        [request.user.id, fields.first_name, fields.last_name, fields.email, newHash],
       );
+      // Les autres appareils sont déconnectés ; celui-ci reçoit un nouveau jeton (auth CA-37)
+      if (newHash) await request.renewSession(newHash);
       return { user: rows[0] };
     } catch (error) {
       // L'unicité est garantie par PostgreSQL, y compris pour deux modifications simultanées

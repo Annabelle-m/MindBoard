@@ -57,11 +57,23 @@ export async function clearToken(): Promise<void> {
   await chrome.storage.local.remove(TOKEN_KEY);
 }
 
-/** Appelle `callback` à chaque connexion ou déconnexion, dans toutes les pages de l'extension. */
+/** Compte désigné par un jeton, sans le vérifier : c'est le rôle de l'API. */
+function accountOf(token: unknown): string | null {
+  try {
+    return JSON.parse(atob(String(token).split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))).sub ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Appelle `callback` à chaque connexion ou déconnexion, dans toutes les pages de l'extension. Pas quand la session est seulement prolongée (auth CA-38). */
 export function onTokenChange(callback: (token: string | null) => void): void {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && TOKEN_KEY in changes) {
-      callback((changes[TOKEN_KEY].newValue as string | undefined) ?? null);
+      const { oldValue, newValue } = changes[TOKEN_KEY];
+      const account = accountOf(newValue);
+      if (account !== null && account === accountOf(oldValue)) return;
+      callback((newValue as string | undefined) ?? null);
     }
   });
 }

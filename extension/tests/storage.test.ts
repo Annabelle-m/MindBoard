@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import {
-  getApiUrl, setApiUrl, normalizeApiUrl, originPattern, getToken, setToken, clearToken, InvalidApiUrlError,
+  getApiUrl, setApiUrl, normalizeApiUrl, originPattern, getToken, onTokenChange, setToken, clearToken, InvalidApiUrlError,
 } from '../src/lib/storage';
 
 let store: Record<string, unknown>;
@@ -34,6 +34,17 @@ describe("URL de l'API", () => {
 });
 
 describe('Jeton', () => {
+  it('auth CA-38 : connexion, changement de compte et déconnexion sont annoncés, pas une session prolongée', async () => {
+    const seen: (string | null)[] = [];
+    onTokenChange((token) => seen.push(token));
+    const jwt = (sub: string, iat: number) => `e30.${btoa(JSON.stringify({ sub, iat }))}.x`;
+    await setToken(jwt('1', 1));
+    await setToken(jwt('1', 2));
+    await setToken(jwt('2', 3));
+    await clearToken();
+    expect(seen).toEqual([jwt('1', 1), jwt('2', 3), null]);
+  });
+
   it('CA-5 : setToken, getToken puis clearToken', async () => {
     expect(await getToken()).toBeNull();
     await setToken('abc');
