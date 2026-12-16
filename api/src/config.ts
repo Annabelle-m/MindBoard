@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -13,6 +13,8 @@ const envSchema = z.object({
   POSTGRES_DB: z.string().min(1),
   API_DB_USER: z.string().min(1),
   API_DB_PASSWORD: z.string().min(1),
+  // Base hébergée (Supabase) : chemin du certificat racine du serveur. Vide en local avec Docker.
+  POSTGRES_SSL_CA: z.string().optional(),
   JWT_SECRET: z.string().min(32),
   // 32 octets en base64, soit 43 caractères et un « = »
   LLM_KEY_ENCRYPTION_KEY: z.string().regex(/^[A-Za-z0-9+/]{43}=$/).transform((key) => Buffer.from(key, 'base64')),
@@ -28,6 +30,19 @@ const GROQ_CONTENT_BUDGET = 20_000;
 export function loadRootEnv(): void {
   const path = fileURLToPath(new URL('../../.env', import.meta.url));
   if (existsSync(path)) loadEnvFile(path);
+}
+
+/**
+ * Options SSL de pg : connexion chiffrée et certificat du serveur vérifié (nom d'hôte compris)
+ * quand POSTGRES_SSL_CA est défini, sans SSL sinon (PostgreSQL local de Docker).
+ */
+export function readSslOptions(caPath: string | undefined) {
+  if (!caPath) return {};
+  try {
+    return { ssl: { ca: readFileSync(caPath, 'utf8'), rejectUnauthorized: true } };
+  } catch {
+    throw new Error('Configuration invalide. Variables absentes ou incorrectes dans .env : POSTGRES_SSL_CA (fichier illisible)');
+  }
 }
 
 /** Valide la configuration. L'erreur nomme les variables en cause, jamais leur valeur. */
@@ -66,6 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
       database: data.POSTGRES_DB,
       user: data.API_DB_USER,
       password: data.API_DB_PASSWORD,
+      ...readSslOptions(data.POSTGRES_SSL_CA),
     },
   };
 }
