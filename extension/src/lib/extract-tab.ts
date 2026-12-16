@@ -1,6 +1,7 @@
 // Extraction de la page d'un onglet, appelée par le popup (B-04) sur l'onglet actif.
 // Rien n'est chargé en permanence : le script d'extraction est injecté seulement à ce moment-là.
 import { youtubeThumbnail } from './card-images';
+import { peertubeId, type PeertubeVideo } from './peertube';
 import { checkSupportedUrl, truncate, UnsupportedPageError, type Extracted } from './page-support';
 
 /** Limite de l'API (docs/api.md). */
@@ -26,7 +27,23 @@ export async function extractTab(tab: { id?: number; url?: string }): Promise<Ex
     throw new UnsupportedPageError();
   }
   if (!result?.ok) throw new UnsupportedPageError();
-  return result.page;
+  return peertubeId(result.page.url) ? withPeertube(tab.id, result.page) : result.page;
+}
+
+/** Vidéo PeerTube : description et sous-titres à la place du texte de la page, presque vide (CA-11). */
+async function withPeertube(tabId: number, page: Extracted): Promise<Extracted> {
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => (globalThis as any).__mindboardPeertube() as Promise<PeertubeVideo | null>,
+    });
+    const video = injection?.result;
+    if (!video) return page;
+    const { title, content, transcript, image } = video;
+    return { ...page, kind: 'video', title: truncate(title, 300), content: truncate(content, MAX_CONTENT), ...(transcript && { transcript }), ...(image && { image }) };
+  } catch {
+    return page;
+  }
 }
 
 /**
