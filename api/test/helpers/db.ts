@@ -26,6 +26,7 @@ export async function asOwner<T>(run: (client: pg.Client) => Promise<T>): Promis
     database: database.database,
     user: process.env.POSTGRES_USER,
     password: process.env.POSTGRES_PASSWORD,
+    ssl: database.ssl,
   });
   await client.connect();
   try {

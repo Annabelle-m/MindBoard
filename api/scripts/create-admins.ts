@@ -2,7 +2,7 @@
 // Se connecte avec le rôle propriétaire (POSTGRES_USER), seul autorisé à écrire users.is_admin.
 import pg from 'pg';
 import { createAdmins, readAdminAccounts } from '../src/admins.ts';
-import { loadRootEnv } from '../src/config.ts';
+import { loadRootEnv, readSslOptions } from '../src/config.ts';
 
 loadRootEnv();
 const env = process.env;
@@ -14,6 +14,7 @@ try {
     database: env.POSTGRES_DB,
     user: env.POSTGRES_USER,
     password: env.POSTGRES_PASSWORD,
+    ...readSslOptions(env.POSTGRES_SSL_CA),
   });
   await client.connect();
   try {

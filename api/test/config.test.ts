@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.ts';
@@ -20,6 +21,18 @@ describe('CA-1 : configuration validée au démarrage', () => {
         host: '127.0.0.1', port: 5432, database: 'mindboard', user: 'veille_api', password: 'un-mot-de-passe',
       },
     });
+  });
+
+  it('Supabase : POSTGRES_SSL_CA active le SSL vérifié avec ce certificat', () => {
+    const caPath = fileURLToPath(import.meta.url);
+    const { database } = loadConfig({ ...valid, POSTGRES_SSL_CA: caPath });
+    expect(database.ssl).toEqual({ ca: readFileSync(caPath, 'utf8'), rejectUnauthorized: true });
+    expect(loadConfig({ ...valid, POSTGRES_SSL_CA: '' }).database).not.toHaveProperty('ssl');
+  });
+
+  it('Supabase : refuse un POSTGRES_SSL_CA illisible sans afficher le chemin', () => {
+    expect(() => loadConfig({ ...valid, POSTGRES_SSL_CA: '/introuvable/ca.crt' }))
+      .toThrow(/^(?![^]*introuvable)[^]*POSTGRES_SSL_CA/);
   });
 
   it('nomme toutes les variables manquantes ou vides', () => {
