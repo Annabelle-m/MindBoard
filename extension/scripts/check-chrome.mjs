@@ -146,6 +146,13 @@ try {
   await popup.fill('#register-email', email.replace('ana', 'Ana'));
   await popup.fill('#register-password', 'au-moins-8');
   await popup.click('#register-form button[type=submit]');
+  // A-11 auth CA-33 : le code de récupération s'affiche, la connexion attend qu'il soit noté
+  await popup.waitForSelector('#recovery-panel:not([hidden])', { timeout: 5000 });
+  const firstCode = await popup.textContent('#recovery-panel .recovery-code');
+  await shot(popup, 'popup-code-recuperation');
+  check('A-11 CA-33 inscription → code affiché, pas encore connecté', /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(firstCode)
+    && !(await popup.isVisible('#main-view')) && !(await popup.isVisible('#login-form')));
+  await popup.click('#recovery-panel button.primary');
   await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
   check('B-02 CA-9 inscription → connecté', (await popup.textContent('#welcome')) === 'Connecté en tant que Ana Martin');
   await whiteboard.waitForSelector('#board:not([hidden])', { timeout: 5000 }).catch(() => {});
@@ -154,6 +161,33 @@ try {
   await popup.click('#logout');
   await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
   check('B-02 déconnexion → formulaires', !(await popup.isVisible('#main-view')));
+
+  // A-11 auth CA-32, CA-35 : mot de passe oublié, mauvais code puis bon code, et retour au mot de passe d'origine
+  const forgot = async (code, password) => {
+    await popup.click('#show-forgot');
+    await popup.fill('#forgot-email', email);
+    await popup.fill('#forgot-code', code);
+    await popup.fill('#forgot-password', password);
+    await popup.click('#forgot-form button[type=submit]');
+  };
+  await forgot('AAAA-BBBB-CCCC-DDDD', 'nouveau-secret');
+  check('A-11 CA-35 mauvais code → message dédié', await statusIs(popup, 'Email ou code de récupération incorrect'));
+  await shot(popup, 'popup-mot-de-passe-oublie');
+  await popup.click('#forgot-back');
+  await forgot(firstCode.toLowerCase(), 'nouveau-secret');
+  await popup.waitForSelector('#recovery-panel:not([hidden])', { timeout: 5000 });
+  const secondCode = await popup.textContent('#recovery-panel .recovery-code');
+  await popup.click('#recovery-panel button.primary');
+  await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
+  check('A-11 CA-32 bon code → nouveau code, puis connecté', secondCode !== firstCode && await popup.isVisible('#logout'));
+  await popup.click('#logout');
+  await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
+  await forgot(secondCode, 'au-moins-8'); // la suite se connecte avec le mot de passe d'origine
+  await popup.waitForSelector('#recovery-panel:not([hidden])', { timeout: 5000 });
+  await popup.click('#recovery-panel button.primary');
+  await popup.waitForSelector('#main-view:not([hidden])', { timeout: 5000 });
+  await popup.click('#logout');
+  await popup.waitForSelector('#login-view:not([hidden])', { timeout: 5000 });
 
   // Email déjà pris, avec une autre casse.
   await popup.click('#show-register');
@@ -665,6 +699,8 @@ try {
   await popup.fill('#register-email', `zoe.${Date.now()}@exemple.fr`);
   await popup.fill('#register-password', 'au-moins-8');
   await popup.click('#register-form button[type=submit]');
+  await popup.waitForSelector('#recovery-panel:not([hidden])', { timeout: 5000 });
+  await popup.click('#recovery-panel button.primary');
   const backHome = await options.waitForURL(/\/home\.html$/, { timeout: 5000 }).then(() => true, () => false);
   check('auth CA-24 paramètres → page de connexion, puis accueil une fois connecté', optionsLeft && backHome);
   await options.goto(`chrome-extension://${id}/options.html`); // la suite utilise cet onglet comme page d'options

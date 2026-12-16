@@ -11,6 +11,7 @@ import { llmKeyRoutes } from './llm-keys.ts';
 import type { LlmProvider } from './llm.ts';
 import { preferenceRoutes } from './preferences.ts';
 import { profileRoutes } from './profile.ts';
+import { recoveryCodeRoute, recoveryRoutes } from './recovery.ts';
 import { recommendationRoutes } from './recommendations.ts';
 import { PUBLIC_SEARCH, type SearchConfig } from './search.ts';
 import type { FeedOptions } from './feeds.ts';
@@ -57,11 +58,13 @@ export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [],
   });
 
   authRoutes(app, { pool, jwtSecret });
+  recoveryRoutes(app, { pool });
 
   // Toute route déclarée dans ce bloc exige un jeton valide
   app.register(async (secured) => {
     requireUser(secured, { pool, jwtSecret });
     profileRoutes(secured, { pool });
+    recoveryCodeRoute(secured, { pool });
     cardRoutes(secured, { pool });
     categoryRoutes(secured, { pool });
     llmKeyRoutes(secured, { pool, encryptionKey: llmEncryptionKey });
