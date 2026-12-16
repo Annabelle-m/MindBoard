@@ -1,0 +1,87 @@
+/* Jetons du design : couleurs, rayons, ombres, tailles (docs/design/tokens.md). */
+:root {
+  --accent: #cf4a04;
+  --accent-hover: #b83c08;
+  --accent-text: #b83c08;
+  --accent-pale: #fde5d8;
+  --accent-soft: #fef0e7;
+  --background: #fbfaf9;
+  --surface: #ffffff;
+  --surface-alt: #f7f3f1;
+  --text: #17171c;
+  --muted: #66616b;
+  --border: #ece6e2;
+  --field-border: #978c87;
+  --success: #166b39;
+  --success-pale: #e3f5e6;
+  --warning: #8a5a00;
+  --warning-pale: #fdefcf;
+  --error: #b03a33;
+  /* Fonds pleins sous du texte blanc : les mêmes dans les deux modes. */
+  --success-solid: #166b39;
+  --error-solid: #b03a33;
+  --error-pale: #f7dedb;
+  --error-border: #e8b9b5;
+  --neutral-pale: #f1ebee;
+  --control-border: #e0d3cb;
+  --accent-strong: #fbd8c3;
+  --accent-button: #fdeade;
+  --accent-border: #e9bfa6;
+  --avatar-from: #ffcaab;
+  --avatar-to: #fce7db;
+  --page-from: #fbfaf9;
+  --page-to: #fbfaf9;
+  --dot: #ecd5c8;
+  /* Couleur d'une catégorie : mélangée à --tint pour un fond, à --ink pour un texte. */
+  --tint: white;
+  --ink: #17171c;
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+  --shadow: 0 1px 2px rgb(60 30 10 / 6%);
+  --shadow-raised: 0 12px 32px rgb(80 40 20 / 18%);
+  --control-h: 38px;
+  --chip-h: 34px;
+  --nav-width: 220px;
+  color-scheme: light;
+  font-family: Inter, Geist, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+/* Mode sombre (interface CA-33) : seules les couleurs changent. L'attribut est posé par theme.js avant l'affichage. */
+:root[data-theme="dark"] {
+  --accent-text: #ffa377;
+  --accent-pale: #4a2a1b;
+  --accent-soft: #35231b;
+  --background: #171312;
+  --surface: #211b19;
+  --surface-alt: #2c2522;
+  --text: #f6efec;
+  --muted: #b8ada8;
+  --border: #3b312d;
+  --field-border: #8d807a;
+  --success: #74d49b;
+  --success-pale: #183626;
+  --warning: #f2c362;
+  --warning-pale: #3f3114;
+  --error: #ff958e;
+  --error-pale: #4a2622;
+  --error-border: #7a3c37;
+  --neutral-pale: #352d2f;
+  --control-border: #4b403b;
+  --accent-strong: #5e3522;
+  --accent-button: #3f281d;
+  --accent-border: #7d4a31;
+  --avatar-from: #7a3f22;
+  --avatar-to: #43291d;
+  --page-from: #1a1514;
+  --page-to: #151110;
+  --dot: #3a2e29;
+  --tint: #211b19;
+  --ink: #fdf6f2;
+  --shadow: 0 6px 24px rgb(0 0 0 / 30%);
+  color-scheme: dark;
+}
+:root[data-theme="dark"] .toast[role="status"] { box-shadow: 0 0 0 1px rgb(255 255 255 / 25%), 0 22px 55px rgb(0 0 0 / 55%); }

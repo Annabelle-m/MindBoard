@@ -1,7 +1,7 @@
 // Build de l'extension : compile les scripts TypeScript avec esbuild et copie les fichiers statiques dans dist/.
 // Le dossier dist/ est celui qu'on charge dans Chrome (« Charger l'extension non empaquetée ») ou Firefox.
 import { build } from 'esbuild';
-import { cpSync, rmSync } from 'node:fs';
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +10,10 @@ const dist = join(root, 'dist');
 
 rmSync(dist, { recursive: true, force: true });
 cpSync(join(root, 'static'), dist, { recursive: true });
+// Une seule feuille de style, faite des fichiers de static/css/ (docs/design/) : rien à charger en plusieurs fois.
+const STYLES = ['tokens', 'base', 'components', 'popup', 'pages']; // l'ordre compte pour la cascade
+writeFileSync(join(dist, 'styles.css'), STYLES.map((name) => readFileSync(join(root, 'static/css', `${name}.css`), 'utf8')).join('\n'));
+rmSync(join(dist, 'css'), { recursive: true });
 await build({
   entryPoints: {
     background: join(root, 'src/background.ts'),

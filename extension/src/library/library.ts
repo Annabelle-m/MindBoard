@@ -13,6 +13,9 @@ import { listCategories } from '../lib/save-card';
 import { mountShell } from '../lib/shell';
 
 const VIEW_KEY = 'library-layout';
+const PAGE_SIZE = 5;
+/** Page affichée de chaque encart, à partir de 0 (CA-21). */
+const pages = new Map<number | null, number>();
 const search = $<HTMLInputElement>('search');
 const statusInputs = [...$('filter-status').querySelectorAll('input')];
 const sortSelect = $<HTMLSelectElement>('sort');
@@ -79,6 +82,10 @@ const row = (article: Article): HTMLLIElement =>
   articleRow(article, categories.find((c) => c.id === article.category_id),
     articleMenu(article, {
       categories,
+      onRenamed: () => {
+        say('Article renommé.', 'ok');
+        render();
+      },
       onMoved: (name) => {
         say(`Article déplacé vers « ${name} ».`, 'ok');
         render();
@@ -87,7 +94,10 @@ const row = (article: Article): HTMLLIElement =>
       onError: (e) => say(boardErrorMessage(e)),
     }));
 
-const panel = (group: CategoryGroup): HTMLElement => categoryPanel(group, { heading: 'h2', row, onRenamed: refreshCategories });
+const panel = (group: CategoryGroup): HTMLElement => categoryPanel(group, {
+  heading: 'h2', row, onRenamed: refreshCategories,
+  paging: chosen === 'all' ? { size: PAGE_SIZE, pages } : undefined, // une seule catégorie : toutes ses grandes cartes
+});
 
 /** Après une création ou un renommage. */
 async function refreshCategories(): Promise<void> {
@@ -97,6 +107,13 @@ async function refreshCategories(): Promise<void> {
 
 /** Lien du popup (popup CA-10) : montre l'article et le met un instant en évidence. */
 function showArticle(cardId: string): void {
+  const article = articles.find((a) => String(a.id) === cardId);
+  if (article && view === 'grid' && chosen === 'all') { // va à la page de son encart
+    const siblings = filterArticles(articles, categories, currentFilter()).filter((a) => a.category_id === article.category_id);
+    const index = siblings.indexOf(article);
+    if (index >= 0) pages.set(article.category_id, Math.floor(index / PAGE_SIZE));
+    render();
+  }
   const line = [...$('articles').querySelectorAll<HTMLElement>('.article-row')].find((r) => r.dataset.id === cardId);
   if (!line) return say("Cet article n'est plus dans votre bibliothèque.");
   line.classList.add('found');

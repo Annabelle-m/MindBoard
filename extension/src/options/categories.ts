@@ -1,4 +1,6 @@
 // Catégories dans les paramètres (B-12, CA-14) : créer, renommer, recolorer, supprimer.
+import { report } from '../lib/toast';
+import { askDelete } from '../lib/confirm';
 import { boardErrorMessage, createCategory, deleteCategory, updateCategory, type Category } from '../lib/board';
 import { CATEGORY_COLORS, nextColor } from '../lib/category-colors';
 import { $, el } from '../lib/dom';
@@ -15,14 +17,14 @@ let categories: Category[] = [];
 let edited: Category | null = null;
 
 function say(message = '', kind: 'ok' | 'error' = 'error'): void {
-  $('categories-status').textContent = message;
-  $('categories-status').className = kind;
+  report($('categories-status'), message, kind);
 }
 
 /** Affiche les catégories du compte, ou l'invitation à se connecter. */
 export async function showCategories(connected: boolean): Promise<void> {
   $('categories-logged-out').hidden = connected;
   $('categories-panel').hidden = !connected;
+  $('new-category').hidden = !connected;
   $('categories-count').hidden = !connected;
   say();
   if (connected) await refresh();
@@ -121,7 +123,7 @@ function openDialog(category: Category | null): void {
 }
 
 async function remove(category: Category): Promise<void> {
-  if (!confirm(`Supprimer la catégorie « ${category.name} » ? Ses ${category.card_count} carte(s) sont conservées et deviennent non rangées.`)) return;
+  if (!await askDelete(`Supprimer la catégorie « ${category.name} » ?`, `Ses ${category.card_count} carte(s) sont conservées et deviennent non rangées.`)) return;
   try {
     await deleteCategory(category.id);
     await chooseIcon(category.id, 'auto'); // oublie le choix

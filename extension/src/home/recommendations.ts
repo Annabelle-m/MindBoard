@@ -1,13 +1,13 @@
 // Encart « Recommandé pour vous » de l'accueil (A-09, spec docs/specs/recommandations.md, CA-14 à CA-16).
+import { askDelete } from '../lib/confirm';
 import { addErrorMessage, readAndSave, requestAccess } from '../lib/add-article';
-import { GENERATION_ICONS, KIND_ICONS, thumbnail } from '../lib/article-row';
-import { kindLabel, safeHref, setCardCategory, type Category } from '../lib/board';
+import { safeHref, setCardCategory, type Category } from '../lib/board';
 import { youtubeThumbnail } from '../lib/card-images';
+import { generateButton, iconAction, mediaCard } from '../lib/ui';
 import { categoryPicker } from '../lib/category-picker';
 import { $, el, link, say } from '../lib/dom';
 import { generationLink, type GenerationKind } from '../lib/generate';
 import { generateFromCards, generationKindLabel, generationsErrorMessage } from '../lib/generations';
-import { icon } from '../lib/icons';
 import { askOptions } from '../lib/level';
 import { answerRecommendation, loadRecommendations, recommendationErrorMessage, refreshRecommendations, type Recommendation, type Recommendations } from '../lib/recommendations';
 
@@ -20,6 +20,8 @@ let items: Recommendation[] = [];
 let session = 0;
 /** Catégorie choisie, pas encore enregistrée : identifiant de recommandation → identifiant de catégorie. */
 const chosen = new Map<number, number>();
+/** Position, dans le carrousel, de la proposition affichée (CA-19). */
+let currentSlide = 0;
 
 interface HomeActions {
   categories: () => Category[];
@@ -33,6 +35,7 @@ let home: HomeActions;
 export async function showRecommendations(actions: HomeActions): Promise<void> {
   home = actions;
   chosen.clear();
+  currentSlide = 0;
   const current = ++session;
   busy.clear();
   try {
@@ -69,7 +72,6 @@ $('reco-retry').addEventListener('click', () => void refresh());
 function show({ recommendations, preferences }: Recommendations): void {
   items = recommendations.slice(0, SHOWN); // une proposition traitée n'est pas remplacée (CA-16)
   $('reco-setup').hidden = preferences > 0;
-  $('reco-edit').hidden = preferences === 0;
   render();
 }
 
@@ -79,43 +81,60 @@ export function refreshCategoryPickers(): void {
 }
 
 function render(): void {
+  currentSlide = Math.min(currentSlide, Math.max(items.length - 1, 0));
   $('reco-list').replaceChildren(...items.map(card));
+  $('reco-dots').hidden = items.length < 2;
+  $('reco-dots').replaceChildren(...items.map((item, index) => {
+    const dot = el('button');
+    dot.type = 'button';
+    dot.setAttribute('aria-label', `Proposition ${index + 1} sur ${items.length} : ${item.title}`);
+    dot.addEventListener('click', () => {
+      currentSlide = index;
+      showSlide();
+    });
+    return dot;
+  }));
+  showSlide();
   $('reco-empty').hidden = items.length > 0 || !$('reco-setup').hidden;
 }
 
-/** Titre, site et raison viennent du web et de l'IA : texte seulement, et lien http(s) vérifié. */
+/** Toutes les propositions sont dans la page ; une seule est montrée. */
+function showSlide(): void {
+  [...$('reco-list').children].forEach((slide, index) => { (slide as HTMLElement).hidden = index !== currentSlide; });
+  [...$('reco-dots').children].forEach((dot, index) => dot.setAttribute('aria-current', String(index === currentSlide)));
+}
+
+/** Défilement automatique (CA-19), jamais pendant qu'on s'en sert. */
+const SLIDE_MS = 6000;
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  setInterval(() => {
+    // :focus-visible : un point cliqué à la souris garde le focus sans devoir arrêter le défilement
+    const inUse = $('reco').matches(':hover') || $('reco').querySelector(':focus-visible, details[open]') !== null || document.querySelector('dialog[open]') !== null;
+    if (inUse || items.length < 2) return;
+    currentSlide = (currentSlide + 1) % items.length;
+    showSlide();
+  }, SLIDE_MS);
+}
+
 function card(item: Recommendation): HTMLElement {
   const href = safeHref(item.url);
-  const title = href ? link(href, 'reco-title', item.title) : el('span', 'reco-title', item.title);
-  if (title instanceof HTMLAnchorElement) {
-    title.target = '_blank';
-    title.rel = 'noopener noreferrer';
-  }
   const waiting = busy.get(item.id);
-  const action = (className: string, name: string, label: string, run: () => void, needsCategory: boolean, ...content: (Node | string)[]) => {
-    const button = el('button', className, ...content);
-    button.type = 'button';
-    button.dataset.action = name;
-    button.title = label;
-    button.setAttribute('aria-label', `${label} : « ${item.title} »`);
-    button.disabled = waiting !== undefined || needsCategory;
-    if (needsCategory) button.title = 'Choisissez d\'abord une catégorie';
-    button.addEventListener('click', run);
-    return button;
-  };
-  const generate = (kind: GenerationKind) => action(`soft ${kind}`, kind, generationKindLabel(kind), () => void accept(item, kind), !chosen.has(item.id),
-    icon(GENERATION_ICONS[kind]), generationKindLabel(kind));
-  const box = el('li', 'reco',
-    el('div', 'reco-cover', thumbnail({ id: item.id, kind: item.kind, image: youtubeThumbnail(item.url) }), el('span', 'tag kind', icon(KIND_ICONS[item.kind] ?? 'doc'), kindLabel(item.kind))),
-    el('div', 'reco-body', el('p', 'reco-subject', item.subject), title,
-      el('p', 'muted reco-site', href ? new URL(href).hostname : ''), el('p', 'reco-reason', item.reason)),
-    waiting
-      ? el('p', 'generating', el('span', 'spinner'), waiting)
-      : el('div', 'reco-actions', picker(item), generate('course'), generate('summary'),
-        action('icon-button', 'keep', 'Garder dans le fil d\'attente', () => void accept(item, null), false, icon('bookmark')),
-        action('icon-button danger', 'dismiss', 'Supprimer cette proposition', () => void dismiss(item), false, icon('trash'))));
-  box.dataset.id = String(item.id);
-  return box;
+  const common = { subject: item.title, disabled: waiting !== undefined };
+  const generate = (kind: GenerationKind) => generateButton(kind, {
+    ...common,
+    blocked: chosen.has(item.id) ? undefined : 'Choisissez d\'abord une catégorie',
+    onClick: () => void accept(item, kind),
+  });
+  return mediaCard({
+    ...item,
+    image: youtubeThumbnail(item.url),
+    eyebrow: item.subject,
+    meta: href ? new URL(href).hostname : '',
+    waiting,
+    actions: () => [picker(item), generate('course'), generate('summary'),
+      iconAction('keep', 'clock', { ...common, label: 'Garder dans le fil d\'attente', onClick: () => void accept(item, null) }),
+      iconAction('dismiss', 'trash', { ...common, label: 'Supprimer cette proposition', onClick: () => void dismiss(item) }, true)],
+  });
 }
 
 /** Même choix que dans le fil d'attente : nécessaire pour générer, enregistré avec l'article (CA-18). */
@@ -186,9 +205,11 @@ async function accept(item: Recommendation, kind: GenerationKind | null): Promis
 }
 
 async function dismiss(item: Recommendation): Promise<void> {
+  if (!await askDelete(`Supprimer la proposition « ${item.title} » ?`)) return;
   try {
     await answerRecommendation(item.id, 'dismissed');
     remove(item);
+    say('Proposition supprimée.', 'ok');
   } catch (e) {
     say(recommendationErrorMessage(e));
   }

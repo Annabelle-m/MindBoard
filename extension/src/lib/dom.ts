@@ -1,3 +1,4 @@
+import { report } from './toast';
 // Petits outils d'affichage communs aux pages.
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -17,7 +18,5 @@ export function link(href: string, className: string, ...children: (Node | strin
 
 /** Message de la page (#status), annoncé aussi par les lecteurs d'écran. */
 export function say(message = '', kind: 'ok' | 'error' = 'error', ...extra: Node[]): void {
-  const status = $('status');
-  status.replaceChildren(message, ...extra);
-  status.className = kind;
+  report($('status'), message, kind, ...extra);
 }

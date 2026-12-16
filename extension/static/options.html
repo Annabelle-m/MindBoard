@@ -24,13 +24,13 @@
     <div class="settings-columns">
       <div class="settings-side">
       <section id="categories" class="panel settings-block" aria-labelledby="categories-title">
-        <header class="settings-intro">
+        <header class="settings-intro with-action">
           <h2 id="categories-title">Mes catégories <span id="categories-count" class="count-badge" hidden></span></h2>
           <p class="muted">Cliquez sur une catégorie pour la personnaliser.</p>
+          <button id="new-category" type="button" class="primary new-category-button" aria-label="Nouvelle catégorie" title="Nouvelle catégorie" hidden><span data-icon="plus"></span></button>
         </header>
         <p id="categories-logged-out" hidden><a href="login.html">Connectez-vous</a> pour gérer vos catégories.</p>
         <div id="categories-panel" hidden>
-          <button id="new-category" type="button" class="primary new-category-button"><span data-icon="plus"></span>Nouvelle catégorie</button>
           <ul id="settings-categories" class="category-rows"></ul>
           <p id="categories-empty" class="muted" hidden>Aucune catégorie pour le moment. Créez la première : l'icône et la couleur sont proposées selon son nom.</p>
         </div>
@@ -75,11 +75,11 @@
         <div id="llm-panel" hidden>
           <div id="llm-choices" role="radiogroup" aria-labelledby="llm-title">
             <div class="choice-row">
-              <label id="llm-free" class="choice">
-                <input type="radio" name="llm" value="free">
+              <label id="llm-free" class="choice active">
+                <input type="radio" name="llm" value="free" checked>
                 <span class="choice-icon" data-icon="sparkles"></span>
                 <span class="choice-text"><strong>Service gratuit</strong><span>Inclus dans MindBoard, rien à configurer.</span></span>
-                <span class="choice-state"></span>
+                <span class="choice-state">Utilisé</span>
               </label>
             </div>
           </div>

@@ -7,12 +7,13 @@ import { UnsupportedPageError, type Extracted, type Kind } from '../lib/page-sup
 import { extractTab, withTranscript } from '../lib/extract-tab';
 import { youtubeThumbnail } from '../lib/card-images';
 import type { GenerateRequest, GenerateResponse, GenerationKind } from '../lib/generate';
-import { kindLabel } from '../lib/board';
+import { boardErrorMessage, createCategory, kindLabel, type Category } from '../lib/board';
+import { nextColor } from '../lib/category-colors';
 import { askOptions } from '../lib/level';
 import { fillIcons, icon } from '../lib/icons';
-import { KIND_ICONS } from '../lib/article-row';
+import { pageThumbnail } from '../lib/ui';
 import { mountPasswordToggles } from '../lib/password-field';
-import { libraryLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
+import { libraryLink, queueLink, listCategories, saveCard, saveErrorMessage, type SaveResult } from '../lib/save-card';
 import { getToken, onTokenChange } from '../lib/storage';
 import { listSubscriptions, subscribe, subscriptionErrorMessage, type DetectedFeed } from '../lib/feeds';
 import { link } from '../lib/dom';
@@ -26,7 +27,10 @@ const status = $('status');
 const unsupportedHelp = $('unsupported-help');
 const pageForm = $<HTMLFormElement>('page-form');
 const kindSelect = $<HTMLSelectElement>('page-kind');
-const categorySelect = $<HTMLSelectElement>('page-category');
+const account = $<HTMLDetailsElement>('account');
+let categories: Category[] = [];
+/** Catégorie choisie ; null : sans catégorie. */
+let chosenCategory: number | null = null;
 const saveButton = $<HTMLButtonElement>('save');
 const saveBlock = $('save-block');
 const details = $<HTMLDetailsElement>('page-details');
@@ -45,13 +49,19 @@ function say(message = '', kind: 'ok' | 'error' | 'muted' = 'error'): void {
 }
 
 function showUser(user: User): void {
+  $('initials').textContent = `${user.first_name.charAt(0)}${user.last_name.charAt(0)}`.toUpperCase();
   welcome.textContent = `Connecté en tant que ${user.first_name} ${user.last_name}`;
 }
 
 async function render(token: string | null): Promise<void> {
   loginView.hidden = token !== null;
   mainView.hidden = token === null;
-  $('options-link').hidden = token === null; // écran de connexion : seulement les formulaires (popup CA-1)
+  // Écran de connexion : seulement les formulaires, sans compte ni aide (popup CA-1)
+  account.hidden = token === null;
+  account.open = false;
+  helpToggle.hidden = token === null;
+  helpPinned = false;
+  showHelp(false);
   if (token === null) {
     // Retour aux formulaires : toujours sur la connexion, même après une inscription.
     showForm(false); // efface aussi le message de l'écran précédent (auth CA-24)
@@ -81,10 +91,68 @@ async function targetTab(): Promise<chrome.tabs.Tab | undefined> {
 /** Icône et nom du type affichés sous le titre : ceux détectés, puis ceux choisis. */
 function showKind(): void {
   const kind = kindSelect.value as Kind;
-  $('page-icon').replaceChildren(icon(KIND_ICONS[kind]));
+  $('page-icon').replaceChildren(pageThumbnail(kind, currentPage?.url ?? '', currentPage?.image));
   $('page-kind-label').textContent = kindLabel(kind);
 }
 kindSelect.addEventListener('change', showKind);
+
+// --- Catégorie : une pastille par catégorie, et « Nouvelle » pour en créer une ---
+const newCategory = $('new-category');
+const newName = $<HTMLInputElement>('new-category-name');
+const newAdd = $<HTMLButtonElement>('new-category-add');
+
+function chip(className: string, label: string, run: () => void, ...content: (Node | string)[]): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.append(...content, label); // texte seulement (popup CA-8)
+  button.addEventListener('click', run);
+  return button;
+}
+
+function renderCategories(): void {
+  const chips = categories.map((category) => {
+    const dot = document.createElement('i');
+    dot.style.background = category.color;
+    const button = chip('chip', category.name, () => {
+      chosenCategory = chosenCategory === category.id ? null : category.id; // un second clic l'enlève
+      renderCategories();
+      $('page-category').querySelector<HTMLElement>(`[data-id="${category.id}"]`)?.focus();
+    }, dot);
+    button.dataset.id = String(category.id);
+    button.setAttribute('aria-pressed', String(category.id === chosenCategory));
+    return button;
+  });
+  const add = chip('chip add', 'Nouvelle', () => {
+    newCategory.hidden = !newCategory.hidden;
+    if (!newCategory.hidden) newName.focus();
+  }, icon('plus'));
+  $('page-category').replaceChildren(...chips, add);
+}
+
+async function addCategory(): Promise<void> {
+  if (!newName.value.trim() || newAdd.disabled) return;
+  newAdd.disabled = true;
+  say();
+  try {
+    const created = await createCategory({ name: newName.value, color: nextColor(categories) });
+    categories = await listCategories();
+    chosenCategory = created.id;
+    newName.value = '';
+    newCategory.hidden = true;
+    renderCategories();
+  } catch (e) {
+    say(boardErrorMessage(e));
+  } finally {
+    newAdd.disabled = false;
+  }
+}
+newAdd.addEventListener('click', () => void addCategory());
+newName.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault(); // Entrée crée la catégorie, sans enregistrer le lien
+  void addCategory();
+});
 
 // Aide « ? » (popup CA-11) : ouverte au survol ; un clic la garde ouverte, un second la ferme.
 let helpPinned = false;
@@ -112,23 +180,26 @@ async function loadPage(): Promise<void> {
   saveResult.hidden = true;
   $('follow').hidden = true;
   saveBlock.hidden = false;
+  newCategory.hidden = true;
+  chosenCategory = null;
   details.hidden = false;
   details.open = false;
   unsupportedHelp.hidden = true;
   loading.hidden = false;
   try {
     const tab = await targetTab();
-    const [page, categories] = await Promise.all([extractTab(tab ?? {}), listCategories()]);
+    const [page, mine] = await Promise.all([extractTab(tab ?? {}), listCategories()]);
     currentPage = page;
     currentTab = tab?.id;
     $('page-title').textContent = page.title; // textContent : la page n'est pas fiable (popup CA-8)
     $('page-domain').textContent = new URL(page.url).hostname;
     kindSelect.value = page.kind;
     showKind();
-    categorySelect.length = 1; // garde « Sans catégorie »
-    for (const c of categories) categorySelect.add(new Option(c.name, String(c.id)));
+    categories = mine;
+    renderCategories();
     saveButton.disabled = false;
     pageForm.hidden = false;
+    saveButton.focus(); // « Entrée » enregistre le lien
     await Promise.all([showPendingGeneration(page.url), showFollow(tab?.id, page.url)]);
   } catch (e) {
     // Page non prise en charge : rien n'est cassé, on l'annonce comme une information, avec la marche à suivre.
@@ -186,7 +257,7 @@ for (const button of generateButtons) {
       kind,
       options,
       cardKind: kindSelect.value as Kind,
-      categoryId: categorySelect.value ? Number(categorySelect.value) : null,
+      categoryId: chosenCategory,
     };
     const response: GenerateResponse = await chrome.runtime.sendMessage({ type: 'generate', request });
     if (response.status === 'done') return window.close(); // la génération s'est ouverte dans un onglet
@@ -199,8 +270,14 @@ for (const button of generateButtons) {
 }
 
 function showResult(result: SaveResult): void {
-  $('save-message').textContent = result.status === 'saved' ? 'Enregistré' : 'Déjà enregistrée';
+  const saved = result.status === 'saved';
+  const where = saved ? categories.find((c) => c.id === chosenCategory)?.name : undefined;
+  $('save-message').textContent = saved ? 'Enregistré' : 'Déjà enregistrée';
+  $('save-where').textContent = where ? ` dans ${where}` : '';
+  $('save-detail').textContent = saved ? "Dans votre fil d'attente" : 'Elle est dans votre bibliothèque';
   $<HTMLAnchorElement>('open-card').dataset.card = String(result.cardId);
+  // Un nouveau lien attend dans le fil d'attente ; une page déjà connue est dans la bibliothèque (CA-10)
+  $<HTMLAnchorElement>('open-card').dataset.page = saved ? queueLink(result.cardId) : libraryLink(result.cardId);
   saveBlock.hidden = true;
   details.hidden = true; // le lien est enregistré : la suite se passe dans la bibliothèque (popup CA-10)
   saveResult.hidden = false;
@@ -212,8 +289,7 @@ pageForm.addEventListener('submit', async (event) => {
   saveButton.disabled = true; // un deuxième clic n'envoie rien
   const page = await readVideo(currentPage);
   try {
-    const categoryId = categorySelect.value ? Number(categorySelect.value) : null;
-    showResult(await saveCard(page, { kind: kindSelect.value as Kind, categoryId }));
+    showResult(await saveCard(page, { kind: kindSelect.value as Kind, categoryId: chosenCategory }));
   } catch (e) {
     say(saveErrorMessage(e));
     saveButton.disabled = false;
@@ -222,14 +298,23 @@ pageForm.addEventListener('submit', async (event) => {
 
 $('open-card').addEventListener('click', async (event) => {
   event.preventDefault();
-  const id = Number((event.currentTarget as HTMLElement).dataset.card);
-  await chrome.tabs.create({ url: chrome.runtime.getURL(libraryLink(id)) });
+  await chrome.tabs.create({ url: chrome.runtime.getURL((event.currentTarget as HTMLElement).dataset.page!) });
   window.close();
 });
 
 const showForm = mountAuthForms(say, showUser);
 
 $('logout').addEventListener('click', () => void logout());
+// Menu du compte : un clic ailleurs ou Échap le referme.
+document.addEventListener('click', (event) => {
+  if (!account.contains(event.target as Node)) account.open = false;
+});
+account.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  account.open = false;
+  account.querySelector('summary')!.focus();
+});
 
 
 // --- Mes Favoris (A-10, favoris CA-12) : s'abonner au flux de la page ---
@@ -239,8 +324,9 @@ let followUrl: string | null = null;
 function followState(state: 'none' | 'ready' | 'busy' | 'done', ...status: (Node | string)[]): void {
   subscribeButton.disabled = state !== 'ready';
   subscribeButton.classList.toggle('done', state === 'done');
-  $('subscribe-label').textContent = state === 'done' ? 'Abonné' : state === 'busy' ? 'Abonnement…' : "S'abonner";
-  $('follow-status').className = 'muted';
+  $('subscribe-label').textContent = state === 'done' ? '✓ Abonné' : state === 'busy' ? 'Abonnement…' : "S'abonner";
+  subscribeButton.hidden = state === 'none';
+  $('follow-status').className = '';
   $('follow-status').replaceChildren(...status);
 }
 const favoritesLink = (label = 'Voir Mes Favoris') => {
@@ -257,14 +343,15 @@ async function showFollow(tabId: number | undefined, pageUrl: string): Promise<v
     const [injection] = await chrome.scripting.executeScript({ target: { tabId }, func: () => (globalThis as any).__mindboardFeed() });
     const feed = injection?.result as DetectedFeed | null;
     if (!feed) {
-      followState('none', "Cette page n'annonce pas de flux à suivre.");
+      followState('none', 'Aucun flux à suivre sur cette page');
     } else {
       // Sur YouTube sans chaîne trouvée dans la page, l'API relira la page pour la trouver
       followUrl = feed.url ?? pageUrl;
       const subscriptions = feed.url ? await listSubscriptions() : [];
       const known = subscriptions.find((s) => s.feed_url === feed.url);
-      if (known) followState('done', `Vous suivez « ${known.title} ». `, favoritesLink());
-      else followState('ready', feed.youtube ? 'Suivez les nouvelles vidéos de cette chaîne.' : 'Suivez les nouveaux articles de ce site.');
+      if (feed.youtube && currentPage && !youtubeThumbnail(currentPage.url)) $('page-kind-label').textContent = 'Chaîne YouTube';
+      if (known) followState('done', `« ${known.title} » est suivi · `, favoritesLink('Voir'));
+      else followState('ready', feed.youtube ? 'Nouvelles vidéos de cette chaîne' : 'Nouveaux articles de ce site');
     }
     $('follow').hidden = false;
   } catch {

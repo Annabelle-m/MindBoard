@@ -51,6 +51,9 @@ async function openPage(me: object) {
 const $ = (id: string) => document.getElementById(id)!;
 
 beforeEach(() => {
+  // jsdom ne sait pas ouvrir un <dialog>
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
   domains = [{ domain: 'linkedin.com', reason: 'Conditions' }];
 });
 
@@ -82,9 +85,9 @@ describe('page Administration', () => {
     const row = () => $('users').querySelector<HTMLElement>('[data-user-id="1"]')!;
     row().querySelector('button')!.click();
     expect(calls()).not.toContain('DELETE /admin/users/1');
-    const [confirm] = row().querySelectorAll('button');
-    expect(confirm!.textContent).toBe('Confirmer la suppression');
-    confirm!.click();
+    const confirm = document.querySelector<HTMLButtonElement>('.confirm-dialog .danger-confirm')!;
+    expect(confirm.textContent).toBe('Supprimer');
+    confirm.click();
     await vi.waitFor(() => expect($('users-status').textContent).toContain('supprimé'));
     expect(calls()).toContain('DELETE /admin/users/1');
   });

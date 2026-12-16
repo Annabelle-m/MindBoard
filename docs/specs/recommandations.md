@@ -55,6 +55,7 @@ Rien ne tourne en tâche de fond : l'accueil demande de nouvelles propositions �
 ### Extension
 
 - **CA-13** Paramètres, « Mes centres d'intérêt » : ajouter (nom et fréquence), changer la fréquence, supprimer ; les erreurs s'affichent dans l'encart.
+- **CA-19** L'accueil montre les propositions en carrousel : une à la fois, avec un point par proposition pour passer de l'une à l'autre. Elles défilent seules toutes les 6 secondes ; le défilement s'arrête quand la souris ou le clavier est sur l'encart, quand une liste y est ouverte, et il n'a pas lieu si le système demande moins d'animations.
 - **CA-14** Accueil : les propositions (3 au plus), avec type, titre (lien vers la page), site, sujet et raison du choix. Sans centre d'intérêt, l'encart mène aux paramètres. Pendant la recherche, un indicateur d'attente ; le reste de l'accueil est déjà utilisable.
 - **CA-15** « Cours » et « Résumé » demandent le niveau, lisent la page, l'enregistrent et génèrent. « Garder » l'ajoute au fil d'attente. La proposition disparaît alors. Page illisible ou accès refusé : message, la proposition reste.
 - Une vidéo PeerTube est lue avec sa description et ses sous-titres ([extraction](extraction.md), CA-11).

@@ -31,13 +31,9 @@
         <p id="follow-status" role="status"></p>
       </form>
 
-      <section id="manage" class="panel subscriptions-panel" aria-labelledby="manage-title" hidden>
-        <h2 id="manage-title">Mes abonnements</h2>
-        <ul id="subscriptions" class="subscription-list"></ul>
-      </section>
-
-      <div class="category-nav">
+      <div class="sources-bar">
         <div id="sources" class="category-chips" role="group" aria-label="Choisir une source"></div>
+        <button id="show-sources" type="button" class="pill" aria-haspopup="dialog" hidden><span data-icon="sliders"></span>Gérer mes sources</button>
       </div>
       <p id="feed-loading" class="generating" role="status" hidden><span class="spinner" aria-hidden="true"></span>Lecture des nouveautés de vos sources…</p>
       <p id="feed-failed" class="notice" role="status" hidden></p>

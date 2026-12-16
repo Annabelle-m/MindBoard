@@ -1,4 +1,6 @@
 // Encart « Mes centres d'intérêt » des paramètres (A-09, spec docs/specs/recommandations.md, CA-13).
+import { report } from '../lib/toast';
+import { askDelete } from '../lib/confirm';
 import { $, el } from '../lib/dom';
 import { icon } from '../lib/icons';
 import { addPreference, deletePreference, FREQUENCIES, listPreferences, preferenceErrorMessage, setFrequency, type Frequency, type Preference } from '../lib/preferences';
@@ -10,8 +12,7 @@ const options = (chosen: Frequency) => FREQUENCIES.map(([value, label]) => new O
 frequencySelect.replaceChildren(...options('weekly'));
 
 function say(message = '', kind: 'ok' | 'error' = 'error'): void {
-  $('interest-status').textContent = message;
-  $('interest-status').className = kind;
+  report($('interest-status'), message, kind);
 }
 
 /** Relit la liste. `message` décrit ce qui vient d'être fait. */
@@ -34,7 +35,9 @@ function row(preference: Preference): HTMLLIElement {
   remove.type = 'button';
   remove.title = 'Supprimer';
   remove.setAttribute('aria-label', `Supprimer « ${preference.name} »`);
-  remove.addEventListener('click', () => void run(remove, () => deletePreference(preference.id), `« ${preference.name} » supprimé.`));
+  remove.addEventListener('click', async () => {
+    if (await askDelete(`Supprimer « ${preference.name} » ?`, 'Ses propositions disparaissent aussi.')) void run(remove, () => deletePreference(preference.id), `« ${preference.name} » supprimé.`);
+  });
   const item = el('li', '', el('span', 'name', preference.name), el('div', 'select', select), remove);
   item.dataset.id = String(preference.id);
   return item;

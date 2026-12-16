@@ -13,6 +13,7 @@ Résultat : `{ url, title, kind, content }`. `content` est du texte brut (pas de
 | Page | `kind` | Titre | Contenu |
 | --- | --- | --- | --- |
 | Vidéo YouTube (`youtube.com/watch`, `youtu.be`) | `video` | titre de la vidéo | titre, description et **transcription**, quand YouTube en propose une |
+| Chaîne ou liste de lecture YouTube (`/@…`, `/channel/`, `/c/`, `/user/`, `/playlist`) | `video` | titre de la chaîne ou de la liste | titre et description |
 | Vidéo PeerTube (`/videos/watch/…`, `/w/…`, sur tout site PeerTube) | `video` | titre de la vidéo | titre, description et sous-titres, par l'API publique du site |
 | Post X (`x.com`, `twitter.com`, `/status/`) | `post` | « Post de @compte » | texte du post |
 | Post Instagram (`instagram.com/p/`, `/reel/`) | `post` | « Post de @compte » | légende du post |
@@ -31,7 +32,7 @@ La liste fait foi côté API (`blocked_domains`, 422). Liste initiale : `linkedi
 
 - **CA-1** Article enregistré dans les tests → `kind = article`, titre attendu, `content` qui contient le premier paragraphe de l'article et pas le menu de navigation.
 - **CA-2** Page de documentation → `kind = documentation`.
-- **CA-3** Vidéo YouTube → `kind = video`, titre et description de la vidéo.
+- **CA-3** Vidéo YouTube → `kind = video`, titre et description de la vidéo. Une chaîne ou une liste de lecture YouTube est aussi une vidéo.
 - **CA-8** Transcription YouTube : lue dans le panneau que YouTube affiche, au moment d'enregistrer ou de générer, jamais à l'ouverture du popup. Le panneau est refermé s'il ne l'était pas. Elle est ajoutée après la description, sans les minutages.
 - **CA-9** Vidéo sans transcription, ou panneau qui ne répond pas en 8 secondes → titre et description, et un message le dit.
 - **CA-10** Vidéo déjà enregistrée sans transcription : « Enregistrer le lien », « Résumer » ou « Cours » depuis le popup complète la carte existante.
