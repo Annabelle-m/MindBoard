@@ -73,14 +73,14 @@ describe('API des générations', () => {
     const generation = { id: 7, kind: 'course', title: 'T', provider: 'gemini', model: 'm', created_at: '2026-12-15T11:00:00Z', sources: [], sections: [] };
     fetchMock.mockResolvedValueOnce(json(200, { generation }));
     expect(await getGeneration(7)).toEqual(generation);
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/generations/7');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/generations/7');
   });
 
   it('listGenerations : filtrée par carte, ordre de l\'API conservé (plus récentes d\'abord)', async () => {
     const generations = [{ id: 9, kind: 'course' }, { id: 4, kind: 'summary' }];
     fetchMock.mockResolvedValueOnce(json(200, { generations }));
     expect((await listGenerations(42)).map((g) => g.id)).toEqual([9, 4]);
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/generations?card_id=42');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/generations?card_id=42');
   });
 });
 
@@ -100,7 +100,7 @@ describe('Génération multi-cartes depuis le whiteboard (B-10)', () => {
   it('CA-17 : l\'ordre de sélection devient l\'ordre des sources envoyé à l\'API', async () => {
     fetchMock.mockResolvedValueOnce(json(201, { generation: { id: 12 } }));
     expect(await generateFromCards('course', [8, 42, 17])).toBe(12);
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/generations');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/generations');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ kind: 'course', card_ids: [8, 42, 17] });
   });
 
@@ -136,7 +136,7 @@ describe('Changer le texte (CA-32, CA-33)', () => {
   const original = generation(1, 'course', 'Les index (niveau expert)', [8, 3]);
   /** Fausse API : la liste de la carte 8, le détail de chaque texte, et un POST qui crée le texte 99. */
   const serve = (others: ReturnType<typeof generation>[]) => fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-    const path = url.replace('http://localhost:3000', '');
+    const path = url.replace('https://mindboard-api-a8lr.onrender.com', '');
     if (init?.method === 'POST') return json(201, { generation: { id: 99 } });
     if (path === '/generations?card_id=8') return json(200, { generations: [...others, original].map(({ sources, sections, ...g }) => g) });
     return json(200, { generation: others.find((g) => path === `/generations/${g.id}`) });

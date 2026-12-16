@@ -8,7 +8,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 const reply = (body: unknown) => fetchMock.mockImplementation(async () => new Response(JSON.stringify(body)));
 const call = () => {
   const [url, init] = fetchMock.mock.calls.at(-1)!;
-  return [init.method, url.replace('http://localhost:3000', ''), init.body && JSON.parse(init.body)];
+  return [init.method, url.replace('https://mindboard-api-a8lr.onrender.com', ''), init.body && JSON.parse(init.body)];
 };
 beforeEach(() => {
   installFakeChrome({ token: 'jeton' });

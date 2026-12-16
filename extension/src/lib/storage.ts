@@ -1,7 +1,8 @@
 // Réglages conservés dans chrome.storage.local : URL de l'API et jeton JWT (D-03).
 // Aucun secret n'est écrit dans le code : le jeton vient de l'API à la connexion.
 
-export const DEFAULT_API_URL = 'http://localhost:3000';
+// API hébergée sur Render (docs/config/render.md). En local : http://localhost:3000, à saisir dans Paramètres > Serveur
+export const DEFAULT_API_URL = 'https://mindboard-api-a8lr.onrender.com';
 const API_URL_KEY = 'apiUrl';
 const TOKEN_KEY = 'token';
 

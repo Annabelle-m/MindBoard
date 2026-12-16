@@ -4,7 +4,7 @@
 
 ## Généralités
 
-- **URL de base** : configurable dans l'extension (page d'options) ; `http://localhost:3000` en développement.
+- **URL de base** : configurable dans l'extension (page d'options) ; par défaut l'API hébergée `https://mindboard-api-a8lr.onrender.com` ([docs/config/render.md](config/render.md)), `http://localhost:3000` en développement.
 - **Format** : JSON en entrée et en sortie (`Content-Type: application/json`), UTF-8. Dates au format ISO 8601 (`2026-12-15T09:00:00.000Z`). Identifiants : nombres entiers.
 - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register`, `POST /auth/login` et `POST /auth/reset-password`. Jeton JWT HS256 valable 2 heures ([D-03](tasks/lot-0-cadrage.md)).
 - **Taille des corps** : 512 Ko au plus (au-delà : 413). Les champs inconnus sont refusés (400).

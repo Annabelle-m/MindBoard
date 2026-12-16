@@ -27,7 +27,7 @@ describe('B-05 · affichage', () => {
     const cards = [card({ id: 2 }), card({ id: 1 })];
     fetchMock.mockResolvedValue(json(200, { cards }));
     expect(await listCards()).toEqual(cards);
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/cards');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/cards');
   });
 
   it('CA-1 : couleur de la catégorie, gris si non rangée ou catégorie inconnue', () => {
@@ -55,7 +55,7 @@ describe('B-05 · affichage', () => {
   it('CA-6 : suppression → DELETE /cards/:id', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     await deleteCard(42);
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/cards/42');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/cards/42');
     expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
   });
 
@@ -85,7 +85,7 @@ describe('B-06 · déplacement', () => {
     fetchMock.mockResolvedValue(json(200, { card: card({ id: 7, pos_x: 131, pos_y: 30 }) }));
     expect(await moveCard(7, { pos_x: 131, pos_y: 30 })).toMatchObject({ id: 7, pos_x: 131, pos_y: 30 });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('http://localhost:3000/cards/7');
+    expect(url).toBe('https://mindboard-api-a8lr.onrender.com/cards/7');
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(init.body)).toEqual({ pos_x: 131, pos_y: 30 });
   });
@@ -108,7 +108,7 @@ describe('B-07 · catégories', () => {
   it('CA-5 : créer → POST /categories avec nom et couleur', async () => {
     fetchMock.mockResolvedValue(json(201, { category: { id: 9, name: 'Web', color: '#3366cc', card_count: 0, created_at: '…' } }));
     expect((await createCategory({ name: 'Web', color: '#3366cc' })).id).toBe(9);
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/categories');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/categories');
     expect(fetchMock.mock.calls[0][1].method).toBe('POST');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: 'Web', color: '#3366cc' });
   });
@@ -116,7 +116,7 @@ describe('B-07 · catégories', () => {
   it('CA-5 : renommer et recolorer → PATCH /categories/:id', async () => {
     fetchMock.mockResolvedValue(json(200, { category: { id: 9, name: 'Front', color: '#ff0000', card_count: 0, created_at: '…' } }));
     await updateCategory(9, { name: 'Front', color: '#ff0000' });
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/categories/9');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/categories/9');
     expect(fetchMock.mock.calls[0][1].method).toBe('PATCH');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: 'Front', color: '#ff0000' });
   });
@@ -124,7 +124,7 @@ describe('B-07 · catégories', () => {
   it('CA-5 : supprimer → DELETE /categories/:id', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     await deleteCategory(9);
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/categories/9');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/categories/9');
     expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
   });
 
