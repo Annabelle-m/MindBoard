@@ -3,8 +3,9 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { isViolation } from './db.ts';
 import { ApiError } from './errors.ts';
+import { readLanguage, type Language } from './languages.ts';
 import { loadUserProvider } from './llm-keys.ts';
-import { LEVELS, generate, type Level, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
+import { LENGTHS, LEVELS, generate, type Length, type Level, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
 import { id, idParams, parse, pathId } from './validation.ts';
 
 /** Génération telle que l'API la renvoie dans une liste. */
@@ -14,23 +15,31 @@ interface GenerationSummary {
   title: string;
   provider: LlmProvider['name'];
   model: string;
+  language: Language;
   created_at: Date;
 }
-const GENERATION_COLUMNS = 'id, kind, title, provider, model, created_at';
+const GENERATION_COLUMNS = 'id, kind, title, provider, model, language, created_at';
 
 const createBody = z.strictObject({
   kind: z.enum(['summary', 'course']),
   level: z.enum(LEVELS).optional(),
+  length: z.enum(LENGTHS).optional(),
   card_ids: z.array(id).min(1).max(10).superRefine((ids, context) => {
     if (new Set(ids).size !== ids.length) context.addIssue({ code: 'custom', params: { issue: 'invalid_value' } });
   }),
+}).superRefine(({ kind, length }, context) => {
+  if (length && kind !== 'summary') context.addIssue({ code: 'custom', path: ['length'], params: { issue: 'invalid_value' } });
 });
 
 const LEVEL_LABELS: Record<Level, string> = { beginner: 'débutant', experienced: 'expérimenté', expert: 'expert' };
 
-/** Le niveau est rappelé dans le titre, pour distinguer deux textes sur les mêmes cartes (CA-29). */
-function titleWithLevel(title: string, level: Level): string {
-  const suffix = ` (niveau ${LEVEL_LABELS[level]})`;
+const LENGTH_LABELS: Record<Length, string> = { short: 'concis', detailed: 'détaillé' };
+
+/** Longueur et niveau sont rappelés dans le titre, pour distinguer deux textes sur les mêmes cartes (CA-29, CA-38). */
+function titleWithOptions(title: string, level: Level | undefined, length: Length | undefined): string {
+  const options = [...(length ? [LENGTH_LABELS[length]] : []), ...(level ? [`niveau ${LEVEL_LABELS[level]}`] : [])];
+  if (options.length === 0) return title;
+  const suffix = ` (${options.join(', ')})`;
   const max = 300 - suffix.length; // limite de generations.title
   return (title.length > max ? `${title.slice(0, max - 1).toWellFormed().trimEnd()}…` : title) + suffix;
 }
@@ -50,20 +59,21 @@ interface GenerationOptions {
 /** Routes des résumés et des cours, à déclarer dans le bloc protégé. Chaque requête SQL est filtrée par user_id. */
 export function generationRoutes(app: FastifyInstance, { pool, encryptionKey, llmProviders }: GenerationOptions) {
   app.post('/generations', async (request, reply) => {
-    const { kind, level, card_ids: cardIds } = parse(createBody, request.body);
+    const { kind, level, length, card_ids: cardIds } = parse(createBody, request.body);
     const userId = request.user.id;
     const sources = await loadCards(pool, userId, cardIds);
     const userProvider = await loadUserProvider({ pool, encryptionKey }, userId, request.log);
+    const language = await readLanguage(pool, userId);
 
     // L'appel au LLM peut durer plusieurs dizaines de secondes : il se fait avant la transaction,
     // pour ne garder ni verrou ni connexion à la base pendant l'attente.
-    const generated = await generate({ kind, level, sources, providers: [...userProvider, ...llmProviders], log: request.log });
+    const generated = await generate({ kind, level, length, language, sources, providers: [...userProvider, ...llmProviders], log: request.log });
 
-    if (level) generated.title = titleWithLevel(generated.title, level);
+    generated.title = titleWithOptions(generated.title, level, length);
 
     let generationId: number;
     try {
-      generationId = await saveGeneration(pool, { userId, kind, cardIds, generated });
+      generationId = await saveGeneration(pool, { userId, kind, language, cardIds, generated });
     } catch (error) {
       // Une carte a été supprimée pendant l'appel au LLM
       throw isViolation(error, 'generation_sources_card_fk') ? cardNotFound() : error;
@@ -112,6 +122,7 @@ async function loadCards(pool: Pool, userId: number, cardIds: number[]) {
 interface SaveOptions {
   userId: number;
   kind: GenerationKind;
+  language?: Language;
   cardIds: number[];
   generated: Generated;
 }
@@ -120,7 +131,7 @@ interface SaveOptions {
  * Enregistre une génération, ses sources et ses sections dans une seule transaction. Si une écriture
  * échoue, ROLLBACK annule les précédentes : il ne reste jamais de cours vide, incomplet ou sans sources.
  */
-export async function saveGeneration(pool: Pool, { userId, kind, cardIds, generated }: SaveOptions): Promise<number> {
+export async function saveGeneration(pool: Pool, { userId, kind, language = 'fr', cardIds, generated }: SaveOptions): Promise<number> {
   // Une transaction appartient à une connexion : toutes les requêtes passent par la même
   const client = await pool.connect();
   let broken: Error | undefined;
@@ -128,8 +139,8 @@ export async function saveGeneration(pool: Pool, { userId, kind, cardIds, genera
     await client.query('BEGIN');
 
     const { rows } = await client.query<{ id: number }>(
-      'INSERT INTO generations (user_id, kind, title, provider, model) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-      [userId, kind, generated.title, generated.provider, generated.model]);
+      'INSERT INTO generations (user_id, kind, title, provider, model, language) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [userId, kind, generated.title, generated.provider, generated.model, language]);
     const generationId = rows[0]!.id;
 
     for (const [position, cardId] of cardIds.entries()) {

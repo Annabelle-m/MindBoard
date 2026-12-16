@@ -16,10 +16,12 @@ Chaque membre lance son API en local. Les deux API se connectent à la même bas
 
 ## Mettre à jour une base déjà créée
 
-Une base créée avant les recommandations (A-09) n'a pas les tables `preferences` et `recommendations`. Dans le **SQL Editor**, exécuter dans l'ordre, sans perte de données :
+Une base créée avant les recommandations (A-09) n'a ni leurs tables, ni la langue des résumés et des cours. Dans le **SQL Editor**, exécuter dans l'ordre, sans perte de données :
 
 1. [`db/maj/A-09-recommandations.sql`](../../db/maj/A-09-recommandations.sql), une seule fois ;
-2. [`db/supabase/03-apres-schema.sql`](../../db/supabase/03-apres-schema.sql), de nouveau : il couvre aussi ces deux tables et peut être rejoué.
+2. [`db/maj/A-09-langue-et-sites.sql`](../../db/maj/A-09-langue-et-sites.sql), une seule fois ;
+3. [`db/maj/A-11-A-12-cours.sql`](../../db/maj/A-11-A-12-cours.sql), une seule fois ;
+4. [`db/supabase/03-apres-schema.sql`](../../db/supabase/03-apres-schema.sql), de nouveau : il couvre aussi ces tables et peut être rejoué.
 
 ## Le `.env`
 

@@ -17,7 +17,10 @@ CREATE TABLE users (
   password_hash text NOT NULL,
   -- Écrit seulement par le rôle propriétaire (npm run create-admins) : veille_api n'y a aucun droit d'écriture
   is_admin      boolean NOT NULL DEFAULT false,
+  -- Langue dans laquelle l'IA écrit ses résumés et ses cours (A-06, CA-34)
+  language      text NOT NULL DEFAULT 'fr',
   created_at    timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT users_language_check   CHECK (language IN ('fr', 'en', 'es', 'de', 'it')),
   CONSTRAINT users_email_key        UNIQUE (email),
   CONSTRAINT users_email_lowercase  CHECK (email = lower(email)),
   CONSTRAINT users_email_format     CHECK (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' AND char_length(email) <= 254),
@@ -117,7 +120,10 @@ CREATE TABLE generations (
   -- Fournisseur et modèle réellement utilisés après le relais (A-05)
   provider   text NOT NULL,
   model      text NOT NULL,
+  -- Langue du texte : celle choisie par l'utilisateur à ce moment-là
+  language   text NOT NULL DEFAULT 'fr',
   created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT generations_language_check CHECK (language IN ('fr', 'en', 'es', 'de', 'it')),
   CONSTRAINT generations_id_user_key UNIQUE (id, user_id),
   CONSTRAINT generations_kind_check  CHECK (kind IN ('summary', 'course')),
   CONSTRAINT generations_title_len   CHECK (char_length(btrim(title)) BETWEEN 1 AND 300),
@@ -203,14 +209,99 @@ CREATE TABLE recommendations (
 CREATE INDEX recommendations_preference_idx ON recommendations (preference_id);
 
 -- ---------------------------------------------------------------------------
+-- Sites vérifiés : les seuls d'où peut venir une recommandation (A-09). Liste gérée par le propriétaire, lue par l'API
+-- Un domaine couvre aussi ses sous-domaines
+-- ---------------------------------------------------------------------------
+CREATE TABLE trusted_domains (
+  domain text PRIMARY KEY,
+  -- Qui répond du contenu publié sur ce site
+  owner  text NOT NULL,
+  CONSTRAINT trusted_domains_format    CHECK (domain = lower(domain) AND domain ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+$'),
+  CONSTRAINT trusted_domains_owner_len CHECK (char_length(btrim(owner)) BETWEEN 1 AND 100)
+);
+
+-- ---------------------------------------------------------------------------
+-- Suivre un cours (A-11, A-12) : progression de lecture, exercices et réponses
+-- ---------------------------------------------------------------------------
+CREATE TABLE course_progress (
+  generation_id bigint PRIMARY KEY,
+  user_id       bigint NOT NULL,
+  -- Part du cours déjà lue, en pour cent. Ne recule jamais (A-11)
+  progress      smallint NOT NULL,
+  viewed_at     timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT course_progress_generation_fk FOREIGN KEY (generation_id, user_id)
+    REFERENCES generations (id, user_id) ON DELETE CASCADE,
+  CONSTRAINT course_progress_range CHECK (progress BETWEEN 0 AND 100)
+);
+
+CREATE INDEX course_progress_recent_idx ON course_progress (user_id, viewed_at DESC);
+
+-- Exercices d'un cours, écrits par l'IA une fois pour toutes
+CREATE TABLE exercises (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  generation_id bigint NOT NULL,
+  user_id       bigint NOT NULL,
+  position      smallint NOT NULL,
+  kind          text NOT NULL,
+  question      text NOT NULL,
+  -- Réponse attendue, montrée seulement après une tentative
+  solution      text NOT NULL,
+  -- Pour un exercice de code : langage, code de départ, et préparation exécutée avant (tables d'un exercice SQL)
+  language      text,
+  starter       text,
+  setup         text,
+  CONSTRAINT exercises_id_user_key  UNIQUE (id, user_id),
+  CONSTRAINT exercises_position_key UNIQUE (generation_id, position),
+  CONSTRAINT exercises_generation_fk FOREIGN KEY (generation_id, user_id)
+    REFERENCES generations (id, user_id) ON DELETE CASCADE,
+  CONSTRAINT exercises_position_check CHECK (position BETWEEN 0 AND 9),
+  CONSTRAINT exercises_kind_check     CHECK (kind IN ('choice', 'text', 'code')),
+  CONSTRAINT exercises_question_len   CHECK (char_length(btrim(question)) BETWEEN 1 AND 5000),
+  CONSTRAINT exercises_solution_len   CHECK (char_length(btrim(solution)) BETWEEN 1 AND 10000),
+  -- Un langage pour le code, et seulement pour lui
+  CONSTRAINT exercises_language_check CHECK ((kind = 'code') = (language IS NOT NULL)),
+  CONSTRAINT exercises_code_only      CHECK (kind = 'code' OR (starter IS NULL AND setup IS NULL))
+);
+
+-- Choix d'un exercice à choix : une ligne par réponse possible
+CREATE TABLE exercise_options (
+  exercise_id bigint NOT NULL REFERENCES exercises (id) ON DELETE CASCADE,
+  position    smallint NOT NULL,
+  content     text NOT NULL,
+  is_correct  boolean NOT NULL,
+  CONSTRAINT exercise_options_pkey           PRIMARY KEY (exercise_id, position),
+  CONSTRAINT exercise_options_position_check CHECK (position BETWEEN 0 AND 7),
+  CONSTRAINT exercise_options_content_len    CHECK (char_length(btrim(content)) BETWEEN 1 AND 1000)
+);
+
+-- Réponses de l'utilisateur et leur correction. Toutes sont gardées : on peut recommencer
+CREATE TABLE exercise_attempts (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  exercise_id bigint NOT NULL,
+  user_id     bigint NOT NULL,
+  -- Texte ou code. Pour un exercice à choix : positions cochées, séparées par des virgules
+  answer      text NOT NULL,
+  verdict     text NOT NULL,
+  feedback    text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT exercise_attempts_exercise_fk FOREIGN KEY (exercise_id, user_id)
+    REFERENCES exercises (id, user_id) ON DELETE CASCADE,
+  CONSTRAINT exercise_attempts_answer_len    CHECK (char_length(btrim(answer)) BETWEEN 1 AND 10000),
+  CONSTRAINT exercise_attempts_verdict_check CHECK (verdict IN ('correct', 'partial', 'incorrect')),
+  CONSTRAINT exercise_attempts_feedback_len  CHECK (char_length(btrim(feedback)) BETWEEN 1 AND 5000)
+);
+
+CREATE INDEX exercise_attempts_exercise_idx ON exercise_attempts (exercise_id, id DESC);
+
+-- ---------------------------------------------------------------------------
 -- Droits de veille_api : le strict nécessaire, table par table
 -- (les suppressions en cascade sont faites par PostgreSQL, sans droit DELETE sur les tables filles)
 -- ---------------------------------------------------------------------------
--- users : l'API crée, lit, supprime un compte, et n'écrit que ces quatre colonnes
+-- users : l'API crée, lit, supprime un compte, et n'écrit que ces colonnes
 -- (id et created_at restent figés ; is_admin n'est écrit que par le rôle propriétaire)
 GRANT SELECT, DELETE                 ON users              TO veille_api;
 GRANT INSERT (first_name, last_name, email, password_hash) ON users TO veille_api;
-GRANT UPDATE (first_name, last_name, email, password_hash) ON users TO veille_api;
+GRANT UPDATE (first_name, last_name, email, password_hash, language) ON users TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON user_llm_keys      TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON categories         TO veille_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cards              TO veille_api;
@@ -222,5 +313,11 @@ GRANT SELECT, INSERT, DELETE         ON preferences        TO veille_api;
 GRANT UPDATE (name, frequency, refreshed_at) ON preferences TO veille_api;
 GRANT SELECT, INSERT                 ON recommendations    TO veille_api;
 GRANT UPDATE (status)                ON recommendations    TO veille_api;
+GRANT SELECT                         ON trusted_domains    TO veille_api;
+GRANT SELECT, INSERT                 ON course_progress    TO veille_api;
+GRANT UPDATE (progress, viewed_at)   ON course_progress    TO veille_api;
+GRANT SELECT, INSERT                 ON exercises          TO veille_api;
+GRANT SELECT, INSERT                 ON exercise_options   TO veille_api;
+GRANT SELECT, INSERT                 ON exercise_attempts  TO veille_api;
 
 COMMIT;

@@ -1,7 +1,6 @@
 import { buildApp } from './app.ts';
 import { loadConfig, loadRootEnv, type Config } from './config.ts';
 import { createPool } from './db.ts';
-import { PUBLIC_SEARCH } from './search.ts';
 
 function readConfig(): Config {
   try {
@@ -20,7 +19,6 @@ const app = buildApp({
   jwtSecret: config.jwtSecret,
   llmEncryptionKey: config.llmEncryptionKey,
   llmProviders: config.llmProviders,
-  search: { ...PUBLIC_SEARCH, youtubeApiKey: config.youtubeApiKey },
   logStream: process.stdout,
 });
 

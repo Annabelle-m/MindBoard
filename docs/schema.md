@@ -16,11 +16,15 @@ erDiagram
   generations ||--|{ generation_sources : "s'appuie sur"
   cards ||--o{ generation_sources : "sert de source"
   generations ||--|{ sections : contient
+  generations ||--o| course_progress : "lu jusqu'à"
+  generations ||--o{ exercises : propose
+  exercises ||--o{ exercise_options : "offre des choix"
+  exercises ||--o{ exercise_attempts : reçoit
   users ||--o{ preferences : renseigne
   preferences ||--o{ recommendations : "donne lieu à"
 ```
 
-`blocked_domains` est une liste commune, sans lien avec les utilisateurs.
+`blocked_domains` et `trusted_domains` sont des listes communes, sans lien avec les utilisateurs.
 
 ## Tables
 
@@ -32,6 +36,7 @@ erDiagram
 | `first_name`, `last_name` | `text` | `NOT NULL`, 1 à 100 caractères hors espaces |
 | `email` | `text` | `NOT NULL`, **unique** (`users_email_key`), en minuscules (`users_email_lowercase`), format `x@y.z` |
 | `password_hash` | `text` | `NOT NULL`, non vide (hash argon2id, jamais renvoyé par l'API) |
+| `language` | `text` | langue des résumés et des cours : `fr` (par défaut), `en`, `es`, `de` ou `it` |
 | `is_admin` | `boolean` | `NOT NULL`, `false` par défaut ; seul le rôle propriétaire l'écrit ([espace admin](specs/admin.md)) |
 | `created_at` | `timestamptz` | `NOT NULL`, `now()` par défaut |
 
@@ -112,6 +117,59 @@ Vrais liens trouvés pour un centre d'intérêt et choisis par l'IA (A-09). Cré
 | `status` | `text` | `pending` (par défaut), `accepted`, `dismissed` ou `expired` |
 | `created_at` | `timestamptz` | `now()` par défaut |
 
+### `trusted_domains`
+
+Sites vérifiés, les seuls d'où peut venir une recommandation (A-09). Liste commune, sans lien avec les utilisateurs, gérée par le propriétaire en SQL. Un domaine couvre ses sous-domaines.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `domain` | `text` | clé primaire, en minuscules, format `exemple.fr` |
+| `owner` | `text` | 1 à 100 caractères : qui répond du contenu du site |
+
+### `course_progress`
+
+Progression de lecture d'un cours (A-11), une ligne par cours consulté.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `generation_id` | `bigint` | clé primaire ; avec `user_id`, FK composite → `generations (id, user_id)`, cascade |
+| `user_id` | `bigint` | `NOT NULL` |
+| `progress` | `smallint` | part **lue**, 0 à 100 ; l'API ne l'écrit qu'en hausse. La progression affichée y ajoute les exercices, comptés à la lecture depuis `exercise_attempts` |
+| `viewed_at` | `timestamptz` | dernière consultation |
+
+### `exercises`
+
+Exercices d'un cours (A-12), créés avec leurs choix dans une seule transaction.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `generation_id`, `user_id` | `bigint` | FK composite → `generations (id, user_id)`, cascade |
+| `position` | `smallint` | 0 à 9, unique par cours |
+| `kind` | `text` | `choice`, `text` ou `code` |
+| `question`, `solution` | `text` | 1 à 5 000 et 1 à 10 000 caractères |
+| `language` | `text` | obligatoire pour `code`, interdit sinon (`exercises_language_check`) |
+| `starter`, `setup` | `text` | facultatifs, pour `code` seulement (`exercises_code_only`) |
+
+### `exercise_options`
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `exercise_id`, `position` | `bigint`, `smallint` | clé primaire ; FK → `exercises`, cascade ; position 0 à 7 |
+| `content` | `text` | 1 à 1 000 caractères |
+| `is_correct` | `boolean` | jamais envoyé avant une réponse |
+
+### `exercise_attempts`
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `exercise_id`, `user_id` | `bigint` | FK composite → `exercises (id, user_id)`, cascade |
+| `answer` | `text` | 1 à 10 000 caractères ; positions cochées (`0,2`) pour un exercice à choix |
+| `verdict` | `text` | `correct`, `partial` ou `incorrect` |
+| `feedback` | `text` | 1 à 5 000 caractères |
+| `created_at` | `timestamptz` | `now()` par défaut |
+
 ### `blocked_domains`
 
 | Colonne | Type | Règles |
@@ -131,6 +189,7 @@ Remplie par [db/init/02-seed.sql](../db/init/02-seed.sql). Un domaine bloque aus
 | `title` | `text` | 1 à 300 caractères |
 | `provider` | `text` | `user`, `gemini`, `openrouter` ou `groq` : fournisseur réellement utilisé |
 | `model` | `text` | 1 à 200 caractères |
+| `language` | `text` | langue du texte : `fr` (par défaut), `en`, `es`, `de` ou `it` |
 | `created_at` | `timestamptz` | `now()` par défaut |
 
 ### `generation_sources`
@@ -171,13 +230,16 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 
 | Table | Droits de `veille_api` |
 | --- | --- |
-| `users` | `SELECT`, `DELETE`, `INSERT` et `UPDATE` limités à `first_name`, `last_name`, `email` et `password_hash` (`id` et `created_at` ne se modifient pas ; `is_admin` ne s'écrit pas, ni à l'inscription ni après) |
+| `users` | `SELECT`, `DELETE`, `INSERT` et `UPDATE` limités à `first_name`, `last_name`, `email` et `password_hash`, et `UPDATE` à `language` (`id` et `created_at` ne se modifient pas ; `is_admin` ne s'écrit pas, ni à l'inscription ni après) |
 | `user_llm_keys`, `categories`, `cards` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
 | `blocked_domains` | `SELECT`, `INSERT`, `DELETE` (espace admin) |
 | `generations` | `SELECT`, `INSERT`, `DELETE` |
 | `generation_sources`, `sections` | `SELECT`, `INSERT` (supprimées en cascade par PostgreSQL) |
 | `preferences` | `SELECT`, `INSERT`, `DELETE`, `UPDATE` limité à `name`, `frequency` et `refreshed_at` |
 | `recommendations` | `SELECT`, `INSERT`, `UPDATE` limité à `status` (supprimées en cascade) |
+| `trusted_domains` | `SELECT` |
+| `course_progress` | `SELECT`, `INSERT`, `UPDATE` limité à `progress` et `viewed_at` |
+| `exercises`, `exercise_options`, `exercise_attempts` | `SELECT`, `INSERT` (supprimées en cascade) |
 
 `veille_api` ne possède aucune table et ne peut rien créer dans `public` : `DROP TABLE`, `ALTER TABLE` et `CREATE TABLE` sont refusés.
 

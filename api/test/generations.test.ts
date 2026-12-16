@@ -70,7 +70,7 @@ describe('POST /generations', () => {
     expect(res.statusCode).toBe(201);
     expect(res.json()).toEqual({
       generation: {
-        id: expect.any(Number), kind: 'course', title: course.title, provider: 'gemini', model: 'modele-gemini',
+        id: expect.any(Number), kind: 'course', title: course.title, provider: 'gemini', model: 'modele-gemini', language: 'fr',
         created_at: expect.any(String),
         sources: numbered([b, c, a].map(asSource)),
         sections: numbered(course.sections),
@@ -277,5 +277,40 @@ describe('niveau d’un cours ou d’un résumé', () => {
     expect(res.json().error.details).toEqual([expect.objectContaining({ field: 'level' })]);
     expect(llm.requests).toEqual([]);
     expect(await countRows()).toEqual(NOTHING);
+  });
+});
+
+describe('CA-34 : langue du texte', () => {
+  it('celle du compte au moment de la génération, demandée à l’IA et enregistrée', async () => {
+    const { id } = await createCard(ana, 'langue');
+    await ana.request('PUT', '/me/language', { language: 'en' });
+    const english = await createGeneration(ana, [id], 'summary');
+    const system = llm.requests.at(-1)!.body.messages[0]!.content;
+    await ana.request('PUT', '/me/language', { language: 'fr' });
+    expect([english.language, system.includes('Écris en anglais')]).toEqual(['en', true]);
+    expect((await ana.request('GET', '/generations')).json().generations[0]).toMatchObject({ id: english.id, language: 'en' });
+    expect((await createGeneration(ana, [id], 'summary')).language).toBe('fr');
+    await expect(pool.query("INSERT INTO generations (user_id, kind, title, provider, model, language) VALUES ($1, 'course', 't', 'gemini', 'm', 'xx')", [ana.id]))
+      .rejects.toMatchObject({ constraint: 'generations_language_check' });
+  });
+});
+
+describe('longueur d’un résumé', () => {
+  const ask = (body: object) => ana.request('POST', '/generations', body);
+  it.each([['short', 'concis'], ['detailed', 'détaillé']])('CA-37, CA-38 : %s → titre « (%s, niveau …) »', async (length, label) => {
+    const { id } = await createCard(ana, length);
+    const titles = [];
+    for (const level of ['expert', undefined]) titles.push((await ask({ kind: 'summary', length, level, card_ids: [id] })).json().generation.title);
+    expect(titles).toEqual([`Les transactions (${label}, niveau expert)`, `Les transactions (${label})`]);
+  });
+
+  it('CA-37 : longueur inconnue, ou pour un cours → 400, sans appel au LLM', async () => {
+    const { id } = await createCard(ana, 'longueur');
+    llm.requests.length = 0;
+    for (const body of [{ kind: 'summary', length: 'long' }, { kind: 'course', length: 'short' }]) {
+      const res = await ask({ ...body, card_ids: [id] });
+      expect([res.statusCode, res.json().error.details]).toEqual([400, [{ field: 'length', issue: 'invalid_value' }]]);
+    }
+    expect(llm.requests).toHaveLength(0);
   });
 });

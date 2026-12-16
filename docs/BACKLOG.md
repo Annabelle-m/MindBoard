@@ -266,11 +266,23 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 
 ### A-09 · Recommandations sur l'accueil (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-05, B-12, B-13)
 
-- Profil : l'utilisateur renseigne ses centres d'intérêt, chacun avec un nom et une fréquence (chaque jour, semaine ou mois).
+- Paramètres : l'utilisateur renseigne ses centres d'intérêt, chacun avec un nom et une fréquence (chaque jour, semaine ou mois).
 - Accueil : un encart propose des vidéos, articles, posts ou documentations sur ces sujets. Pour chacun : cours, résumé, garder pour plus tard ou supprimer.
 - L'IA choisit parmi de vrais résultats de recherche et n'écrit jamais d'adresse : aucun lien inventé. Les liens déjà enregistrés, déjà proposés ou de domaines interdits sont écartés.
 - Base : tables `preferences` et `recommendations` ; les nouvelles propositions et la date du sujet s'écrivent dans une seule transaction, après les appels à l'IA.
 - Spec : [recommandations.md](specs/recommandations.md).
+
+### A-11 · Cours récemment consultés (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-06, B-09, B-12)
+
+- Accueil : « Mes catégories » laisse place aux cours récemment consultés, avec une barre de progression. Les catégories restent dans la bibliothèque.
+- La progression suit la lecture et ne recule jamais. Elle est en base : elle suit l'utilisateur d'un navigateur à l'autre.
+- Spec : [cours.md](specs/cours.md) CA-1 à CA-5.
+
+### A-12 · Exercices interactifs corrigés (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-06, B-09)
+
+- Sous un cours : des exercices à choix, à réponse écrite et, quand le sujet s'y prête, de code. Le JavaScript et le SQL s'exécutent dans un bac à sable, dans le navigateur.
+- Les choix sont corrigés par l'API sans IA ; l'IA corrige les réponses écrites et le code, avec une explication.
+- Spec : [cours.md](specs/cours.md) CA-6 à CA-19.
 
 ## Lot 6 — Idées pour plus tard (C)
 

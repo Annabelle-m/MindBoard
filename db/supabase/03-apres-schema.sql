@@ -17,6 +17,11 @@ ALTER TABLE generation_sources DISABLE ROW LEVEL SECURITY;
 ALTER TABLE sections           DISABLE ROW LEVEL SECURITY;
 ALTER TABLE preferences        DISABLE ROW LEVEL SECURITY;
 ALTER TABLE recommendations    DISABLE ROW LEVEL SECURITY;
+ALTER TABLE trusted_domains    DISABLE ROW LEVEL SECURITY;
+ALTER TABLE course_progress    DISABLE ROW LEVEL SECURITY;
+ALTER TABLE exercises          DISABLE ROW LEVEL SECURITY;
+ALTER TABLE exercise_options   DISABLE ROW LEVEL SECURITY;
+ALTER TABLE exercise_attempts  DISABLE ROW LEVEL SECURITY;
 
 -- Contrôle : une seule ligne attendue, veille_api
 SELECT DISTINCT grantee FROM information_schema.role_table_grants

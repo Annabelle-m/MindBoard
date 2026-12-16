@@ -28,6 +28,7 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 403 | `ADMIN_PROTECTED` | suppression d'un compte admin par `DELETE /admin/users/:id` |
 | 404 | `NOT_FOUND` | ressource absente ou appartenant à un autre utilisateur ; route inconnue |
 | 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS`, `DOMAIN_ALREADY_BLOCKED`, `PREFERENCE_EXISTS`, `TOO_MANY_PREFERENCES` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
+| 409 | `NOT_A_COURSE` | progression ou exercices demandés sur un résumé |
 | 413 | `PAYLOAD_TOO_LARGE` | corps de plus de 512 Ko, ou `content` de plus de 100 000 caractères |
 | 422 | `DOMAIN_BLOCKED` | URL d'un domaine interdit ou d'un de ses sous-domaines |
 | 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide |
@@ -78,6 +79,15 @@ Vérifie que l'API répond et que la base est joignable. Sans authentification.
 - `current_password` est **obligatoire dès que `email` ou `new_password` est envoyé**, et inutile pour les noms.
 - **200** `{ "user": User }` · **400** · **403** `WRONG_PASSWORD` · **409** `EMAIL_TAKEN`
 - Changer le mot de passe ne révoque pas les jetons déjà émis (pas de table de sessions, D-03).
+
+### `GET /me/language` et `PUT /me/language`
+
+```json
+{ "language": "en" }
+```
+
+- Langue dans laquelle l'IA écrit les prochains résumés et cours : `fr` (par défaut), `en`, `es`, `de` ou `it`. Les textes déjà écrits ne changent pas.
+- **200** `{ "language": "en" }` · **400**
 
 ### `DELETE /me`
 
@@ -183,6 +193,8 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 
 - `kind` : `summary` ou `course`. `card_ids` : 1 à 10 identifiants distincts ; leur ordre devient l'ordre des sources (position 0, 1, 2…).
 - `level` : facultatif : `beginner`, `experienced` ou `expert`. Il est rappelé à la fin du titre.
+- `length` : facultatif, pour un résumé seulement : `short` (concis, l'essentiel) ou `detailed` (détaillé). Elle est rappelée à la fin du titre.
+- Le texte est écrit dans la langue du compte (`PUT /me/language`), quelle que soit celle des pages.
 - Peut prendre plusieurs dizaines de secondes (appel au LLM, relais entre fournisseurs).
 - **201** `{ "generation": Generation }` · **400** · **404** (une carte absente, d'un autre utilisateur, ou supprimée pendant la génération) · **503** `LLM_UNAVAILABLE`
 
@@ -198,6 +210,40 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 ### `DELETE /generations/:id`
 
 - **204** · **404**
+
+## Suivre un cours — [spec](specs/cours.md)
+
+Ces routes ne concernent que les cours : sur un résumé, **409** `NOT_A_COURSE`.
+
+### `PUT /generations/:id/progress`
+
+```json
+{ "read": 40 }
+```
+
+- Note la consultation du cours et la part déjà lue, de 0 à 100. Une valeur plus petite que l'actuelle ne la fait pas reculer.
+- **200** `{ "progress": 20 }` : progression du cours, moitié lecture, moitié exercices auxquels l'utilisateur a répondu · **400** · **404** · **409** `NOT_A_COURSE`
+
+### `GET /courses/recent`
+
+- **200** `{ "courses": [{ "id", "title", "language", "progress", "viewed_at", "source": { "title", "url" } | null }, …] }` : 6 au plus, du dernier consulté au plus ancien. `source` est la première carte du cours.
+
+### `GET /generations/:id/exercises` et `POST /generations/:id/exercises`
+
+`Exercise` : `{ "id", "position", "kind": "choice" | "text" | "code", "question", "options": ["…"], "multiple": true, "language", "starter", "setup", "attempt": Attempt | null }`. `options` est vide sauf pour `choice` ; `language`, `starter` et `setup` valent `null` sauf pour `code`.
+`Attempt` : `{ "answer": "…" , "selected": [0, 2], "verdict": "correct" | "partial" | "incorrect", "feedback", "solution", "correct_options": [0], "created_at" }`. C'est la dernière réponse ; la solution n'apparaît que là.
+
+- `GET` : **200** `{ "exercises": [Exercise, …] }`, vide s'ils ne sont pas encore créés · **404** · **409**
+- `POST`, sans corps : crée les exercices avec l'IA (une trentaine de secondes) → **201**, ou renvoie ceux qui existent → **200** · **404** · **409** · **503** `LLM_UNAVAILABLE`
+
+### `POST /exercises/:id/attempts`
+
+```json
+{ "answer": "SELECT * FROM clients;", "output": "3 lignes" }
+```
+
+- Pour un exercice à choix : `{ "selected": [0, 2] }`, positions des choix cochés. Sinon : `answer`, 1 à 10 000 caractères, et `output` facultatif, le résultat de l'exécution (10 000 caractères au plus).
+- **201** `{ "attempt": Attempt }` · **400** · **404** · **503** `LLM_UNAVAILABLE`, rien n'est enregistré
 
 ## Centres d'intérêt et recommandations — [spec](specs/recommandations.md)
 
@@ -228,11 +274,11 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 
 ### `GET /recommendations`
 
-- **200** `{ "recommendations": [Recommendation, …], "preferences": 3, "due": 1 }` : propositions en attente, les plus récentes d'abord ; nombre de centres d'intérêt ; nombre de ceux à renouveler.
+- **200** `{ "recommendations": [Recommendation, …], "preferences": 3, "due": 1 }` : propositions en attente, les plus récentes d'abord ; nombre de centres d'intérêt ; nombre de ceux à renouveler, 0 si un renouvellement a déjà eu lieu aujourd'hui.
 
 ### `POST /recommendations/refresh`
 
-- Sans corps. Cherche de nouveaux liens pour les sujets à renouveler, 3 au plus par appel. Peut prendre une trentaine de secondes. Aucun sujet à renouveler : répond tout de suite.
+- Sans corps. Cherche 3 nouveaux liens pour un sujet à renouveler, tiré au hasard ; un renouvellement par jour au plus. Peut prendre une trentaine de secondes. Rien à renouveler : répond tout de suite.
 - **200** même réponse que `GET /recommendations` · **503** `LLM_UNAVAILABLE` ou `SEARCH_UNAVAILABLE` : rien n'est écrit.
 
 ### `PATCH /recommendations/:id`

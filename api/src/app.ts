@@ -5,7 +5,9 @@ import { adminRoutes } from './admin.ts';
 import { authRoutes, requireUser } from './auth.ts';
 import { cardRoutes } from './cards.ts';
 import { categoryRoutes } from './categories.ts';
+import { courseRoutes } from './courses.ts';
 import { ApiError, handleError, serializeError } from './errors.ts';
+import { exerciseRoutes } from './exercises.ts';
 import { generationRoutes } from './generations.ts';
 import { llmKeyRoutes } from './llm-keys.ts';
 import type { LlmProvider } from './llm.ts';
@@ -62,6 +64,8 @@ export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [],
     categoryRoutes(secured, { pool });
     llmKeyRoutes(secured, { pool, encryptionKey: llmEncryptionKey });
     generationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders });
+    courseRoutes(secured, { pool });
+    exerciseRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders });
     preferenceRoutes(secured, { pool });
     recommendationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders, search });
     adminRoutes(secured, { pool });

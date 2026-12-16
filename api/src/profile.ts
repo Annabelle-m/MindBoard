@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { emailField, USER_COLUMNS, type User } from './auth.ts';
 import { isViolation } from './db.ts';
 import { ApiError } from './errors.ts';
+import { LANGUAGES, readLanguage } from './languages.ts';
 import { parse, text } from './validation.ts';
 
 const updateBody = z.strictObject({
@@ -19,6 +20,7 @@ const updateBody = z.strictObject({
     context.addIssue({ code: 'custom', path: ['current_password'], params: { issue: 'required' } });
   }
 });
+const languageBody = z.strictObject({ language: z.enum(LANGUAGES) });
 const deleteBody = z.strictObject({ password: z.string().min(1).max(128) });
 
 interface ProfileOptions {
@@ -52,6 +54,14 @@ export function profileRoutes(app: FastifyInstance, { pool }: ProfileOptions) {
       // L'unicité est garantie par PostgreSQL, y compris pour deux modifications simultanées
       throw isViolation(error, 'users_email_key') ? new ApiError(409, 'EMAIL_TAKEN', 'Un compte existe déjà avec cet email.') : error;
     }
+  });
+
+  app.get('/me/language', async (request) => ({ language: await readLanguage(pool, request.user.id) }));
+
+  app.put('/me/language', async (request) => {
+    const { language } = parse(languageBody, request.body);
+    await pool.query('UPDATE users SET language = $2 WHERE id = $1', [request.user.id, language]);
+    return { language };
   });
 
   // PostgreSQL supprime lui-même tout le reste (ON DELETE CASCADE) : un seul DELETE, donc tout ou rien

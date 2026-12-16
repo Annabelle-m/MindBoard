@@ -241,4 +241,24 @@ describe('cours avec un niveau', () => {
     expect(new Set(prompts).size).toBe(3);
     expect(prompts.join()).not.toContain('Exercices');
   });
+
+  it.each([['en', 'Case study', 'Exercises', 'Answers'], ['de', 'Fallbeispiel', 'Übungen', 'Lösungen']] as const)(
+    'CA-35 : %s → titres de phases demandés et contrôlés dans cette langue', async (language, ...titles) => {
+      llm.replies.groq = { text: JSON.stringify(full) }; // cours en français : refusé
+      llm.replies.openrouter = { text: JSON.stringify({ title: 't', sections: titles.map((title) => ({ title, content: 'x' })) }) };
+      expect((await run({ level: 'expert', language })).provider).toBe('openrouter');
+      for (const title of titles) expect(prompt('system')).toContain(`« ${title}`);
+    });
+
+  it('CA-37 : consignes différentes pour un résumé concis, détaillé ou sans longueur', async () => {
+    const prompts = [];
+    for (const length of ['short', 'detailed', undefined] as const) {
+      llm.requests.length = 0;
+      llm.replies.groq = good;
+      await run({ kind: 'summary', level: 'beginner', length });
+      prompts.push(prompt('system'));
+    }
+    expect(new Set(prompts).size).toBe(3);
+    expect(prompts.map((p) => [p.includes('concis'), p.includes('détaillé')])).toEqual([[true, false], [false, true], [false, false]]);
+  });
 });

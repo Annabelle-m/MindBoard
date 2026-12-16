@@ -213,3 +213,16 @@ describe('DELETE /me', () => {
     expect((await app.inject({ method: 'DELETE', url: '/me', payload: { password: PASSWORD } })).statusCode).toBe(401);
   });
 });
+
+describe('génération CA-34 : langue des résumés et des cours', () => {
+  it('français par défaut ; remplacée, pour ce compte seulement ; langue inconnue → 400, l’ancienne reste', async () => {
+    const user = await createSession(app, 'langue');
+    const other = await createSession(app, 'autre');
+    const language = async (session: typeof user) => (await session.request('GET', '/me/language')).json();
+    expect(await language(user)).toEqual({ language: 'fr' });
+    const res = await user.request('PUT', '/me/language', { language: 'es' });
+    expect([res.statusCode, res.json()]).toEqual([200, { language: 'es' }]);
+    for (const body of [{ language: 'xx' }, {}, { language: 'fr', id: 1 }]) expect((await user.request('PUT', '/me/language', body)).statusCode).toBe(400);
+    expect([await language(user), await language(other)]).toEqual([{ language: 'es' }, { language: 'fr' }]);
+  });
+});

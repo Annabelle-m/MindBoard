@@ -12,7 +12,7 @@ const TEST_LLM_ENCRYPTION_KEY = Buffer.alloc(32, 'cle-maitre-de-test').toString(
  */
 export function testConfig(): Config {
   return loadConfig({
-    ...process.env, GROQ_API_KEY: '', OPENROUTER_API_KEY: '', GEMINI_API_KEY: '', YOUTUBE_API_KEY: '',
+    ...process.env, GROQ_API_KEY: '', OPENROUTER_API_KEY: '', GEMINI_API_KEY: '',
     POSTGRES_DB: process.env.POSTGRES_TEST_DB, JWT_SECRET: TEST_JWT_SECRET, LLM_KEY_ENCRYPTION_KEY: TEST_LLM_ENCRYPTION_KEY,
   });
 }
