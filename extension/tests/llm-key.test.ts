@@ -20,7 +20,7 @@ describe('getLlmKey', () => {
   it('clé enregistrée → URL, modèle et 4 derniers caractères', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { llm_key: stored }));
     expect(await getLlmKey()).toEqual(stored);
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/me/llm-key');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/me/llm-key');
   });
 
   it('CA-5 : aucune clé (404) → null', async () => {
@@ -40,7 +40,7 @@ describe('saveLlmKey (CA-7 : la clé n\'est jamais conservée dans l\'extension)
     const before = JSON.stringify(storage);
     expect(await saveLlmKey({ base_url: 'https://api.openai.com/v1', model: 'gpt-4o-mini', api_key: 'sk-secret-1234' })).toEqual(stored);
     const [url, init] = fetchMock.mock.calls[0];
-    expect([url, init.method]).toEqual(['http://localhost:3000/me/llm-key', 'PUT']);
+    expect([url, init.method]).toEqual(['https://mindboard-api-a8lr.onrender.com/me/llm-key', 'PUT']);
     expect(JSON.parse(init.body)).toEqual({ base_url: 'https://api.openai.com/v1', model: 'gpt-4o-mini', api_key: 'sk-secret-1234' });
     expect(JSON.stringify(storage)).toBe(before);
     expect(JSON.stringify(storage)).not.toContain('sk-secret');
@@ -57,7 +57,7 @@ describe('deleteLlmKey', () => {
   it('CA-5 : DELETE /me/llm-key → 204', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await deleteLlmKey();
-    expect([fetchMock.mock.calls[0][0], fetchMock.mock.calls[0][1].method]).toEqual(['http://localhost:3000/me/llm-key', 'DELETE']);
+    expect([fetchMock.mock.calls[0][0], fetchMock.mock.calls[0][1].method]).toEqual(['https://mindboard-api-a8lr.onrender.com/me/llm-key', 'DELETE']);
   });
 
   it('déjà supprimée ailleurs (404) → pas d\'erreur', async () => {

@@ -43,7 +43,7 @@ function serve(me: object) {
 
 async function openPage(me: object) {
   vi.resetModules();
-  installFakeChrome({ token: 'jeton', apiUrl: 'http://localhost:3000' });
+  installFakeChrome({ token: 'jeton', apiUrl: 'https://mindboard-api-a8lr.onrender.com' });
   serve(me);
   document.documentElement.innerHTML = html.replace(/<script[^>]*><\/script>/, '');
   await import('../src/admin/admin');
@@ -102,10 +102,10 @@ describe('page Administration', () => {
 
 describe('module admin', () => {
   it('encode le domaine dans l’URL', async () => {
-    installFakeChrome({ token: 'jeton', apiUrl: 'http://localhost:3000' });
+    installFakeChrome({ token: 'jeton', apiUrl: 'https://mindboard-api-a8lr.onrender.com' });
     serve(chef);
     await removeBlockedDomain('a/b.fr').catch(() => {});
-    expect(fetchMock.mock.calls[0]![0]).toBe('http://localhost:3000/admin/blocked-domains/a%2Fb.fr');
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://mindboard-api-a8lr.onrender.com/admin/blocked-domains/a%2Fb.fr');
   });
 
   it.each([

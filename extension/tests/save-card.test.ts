@@ -26,7 +26,7 @@ describe('saveCard', () => {
     fetchMock.mockResolvedValue(json(201, { card }));
     expect(await saveCard(page, { kind: 'documentation', categoryId: 3 })).toEqual({ status: 'saved', cardId: 42 });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('http://localhost:3000/cards');
+    expect(url).toBe('https://mindboard-api-a8lr.onrender.com/cards');
     expect(init.method).toBe('POST');
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jeton');
     expect(JSON.parse(init.body)).toEqual({ url: page.url, title: 'Un article', kind: 'documentation', content: 'Texte.', category_id: 3 });
@@ -77,7 +77,7 @@ describe('Catégories et lien', () => {
     const categories = [{ id: 2, name: 'Bases de données', color: '#3366cc', card_count: 1, created_at: '…' }, { id: 1, name: 'Web', color: '#6b7280', card_count: 0, created_at: '…' }];
     fetchMock.mockResolvedValue(json(200, { categories }));
     expect(await listCategories()).toEqual(categories);
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3000/categories');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/categories');
   });
 
   it('CA-2, CA-3 : lien vers la carte dans le whiteboard', () => {
@@ -97,7 +97,7 @@ describe('extraction CA-10 : vidéo déjà enregistrée', () => {
     fetchMock.mockResolvedValueOnce(exists()).mockResolvedValueOnce(new Response(null, { status: 204 }));
     expect(await saveCard({ ...video, transcript: true }, { kind: 'video', categoryId: null })).toEqual({ status: 'exists', cardId: 17 });
     const [url, init] = fetchMock.mock.calls[1];
-    expect([init.method, url]).toEqual(['PUT', 'http://localhost:3000/cards/17/content']);
+    expect([init.method, url]).toEqual(['PUT', 'https://mindboard-api-a8lr.onrender.com/cards/17/content']);
     expect(JSON.parse(init.body)).toEqual({ content: video.content });
   });
 

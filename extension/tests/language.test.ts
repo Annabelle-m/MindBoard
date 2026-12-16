@@ -11,7 +11,7 @@ it('CA-36 : lit et enregistre la langue du compte', async () => {
   vi.stubGlobal('fetch', fetchMock);
   expect(await getLanguage()).toBe('es');
   await setLanguage('de');
-  expect(fetchMock.mock.calls.at(-1)).toMatchObject(['http://localhost:3000/me/language', { method: 'PUT', body: '{"language":"de"}' }]);
+  expect(fetchMock.mock.calls.at(-1)).toMatchObject(['https://mindboard-api-a8lr.onrender.com/me/language', { method: 'PUT', body: '{"language":"de"}' }]);
   expect(languageName('de')).toBe('allemand');
 });
 

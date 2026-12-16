@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# Certificat racine de Supabase (docs/config/supabase.md)
+*.crt
 
 # Dépendances et fichiers générés
 node_modules/

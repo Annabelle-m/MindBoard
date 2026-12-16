@@ -17,10 +17,9 @@ Ce guide explique comment installer l'extension MindBoard dans **Google Chrome**
 L'extension se connecte à l'API hébergée à l'adresse suivante :
 
 ```
-https://À-COMPLÉTER.onrender.com
+https://mindboard-api-a8lr.onrender.com
 ```
 
-<!-- TODO : remplacer l'adresse ci-dessus par l'URL Render définitive une fois le déploiement fait. -->
 
 L'extension construite à partir de ce dépôt est déjà réglée sur cette adresse : il n'y a rien à saisir pour un usage normal. Un compte administrateur peut la vérifier ou la changer dans **Paramètres > Serveur** (voir [Vérifier la connexion au serveur](#vérifier-la-connexion-au-serveur)).
 
@@ -85,7 +84,7 @@ Les **Paramètres** (lien en bas du popup, ou menu de navigation des pages MindB
 Si l'extension n'arrive pas à joindre le serveur (message d'erreur à la connexion, pages vides) :
 
 1. Attends une minute puis réessaie : le serveur était peut-être en veille.
-2. Ouvre l'adresse de l'API suivie de `/health` dans un onglet (par exemple `https://À-COMPLÉTER.onrender.com/health`). Si la page ne répond pas, le problème vient du serveur et non de l'extension.
+2. Ouvre l'adresse de l'API suivie de `/health` dans un onglet (par exemple `https://mindboard-api-a8lr.onrender.com/health`). Si la page ne répond pas, le problème vient du serveur et non de l'extension.
 3. **Sous Firefox**, ouvre `about:addons`, clique sur MindBoard, puis sur l'onglet **Permissions** et vérifie que l'accès au site de l'API est autorisé.
 4. **Compte administrateur** : dans **Paramètres > Serveur**, l'état du serveur s'affiche (« Connecté » ou « Injoignable »). En cas de problème, l'encart s'ouvre pour corriger l'**URL de l'API** : saisis l'adresse indiquée [plus haut](#adresse-de-lapi), clique sur **Enregistrer**, accepte la demande d'autorisation du navigateur, puis sur **Tester la connexion**.
 

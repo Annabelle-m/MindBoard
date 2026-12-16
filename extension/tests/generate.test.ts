@@ -23,8 +23,8 @@ describe('generateFromPage', () => {
     fetchMock.mockResolvedValueOnce(json(201, { card: { id: 42 } })).mockResolvedValueOnce(json(201, { generation }));
     expect(await generateFromPage(page, { kind: 'summary', cardKind: 'documentation', categoryId: 3 })).toEqual({ generationId: 5, cardId: 42 });
     expect(fetchMock.mock.calls.map((c) => [c[0], c[1].method])).toEqual([
-      ['http://localhost:3000/cards', 'POST'],
-      ['http://localhost:3000/generations', 'POST'],
+      ['https://mindboard-api-a8lr.onrender.com/cards', 'POST'],
+      ['https://mindboard-api-a8lr.onrender.com/generations', 'POST'],
     ]);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ kind: 'documentation', category_id: 3 });
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ kind: 'summary', card_ids: [42] });

@@ -61,7 +61,7 @@ it('CA-12 : page illisible → message, onglet fermé et accès rendu quand mêm
 });
 
 it('CA-12 : l’accès à l’API n’est jamais rendu', async () => {
-  tab.url = 'http://localhost:8081/a';
-  await addFromUrl('http://localhost:8081/a');
+  tab.url = 'https://mindboard-api-a8lr.onrender.com/a';
+  await addFromUrl('https://mindboard-api-a8lr.onrender.com/a');
   expect(calls.filter((call) => call.startsWith('rend'))).toEqual([]);
 });
