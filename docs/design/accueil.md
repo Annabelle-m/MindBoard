@@ -13,7 +13,7 @@ analytique.
 -   Barre de recherche en haut.
 -   Bouton **Ajouter un article**.
 -   Cloche de notifications.
--   Message personnalisé : **Bonjour \[Prénom\] 👋**
+-   Message personnalisé : **Bonjour \[Prénom\] **
 -   Phrase courte : **Apprenez aujourd'hui. Retenez pour demain.**
 
 Éviter les cartes « Sauvegardez / Résumez / Apprenez », les statistiques

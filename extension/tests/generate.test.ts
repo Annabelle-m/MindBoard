@@ -47,7 +47,7 @@ describe('generateFromPage', () => {
   });
 
   it('autres erreurs : mêmes messages que l\'enregistrement', () => {
-    expect(generateErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez l'URL de l'API dans les options");
+    expect(generateErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
     expect(generateErrorMessage(new ApiError(422, 'DOMAIN_BLOCKED', '…'))).toBe('Ce site est bloqué : son contenu ne peut pas être enregistré.');
   });
 

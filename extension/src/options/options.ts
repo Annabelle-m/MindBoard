@@ -3,10 +3,12 @@
 // B-11 : clé LLM personnelle (spec docs/specs/cle-api.md, CA-7) : afficher ••••1234, remplacer, supprimer.
 // Le champ de la clé est vidé après chaque envoi ; la clé n'est jamais conservée dans l'extension.
 import { api, ApiError } from '../lib/api';
+import type { User } from '../lib/auth';
 import { formatDate } from '../lib/generations';
 import { deleteLlmKey, getLlmKey, llmKeyErrorMessage, maskedKey, saveLlmKey, type LlmKey } from '../lib/llm-key';
 import { mountPasswordToggles } from '../lib/password-field';
 import { mountShell } from '../lib/shell';
+import { currentTheme, setTheme, THEME_KEY } from '../lib/theme';
 import { showCategories } from './categories';
 import { getApiUrl, getToken, normalizeApiUrl, onTokenChange, originPattern, setApiUrl, InvalidApiUrlError } from '../lib/storage';
 
@@ -43,6 +45,24 @@ form.addEventListener('submit', async (event) => {
   void renderLlm(await getToken()); // autre API : autre compte, autre clé
 });
 
+// --- Mode clair ou sombre (interface CA-33) ---
+const darkSwitch = $<HTMLInputElement>('theme-dark');
+const showTheme = () => { darkSwitch.checked = currentTheme() === 'dark'; };
+showTheme();
+darkSwitch.addEventListener('change', () => setTheme(darkSwitch.checked ? 'dark' : 'light'));
+addEventListener('storage', (event) => { if (event.key === THEME_KEY) showTheme(); }); // changé dans un autre onglet
+
+// --- Serveur, pour les administrateurs seulement (interface CA-34) ---
+// Serveur injoignable : le rôle ne peut plus être vérifié. L'encart reste alors visible si le dernier compte vu ici était admin,
+// pour qu'une adresse mal saisie reste corrigeable. Ce n'est qu'un affichage : il ne donne aucun droit.
+const LAST_ADMIN_KEY = 'last-account-admin';
+const serverSection = $('server-section');
+
+function showServerSection(user: User | null): void {
+  serverSection.hidden = !user?.is_admin;
+  if (user) localStorage.setItem(LAST_ADMIN_KEY, String(user.is_admin));
+}
+
 /** État du serveur, visible sans rien ouvrir. S'il ne répond pas, l'adresse à corriger se déplie (CA-25). */
 async function showServer(): Promise<void> {
   $('server-url').textContent = await getApiUrl();
@@ -54,7 +74,9 @@ async function showServer(): Promise<void> {
   }
   $('server-state').textContent = reachable ? 'Connecté' : 'Injoignable';
   $('server-dot').className = `server-dot ${reachable ? 'on' : 'off'}`;
-  if (!reachable) $<HTMLDetailsElement>('api-details').open = true;
+  if (reachable) return;
+  $<HTMLDetailsElement>('api-details').open = true;
+  if (localStorage.getItem(LAST_ADMIN_KEY) === 'true') serverSection.hidden = false;
 }
 
 testButton.addEventListener('click', async () => {
@@ -146,7 +168,10 @@ llmDelete.addEventListener('click', async () => {
   }
 });
 
-const shell = mountShell((user) => void showCategories(user !== null)); // la navigation s'affiche sans attendre le serveur
+const shell = mountShell((user) => {
+  showServerSection(user);
+  void showCategories(user !== null);
+}); // la navigation s'affiche sans attendre le serveur
 onTokenChange((token) => void renderLlm(token));
 input.value = await getApiUrl();
 await renderLlm(await getToken());

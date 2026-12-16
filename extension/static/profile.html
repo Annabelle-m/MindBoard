@@ -6,6 +6,7 @@
   <title>MindBoard · Mon profil</title>
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="app">
@@ -59,29 +60,8 @@
               <button id="password-open" type="button">Modifier</button>
             </div>
           </div>
-          <form id="password-form" class="password-change stack" autocomplete="off" hidden>
-            <h3>Modifier le mot de passe</h3>
-            <label for="password-current">Mot de passe actuel</label>
-            <input id="password-current" type="password" required maxlength="128" autocomplete="current-password">
-            <div class="field-pair">
-              <div>
-                <label for="password-new">Nouveau mot de passe (8 caractères au moins)</label>
-                <input id="password-new" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-              </div>
-              <div>
-                <label for="password-confirm">Confirmer le nouveau mot de passe</label>
-                <input id="password-confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-              </div>
-            </div>
-            <div class="pair">
-              <button type="submit" class="primary">Changer le mot de passe</button>
-              <button id="password-cancel" type="button">Annuler</button>
-            </div>
-          </form>
-          <p id="password-status" role="status"></p>
-
           <div class="pair">
-            <button id="profile-save" type="submit" form="profile-form" class="primary">Enregistrer les modifications</button>
+            <button id="profile-save" type="submit" form="profile-form" class="primary">Enregistrer</button>
             <button id="profile-cancel" type="button" form="profile-form">Annuler</button>
           </div>
           <p id="profile-status" role="status"></p>
@@ -94,6 +74,23 @@
         <div class="actions"><button id="delete-open" type="button" class="danger">Supprimer mon compte</button></div>
       </section>
     </div>
+    <dialog id="password-dialog" aria-labelledby="password-title">
+      <form id="password-form" class="stack" autocomplete="off">
+        <h2 id="password-title">Modifier le mot de passe</h2>
+        <label for="password-current">Mot de passe actuel</label>
+        <input id="password-current" type="password" required maxlength="128" autocomplete="current-password">
+        <label for="password-new">Nouveau mot de passe</label>
+        <input id="password-new" type="password" required minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="password-hint">
+        <p id="password-hint" class="muted hint">8 caractères au moins.</p>
+        <label for="password-confirm">Confirmer le mot de passe</label>
+        <input id="password-confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+        <p id="password-status" role="status"></p>
+        <div class="pair dialog-actions">
+          <button type="submit" class="primary">Enregistrer</button>
+          <button id="password-cancel" type="button">Annuler</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="delete-dialog" aria-labelledby="delete-title">
       <form id="delete-form" class="stack" autocomplete="off">
         <h2 id="delete-title">Êtes-vous sûr de vouloir supprimer votre compte ?</h2>

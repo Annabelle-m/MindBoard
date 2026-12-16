@@ -6,6 +6,7 @@
   <title>MindBoard · Paramètres</title>
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="app">
@@ -39,6 +40,18 @@
       </section>
 
       <div class="settings-side">
+      <section class="panel settings-block" aria-labelledby="theme-title">
+        <header class="settings-intro">
+          <h2 id="theme-title">Apparence</h2>
+          <p class="muted">S'applique à toutes les pages et au popup.</p>
+        </header>
+        <label class="theme-switch">
+          <span class="theme-name"><span data-icon="sun"></span>Mode clair</span>
+          <input id="theme-dark" type="checkbox" role="switch" aria-label="Mode sombre">
+          <span class="theme-name"><span data-icon="moon"></span>Mode sombre</span>
+        </label>
+      </section>
+
       <section id="llm-section" class="panel settings-block" aria-labelledby="llm-title">
         <header class="settings-intro">
           <h2 id="llm-title">Résumés et cours par IA</h2>
@@ -83,7 +96,7 @@
         </div>
       </section>
 
-      <section class="panel settings-block" aria-labelledby="server-title">
+      <section id="server-section" class="panel settings-block" aria-labelledby="server-title" hidden>
         <header class="settings-intro">
           <h2 id="server-title">Serveur</h2>
           <p class="muted">C'est lui qui enregistre vos articles.</p>
@@ -104,10 +117,11 @@
             </div>
           </form>
         </details>
-        <p id="status" role="status"></p>
       </section>
       </div>
     </div>
+
+    <p id="status" role="status"></p>
 
     <dialog id="category-dialog" class="category-dialog" aria-labelledby="category-dialog-title">
       <form id="category-dialog-form" class="stack">

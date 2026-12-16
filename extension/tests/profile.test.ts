@@ -95,7 +95,7 @@ describe('CA-17 : messages d’erreur', () => {
     [api(400, 'VALIDATION_ERROR', [{ field: 'email', issue: 'invalid_format' }]), 'Champs à corriger : email'],
     [api(400, 'VALIDATION_ERROR', [{ field: 'new_password', issue: 'too_small' }, { field: 'current_password', issue: 'required' }]),
       'Champs à corriger : nouveau mot de passe, mot de passe actuel'],
-    [new NetworkError(), "Serveur injoignable, vérifiez l'URL de l'API dans les options"],
+    [new NetworkError(), "Serveur injoignable, vérifiez qu'il est démarré puis réessayez"],
     [new Error('boum'), 'Erreur inattendue, réessayez.'],
   ])('%s', (error, message) => {
     expect(profileErrorMessage(error)).toBe(message);

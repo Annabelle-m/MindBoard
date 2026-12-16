@@ -83,6 +83,6 @@ describe('Affichage', () => {
 
   it('401 → session expirée ; serveur injoignable → message du module api', () => {
     expect(llmKeyErrorMessage(new ApiError(401, 'UNAUTHORIZED', '…'))).toBe('Session expirée : reconnectez-vous depuis le popup.');
-    expect(llmKeyErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez l'URL de l'API dans les options");
+    expect(llmKeyErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
   });
 });

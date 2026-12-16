@@ -19,7 +19,7 @@ export class ApiError extends Error {
 
 export class NetworkError extends Error {
   constructor() {
-    super("Serveur injoignable, vérifiez l'URL de l'API dans les options");
+    super("Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
     this.name = 'NetworkError';
   }
 }

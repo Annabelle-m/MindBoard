@@ -1,5 +1,7 @@
 // Icônes de l'interface : tracés SVG sur une grille de 24 × 24, dessinés au trait.
 const ICONS = {
+  sun: 'M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
   home: 'M3.5 11L12 3.5l8.5 7.5V20.5h-6v-6h-5v6h-6z',
   bookmark: 'M6 3.5h12v17l-6-5-6 5z',
   board: 'M3.5 4.5h8v7h-8zM14.5 8.5h6v6h-6zM6.5 14.5h6v5h-6z',

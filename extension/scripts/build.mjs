@@ -30,9 +30,9 @@ await build({
   sourcemap: 'linked',
   logLevel: 'warning',
 });
-// Script injecté dans les pages : un seul fichier autonome (IIFE), sans import.
+// Scripts autonomes (IIFE), sans import : celui injecté dans les pages web, et le mode clair ou sombre, exécuté avant l'affichage.
 await build({
-  entryPoints: { 'extract-page': join(root, 'src/content/extract-page.ts') },
+  entryPoints: { 'extract-page': join(root, 'src/content/extract-page.ts'), theme: join(root, 'src/theme.ts') },
   outdir: dist,
   bundle: true,
   format: 'iife',

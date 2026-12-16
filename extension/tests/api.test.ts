@@ -103,7 +103,7 @@ describe('Erreurs', () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     const err = await rejection(api('/health', { auth: false }));
     expect(err).toBeInstanceOf(NetworkError);
-    expect(err.message).toBe("Serveur injoignable, vérifiez l'URL de l'API dans les options");
+    expect(err.message).toBe("Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
   });
 
   it('CA-7 : 204 renvoie undefined', async () => {

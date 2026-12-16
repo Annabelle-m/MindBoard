@@ -15,7 +15,7 @@ Le popup agit sur la page courante.
 - **CA-1** Sans jeton, seuls les formulaires sont affichés, sans accès aux options.
 - **CA-2** « Enregistrer » sur une page nouvelle → message « Enregistré » et lien vers la carte.
 - **CA-3** Page déjà enregistrée (409) → « Déjà enregistrée » avec lien vers la carte existante.
-- **CA-4** Domaine bloqué (422) → message dédié ; page non prise en charge → message dédié, affiché comme une information et non une erreur, avec la consigne d'ouvrir une page web ; API injoignable → « Serveur injoignable, vérifiez l'URL de l'API dans les options ».
+- **CA-4** Domaine bloqué (422) → message dédié ; page non prise en charge → message dédié, affiché comme une information et non une erreur, avec la consigne d'ouvrir une page web ; API injoignable → « Serveur injoignable, vérifiez qu'il est démarré puis réessayez ».
 - **CA-5** « Résumer » sur une page non enregistrée → la carte est créée, puis la génération ; « Résumer » sur une page déjà enregistrée → aucune nouvelle carte.
 - **CA-6** Pendant la génération, boutons désactivés et indicateur d'attente ; un deuxième clic n'envoie rien.
 - **CA-7** 503 → « Les services d'IA sont indisponibles, réessayez plus tard ».

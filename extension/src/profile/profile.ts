@@ -9,6 +9,7 @@ mountPasswordToggles();
 const input = (id: string) => $<HTMLInputElement>(id);
 const profileForm = $<HTMLFormElement>('profile-form');
 const passwordForm = $<HTMLFormElement>('password-form');
+const passwordDialog = $<HTMLDialogElement>('password-dialog');
 const deleteForm = $<HTMLFormElement>('delete-form');
 const deleteDialog = $<HTMLDialogElement>('delete-dialog');
 const passwordRow = $('profile-password-row');
@@ -89,16 +90,23 @@ profileForm.addEventListener('submit', (event) => {
   });
 });
 
-/** Le mot de passe n'est jamais connu de la page : elle montre des points, puis les champs pour le changer (CA-18). */
-function showPasswordForm(visible: boolean): void {
+// Le mot de passe n'est jamais connu de la page : elle montre des points, et une fenêtre permet de le changer (CA-18).
+$('password-open').addEventListener('click', () => {
+  say('profile-status');
+  passwordDialog.showModal();
+  input('password-current').focus();
+});
+// « Annuler », Échap, succès ou fin de session : rien ne reste saisi
+function clearPassword(): void {
   passwordForm.reset();
-  passwordForm.hidden = !visible;
-  $('password-summary').hidden = visible;
   say('password-status');
-  if (visible) input('password-current').focus();
 }
-$('password-open').addEventListener('click', () => showPasswordForm(true));
-$('password-cancel').addEventListener('click', () => showPasswordForm(false));
+function closePassword(): void {
+  clearPassword(); // sans attendre l'événement « close », envoyé un peu plus tard
+  passwordDialog.close();
+}
+$('password-cancel').addEventListener('click', closePassword);
+passwordDialog.addEventListener('close', clearPassword);
 
 passwordForm.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -110,8 +118,8 @@ passwordForm.addEventListener('submit', (event) => {
     say('password-status');
     try {
       await changePassword(input('password-current').value, next);
-      showPasswordForm(false);
-      say('password-status', 'Mot de passe modifié.', 'ok');
+      closePassword();
+      say('profile-status', 'Mot de passe modifié.', 'ok');
     } catch (e) {
       say('password-status', profileErrorMessage(e));
     }
@@ -155,6 +163,7 @@ await mountShell((user) => {
   $('content').hidden = user === null;
   if (user) return fill(user);
   current = null;
+  passwordDialog.close();
   deleteDialog.close();
   $('logged-out').textContent = deleted
     ? 'Votre compte a été supprimé. Toutes vos données ont été effacées.'

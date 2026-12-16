@@ -56,7 +56,7 @@ describe('Messages', () => {
   });
 
   it('CA-4 : API injoignable', () => {
-    expect(saveErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez l'URL de l'API dans les options");
+    expect(saveErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
   });
 
   it('413 : page trop volumineuse', () => {

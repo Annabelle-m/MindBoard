@@ -76,7 +76,7 @@ describe('Inscription', () => {
 
 describe('Autres cas', () => {
   it('serveur injoignable → message de la spec popup', () => {
-    expect(authErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez l'URL de l'API dans les options");
+    expect(authErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
   });
 
   it('autre erreur de l\'API → message de l\'API', () => {

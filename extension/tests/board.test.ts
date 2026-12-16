@@ -60,7 +60,7 @@ describe('B-05 · affichage', () => {
   });
 
   it('messages d\'erreur', () => {
-    expect(boardErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez l'URL de l'API dans les options");
+    expect(boardErrorMessage(new NetworkError())).toBe("Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
     expect(boardErrorMessage(new ApiError(404, 'NOT_FOUND', '…'))).toBe("Cet élément n'existe plus. Rechargez la page.");
     expect(boardErrorMessage(new ApiError(500, 'INTERNAL_ERROR', 'Erreur interne.'))).toBe('Erreur interne.');
   });

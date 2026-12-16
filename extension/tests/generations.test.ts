@@ -124,6 +124,6 @@ describe('Génération multi-cartes depuis le whiteboard (B-10)', () => {
   it('CA-15 : 503 → message dédié ; 404 → une carte a disparu', () => {
     expect(generationsErrorMessage(new ApiError(503, 'LLM_UNAVAILABLE', '…'))).toBe("Les services d'IA sont indisponibles, réessayez plus tard");
     expect(generationsErrorMessage(new ApiError(404, 'NOT_FOUND', '…'))).toBe("Une des cartes n'existe plus. Rechargez le whiteboard.");
-    expect(generationsErrorMessage(new NetworkError())).toBe('Serveur injoignable, vérifiez l\'URL de l\'API dans les options');
+    expect(generationsErrorMessage(new NetworkError())).toBe('Serveur injoignable, vérifiez qu\'il est démarré puis réessayez');
   });
 });

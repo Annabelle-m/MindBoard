@@ -111,10 +111,7 @@ try {
 
   const options = await open(id, 'options');
   check('B-01 options : URL par défaut', (await options.inputValue('#api-url')) === 'http://localhost:3000');
-  check('paramètres CA-25 : URL de l\'API repliée dans les réglages avancés', await options.isHidden('#api-url'));
-  await options.click('#api-details summary');
-  await options.click('#test-api');
-  check('B-01 options : GET /health via http://localhost:3000', await statusIs(options, 'API joignable.'));
+  check('CA-34 sans compte : encart « Serveur » masqué', await options.isHidden('#server-section'));
 
   const whiteboard = await open(id, 'whiteboard');
   check('B-01 whiteboard sans jeton : message de connexion', await whiteboard.isVisible('#logged-out'));
@@ -329,7 +326,7 @@ try {
   // Échec de l'API : on vise un port où rien n'écoute, puis on rétablit l'URL.
   await wb.evaluate(() => chrome.storage.local.set({ apiUrl: 'http://localhost:3999' }));
   await drag(wb, second.id, 200, 50);
-  const reverted = await statusIs(wb, "La carte n'a pas pu être déplacée : Serveur injoignable, vérifiez l'URL de l'API dans les options");
+  const reverted = await statusIs(wb, "La carte n'a pas pu être déplacée : Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
   const back = await cardBox(wb, second.id);
   await wb.evaluate(() => chrome.storage.local.remove('apiUrl'));
   check("B-06 CA-3 échec de l'API : message, et carte remise à sa place d'origine", reverted && back.left === '550px' && back.top === '400px'
@@ -888,6 +885,45 @@ try {
   check('B-12 CA-14 catégories dans les paramètres : créer, nom déjà pris, renommer, supprimer',
     nameTaken && renamed === 'Alpha|Bêta|Delta|Gamma|Omega' && (await names()) === 'Alpha|Bêta|Delta|Gamma');
 
+  // CA-33 : interrupteur clair ou sombre, suivi par les onglets déjà ouverts et conservé.
+  const theme = (tab) => tab.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.querySelector('.panel, #board, main')).colorScheme].join());
+  const themes = [await theme(settings)];
+  await settings.click('#theme-dark');
+  themes.push(await theme(settings));
+  const followed = await home.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 5000 }).then(() => true, () => false);
+  await settings.reload();
+  await settings.waitForSelector('#settings-categories li', { timeout: 5000 });
+  themes.push(await theme(settings), String(await settings.isChecked('#theme-dark')));
+  await shot(settings, 'parametres-sombre');
+  await settings.click('#theme-dark');
+  themes.push(await theme(settings));
+  check('CA-33 mode sombre : effet immédiat, autres onglets compris, conservé au rechargement, retour au clair',
+    followed && themes.join(' ') === 'light,light dark,dark dark,dark true light,light');
+
+  // CA-34 : encart « Serveur ». Le rôle est simulé dans la réponse de /me : l'API ne permet pas de se donner ce rôle.
+  const memberHidden = await settings.isHidden('#server-section');
+  const { body: account } = await apiCall(popup, 'GET', '/me');
+  const reopen = async () => { await settings.reload(); await settings.waitForTimeout(800); return settings.isVisible('#server-section'); };
+  const cut = (route) => route.abort('connectionrefused'); // comme un serveur arrêté
+  await settings.route('**/health', cut);
+  await settings.route('**/me', cut);
+  const memberOffline = await reopen();
+  await settings.unroute('**/health');
+  await settings.unroute('**/me');
+  await settings.route('**/me', (route) => route.fulfill({ json: { user: { ...account.user, is_admin: true } } }));
+  const adminVisible = await reopen();
+  check('CA-34 encart « Serveur » : masqué pour un compte simple, même serveur arrêté ; visible pour un admin', memberHidden && !memberOffline && adminVisible);
+  check('paramètres CA-25 : URL de l\'API repliée', await settings.isHidden('#api-url'));
+  await settings.click('#api-details summary');
+  await settings.click('#test-api');
+  check('B-01 options : GET /health via http://localhost:3000', await statusIs(settings, 'API joignable.'));
+  await settings.unroute('**/me');
+  await settings.route('**/health', cut);
+  await settings.route('**/me', cut);
+  check('CA-34 serveur injoignable : un admin garde l\'encart, adresse dépliée', (await reopen()) && (await settings.isVisible('#api-url')));
+  await settings.unroute('**/health');
+  await settings.unroute('**/me');
+
   const profile = await open(id, 'profile');
   await profile.waitForSelector('#content:not([hidden])', { timeout: 5000 });
   check('B-12 CA-15 profil : prénom, nom et email du compte dans des champs préremplis', (await profile.inputValue('#profile-first-name')) === 'Zoé'
@@ -938,6 +974,19 @@ try {
   await profile.click('#profile-cancel');
 
   await profile.click('#password-open');
+  const stacked = await profile.evaluate(() => {
+    const boxes = ['password-current', 'password-new', 'password-confirm'].map((id) => document.getElementById(id).getBoundingClientRect());
+    return document.getElementById('password-dialog').matches(':modal') && boxes.every((b, i) => i === 0 || (b.top >= boxes[i - 1].bottom && b.left === boxes[0].left && b.width === boxes[0].width));
+  });
+  check('CA-35 fenêtre centrée dans la zone de contenu, hors navigation', await profile.evaluate(() => {
+    const [box, area] = ['#password-dialog', '.shell'].map((selector) => document.querySelector(selector).getBoundingClientRect());
+    return Math.abs((box.left + box.right) / 2 - (area.left + area.right) / 2) < 1;
+  }));
+  await profile.fill('#password-new', 'a-oublier');
+  await profile.click('#password-cancel');
+  const closed = (await profile.isHidden('#password-dialog')) && (await profile.inputValue('#password-new')) === '';
+  check('B-13 CA-18 mot de passe : fenêtre, trois champs l\'un sous l\'autre ; « Annuler » referme et vide', stacked && closed);
+  await profile.click('#password-open');
   check('B-13 CA-20 profil : œil sur le mot de passe actuel', await eyeWorks(profile, '#password-current'));
   await profile.fill('#password-current', 'au-moins-8');
   await profile.fill('#password-new', 'nouveau-mot-2');
@@ -950,7 +999,7 @@ try {
   await profile.fill('#password-confirm', 'nouveau-mot-2');
   await profile.click('#password-form button[type=submit]');
   check('B-13 CA-18 mot de passe changé : message, champs vidés, nouveau valable, ancien refusé',
-    await say('#password-status', 'Mot de passe modifié.') && (await profile.inputValue('#password-new')) === ''
+    await say('#profile-status', 'Mot de passe modifié.') && (await profile.isHidden('#password-dialog')) && (await profile.inputValue('#password-new')) === ''
     && (await loginWith('nouveau-mot-2')) === 200 && (await loginWith('au-moins-8')) === 401);
 
   // Suppression : un compte jetable, pour garder celui des étapes suivantes
