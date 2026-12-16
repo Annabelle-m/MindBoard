@@ -119,12 +119,20 @@ function get(url: URL, lookup: net.LookupFunction, signal: AbortSignal): Promise
       }
       const chunks: Buffer[] = [];
       let size = 0;
+      const type = response.headers['content-type'] ?? '';
+      const isPage = /html/i.test(type);
+      const finish = () => resolve({ type, text: decode(Buffer.concat(chunks)) });
       response.on('data', (chunk: Buffer) => {
         size += chunk.length;
-        if (size > MAX_BYTES) return request.destroy(feedUnavailable());
+        if (size > MAX_BYTES) {
+          if (!isPage) return request.destroy(feedUnavailable());
+          // Une page annonce son flux dans son en-tête : la fin ne sert pas (une chaîne YouTube approche les 2 Mo)
+          finish();
+          return request.destroy();
+        }
         chunks.push(chunk);
       });
-      response.on('end', () => resolve({ type: response.headers['content-type'] ?? '', text: decode(Buffer.concat(chunks)) }));
+      response.on('end', finish);
       response.on('error', reject);
     });
     request.on('error', (error: Error & { code?: string }) =>
@@ -286,8 +294,10 @@ export function findFeedLinks(html: string, pageUrl: string): string[] {
   const channel = YOUTUBE_CHANNEL.exec(pageUrl)?.[3];
   if (channel) return [youtubeFeed(channel)];
 
+  const isYoutube = /^https?:\/\/((www|m)\.)?youtube\.com\//.test(pageUrl);
   const found: { url: string; comments: boolean }[] = [];
-  for (const [tag] of html.slice(0, 512 * 1024).matchAll(/<link\b[^>]*>/gi)) {
+  // YouTube place son flux loin dans la page, après ses données
+  for (const [tag] of (isYoutube ? html : html.slice(0, 512 * 1024)).matchAll(/<link\b[^>]*>/gi)) {
     const attrs = attributes(tag);
     const rel = (attrs.get('rel') ?? '').toLowerCase().split(/\s+/);
     if (!rel.includes('alternate') || !FEED_TYPES.includes((attrs.get('type') ?? '').toLowerCase().trim())) continue;
@@ -297,7 +307,7 @@ export function findFeedLinks(html: string, pageUrl: string): string[] {
     }
   }
   const links = [...found.filter((f) => !f.comments), ...found.filter((f) => f.comments)].map((f) => f.url);
-  if (links.length === 0 && /^https?:\/\/((www|m)\.)?youtube\.com\//.test(pageUrl)) {
+  if (links.length === 0 && isYoutube) {
     // Page d'une vidéo : la chaîne de la vidéo est la première citée par les données de la page
     const id = /"channelId":"(UC[\w-]{22})"/.exec(html)?.[1];
     if (id) return [youtubeFeed(id)];
@@ -313,7 +323,7 @@ export async function discoverFeed(input: string, options: FeedOptions, isBlocke
   if (!/html/i.test(page.type) && !/^\s*(<!doctype html|<html)/i.test(page.text)) throw noFeed();
 
   const [link] = findFeedLinks(page.text, page.url);
-  if (!link) throw noFeed();
+  if (!link) return guessFeed(page.url, options, isBlocked);
   if (await isBlocked(link)) throw domainBlocked();
   const answer = await fetchPublic(link, options);
   const feed = parseFeed(answer.text, answer.url);
@@ -322,3 +332,26 @@ export async function discoverFeed(input: string, options: FeedOptions, isBlocke
 }
 
 export const domainBlocked = () => new ApiError(422, 'DOMAIN_BLOCKED', 'Ce site n’autorise pas la réutilisation de son contenu.');
+
+/** Adresses habituelles d'un flux, quand la page n'en annonce pas. */
+const USUAL_PATHS = ['feed', 'rss', 'rss.xml', 'feed.xml', 'atom.xml', 'index.xml'];
+
+/** Essaie les adresses habituelles, sous la page donnée puis à la racine du site. Le premier vrai flux est suivi. */
+async function guessFeed(pageUrl: string, options: FeedOptions, isBlocked: (url: string) => Promise<boolean>): Promise<Feed & { feedUrl: string }> {
+  const { origin, pathname } = new URL(pageUrl);
+  const bases = new Set([`${origin}${pathname.replace(/\/*$/, '/')}`, `${origin}/`]);
+  for (const base of bases) {
+    const answers = await Promise.all(USUAL_PATHS.map(async (path) => {
+      try {
+        const answer = await fetchPublic(`${base}${path}`, options);
+        const feed = parseFeed(answer.text, answer.url);
+        return feed && !await isBlocked(answer.url) ? { ...feed, feedUrl: answer.url } : null;
+      } catch {
+        return null;
+      }
+    }));
+    const found = answers.find((feed) => feed !== null);
+    if (found) return found;
+  }
+  throw noFeed();
+}

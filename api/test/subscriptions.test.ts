@@ -97,6 +97,20 @@ describe('POST /subscriptions', () => {
     expect(await count('subscriptions')).toBe(0);
   });
 
+  it.each([['/blog', '/blog/feed'], ['/blog/article', '/rss.xml']])('CA-1 : %s sans flux annoncé → trouvé à l’adresse habituelle %s', async (page, feed) => {
+    site.pages.set(page, { type: 'text/html', body: '<html><title>Blog</title></html>' });
+    site.pages.set('/feed', { type: 'text/html', body: '<html>Pas un flux</html>' });
+    site.pages.set(feed, { body: rss('Le blog', BLOG) });
+    const res = await subscribe(ana, site.url(page));
+    expect([res.statusCode, res.json().subscription?.feed_url]).toEqual([201, site.url(feed)]);
+  });
+
+  it('CA-2 : page web de plus de 2 Mo : son flux annoncé est quand même trouvé', async () => {
+    serveBlog();
+    site.pages.set('/grosse', { type: 'text/html; charset=utf-8', body: `<link rel="alternate" type="application/rss+xml" href="/feed.xml">${'x'.repeat(2_500_000)}` });
+    expect((await subscribe(ana, site.url('/grosse'))).statusCode).toBe(201);
+  });
+
   it('CA-2 : ni flux ni page qui en annonce un → 422 NO_FEED', async () => {
     site.pages.set('/page', { type: 'text/html', body: '<html><head><title>Rien</title></head></html>' });
     site.pages.set('/json', { type: 'application/json', body: '{"a":1}' });
