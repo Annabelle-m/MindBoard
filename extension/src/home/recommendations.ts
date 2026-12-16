@@ -157,11 +157,11 @@ async function accept(item: Recommendation, kind: GenerationKind | null): Promis
   say();
   let cardId: number;
   try {
-    const access = await requestAccess(item.url);
+    const url = await requestAccess(item.url);
     const options = kind && await askOptions(kind);
-    if (kind && !options) return await access.release(); // fenêtre fermée sans choisir : rien n'est enregistré
+    if (kind && !options) return; // fenêtre fermée sans choisir : rien n'est enregistré
     setBusy(item, 'Lecture de la page…');
-    const saved = await readAndSave(access, item.kind, category);
+    const saved = await readAndSave(url, item.kind, category);
     cardId = saved.cardId;
     // Page déjà enregistrée : elle garde sa carte, rangée dans la catégorie choisie
     if (saved.status === 'exists' && category !== null) await setCardCategory(cardId, category);

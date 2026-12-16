@@ -30,6 +30,10 @@ export function announceUserUpdated(user: User): void {
 let leaving = false;
 export const isLeaving = () => leaving;
 
+/** La page a quelque chose à dire après la perte du jeton (compte supprimé, B-13 CA-19) : elle ne part pas. */
+let staying = false;
+export const stayOnLogout = (value: boolean) => { staying = value; };
+
 const isCurrent = (href: string) => location.pathname.endsWith(`/${href}`);
 export const initials = (user: User) => (user.first_name.charAt(0) + user.last_name.charAt(0)).toUpperCase();
 
@@ -93,6 +97,13 @@ export async function mountShell(onSession: (user: User | null) => void = () => 
     else adminLink.remove();
     onSession(user);
   };
-  onTokenChange((token) => void render(token));
+  // Déconnexion faite ailleurs (popup, autre onglet, session refusée) : la page suit vers l'écran de connexion (auth CA-24)
+  onTokenChange((token) => {
+    void render(token);
+    // Les paramètres restent affichés : ils servent aussi sans session (adresse de l'API)
+    if (token || leaving || staying || isCurrent(SETTINGS.href)) return;
+    leaving = true;
+    location.replace('login.html');
+  });
   await render(await getToken());
 }

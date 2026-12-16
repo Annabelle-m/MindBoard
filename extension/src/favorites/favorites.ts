@@ -233,11 +233,11 @@ async function accept(item: FeedItem, kind: GenerationKind | null): Promise<void
   let cardId: number;
   let options: Awaited<ReturnType<typeof askOptions>> = null;
   try {
-    const access = await requestAccess(item.url);
+    const url = await requestAccess(item.url);
     options = kind && await askOptions(kind);
-    if (kind && !options) return await access.release(); // fenêtre fermée sans choisir : rien n'est enregistré
+    if (kind && !options) return; // fenêtre fermée sans choisir : rien n'est enregistré
     setBusy(item, 'Lecture de la page…');
-    ({ cardId } = await readAndSave(access, item.kind));
+    ({ cardId } = await readAndSave(url, item.kind));
   } catch (e) {
     setBusy(item, null);
     return say(addErrorMessage(e));

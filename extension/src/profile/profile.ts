@@ -4,7 +4,7 @@ import { $ } from '../lib/dom';
 import { mountPasswordToggles } from '../lib/password-field';
 import { changePassword, deleteAccount, profileErrorMessage, updateProfile } from '../lib/profile';
 import { showRecoveryCode } from '../lib/recovery-code';
-import { announceUserUpdated, initials, mountShell } from '../lib/shell';
+import { announceUserUpdated, initials, mountShell, stayOnLogout } from '../lib/shell';
 
 mountPasswordToggles();
 const input = (id: string) => $<HTMLInputElement>(id);
@@ -196,10 +196,12 @@ deleteForm.addEventListener('submit', (event) => {
     say('delete-status');
     // Avant l'appel : le jeton disparaît pendant deleteAccount, et la page doit déjà savoir pourquoi
     deleted = true;
+    stayOnLogout(true);
     try {
       await deleteAccount(id, input('delete-password').value);
     } catch (e) {
       deleted = false;
+      stayOnLogout(false);
       say('delete-status', profileErrorMessage(e));
     }
   });
