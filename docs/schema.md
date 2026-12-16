@@ -18,6 +18,8 @@ erDiagram
   generations ||--|{ sections : contient
   users ||--o{ preferences : renseigne
   preferences ||--o{ recommendations : "donne lieu à"
+  users ||--o{ subscriptions : "s'abonne"
+  subscriptions ||--o{ feed_items : publie
 ```
 
 `blocked_domains` est une liste commune, sans lien avec les utilisateurs.
@@ -112,6 +114,39 @@ Vrais liens trouvés pour un centre d'intérêt et choisis par l'IA (A-09). Cré
 | `status` | `text` | `pending` (par défaut), `accepted`, `dismissed` ou `expired` |
 | `created_at` | `timestamptz` | `now()` par défaut |
 
+### `subscriptions`
+
+Abonnements de la page Mes Favoris (A-10) : un flux RSS ou Atom, ou celui d'une chaîne YouTube.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `user_id` | `bigint` | FK → `users`, cascade |
+| `feed_url` | `text` | adresse du flux, `http(s)`, 2 048 caractères au plus ; **unique par utilisateur** (`subscriptions_user_feed_key`) |
+| `site_url` | `text` | facultatif ; page du site ou de la chaîne, `http(s)` |
+| `title` | `text` | 1 à 300 caractères |
+| `kind` | `text` | `rss` ou `youtube` |
+| `refreshed_at` | `timestamptz` | dernière lecture réussie du flux |
+| `created_at` | `timestamptz` | `now()` par défaut |
+
+`UNIQUE (id, user_id)` sert de cible à la clé étrangère composite de `feed_items`. 20 abonnements au plus par utilisateur, vérifié par l'API.
+
+### `feed_items`
+
+Derniers articles et vidéos d'un abonnement (A-10). Un rafraîchissement ajoute les nouveaux, met à jour `subscriptions.refreshed_at` et ne garde que les 30 plus récents par abonnement, dans une seule transaction.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `id` | `bigint` identity | clé primaire |
+| `user_id`, `subscription_id` | `bigint` | FK composite → `subscriptions (id, user_id)`, cascade : même utilisateur garanti |
+| `url` | `text` | `http(s)`, 2 048 caractères au plus ; **unique par abonnement** (`feed_items_subscription_url_key`) |
+| `title` | `text` | 1 à 300 caractères |
+| `kind` | `text` | `article` ou `video` |
+| `published_at` | `timestamptz` | date annoncée par le flux, sinon date de la première lecture |
+| `created_at` | `timestamptz` | `now()` par défaut |
+
+Index `feed_items_user_published_idx (user_id, published_at DESC)` : le fil est lu dans cet ordre.
+
 ### `blocked_domains`
 
 | Colonne | Type | Règles |
@@ -178,6 +213,8 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 | `generation_sources`, `sections` | `SELECT`, `INSERT` (supprimées en cascade par PostgreSQL) |
 | `preferences` | `SELECT`, `INSERT`, `DELETE`, `UPDATE` limité à `name`, `frequency` et `refreshed_at` |
 | `recommendations` | `SELECT`, `INSERT`, `UPDATE` limité à `status` (supprimées en cascade) |
+| `subscriptions` | `SELECT`, `INSERT`, `DELETE`, `UPDATE` limité à `title`, `site_url` et `refreshed_at` |
+| `feed_items` | `SELECT`, `INSERT`, `DELETE` (purge au-delà de 30 éléments par abonnement) |
 
 `veille_api` ne possède aucune table et ne peut rien créer dans `public` : `DROP TABLE`, `ALTER TABLE` et `CREATE TABLE` sont refusés.
 

@@ -272,6 +272,14 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 - Base : tables `preferences` et `recommendations` ; les nouvelles propositions et la date du sujet s'écrivent dans une seule transaction, après les appels à l'IA.
 - Spec : [recommandations.md](specs/recommandations.md).
 
+### A-10 · Mes Favoris : abonnements RSS, Atom et YouTube (M, ajoutée le 16 décembre à la demande de Tom, dépend de A-03, A-09, B-12)
+
+- Popup : « S'abonner » sur une page qui annonce un flux RSS ou Atom, ou sur une page YouTube (flux public de la chaîne).
+- Page Mes Favoris : derniers articles et vidéos de tous les abonnements, filtre par source, « Actualiser », désabonnement, ajout par adresse. Pour chacun : cours, résumé ou garder.
+- L'API lit les flux (domaines interdits, adresses privées refusées). Rafraîchissement à l'ouverture de la page, au plus toutes les 30 minutes.
+- Base : tables `subscriptions` et `feed_items` ; ajouts, date de lecture et purge d'un rafraîchissement dans une seule transaction.
+- Spec : [favoris.md](specs/favoris.md).
+
 ## Lot 6 — Idées pour plus tard (C)
 
 - **I-01** · Transcription des vidéos YouTube comme contenu de la carte, quand elle est disponible.
