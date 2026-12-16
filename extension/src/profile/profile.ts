@@ -3,7 +3,6 @@ import type { User } from '../lib/auth';
 import { $ } from '../lib/dom';
 import { mountPasswordToggles } from '../lib/password-field';
 import { changePassword, deleteAccount, profileErrorMessage, updateProfile } from '../lib/profile';
-import { showPreferences } from './preferences';
 import { announceUserUpdated, initials, mountShell } from '../lib/shell';
 
 mountPasswordToggles();
@@ -162,11 +161,7 @@ deleteForm.addEventListener('submit', (event) => {
 await mountShell((user) => {
   $('logged-out').hidden = user !== null;
   $('content').hidden = user === null;
-  if (user) {
-    fill(user);
-    void showPreferences();
-    return;
-  }
+  if (user) return fill(user);
   current = null;
   passwordDialog.close();
   deleteDialog.close();

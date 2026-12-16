@@ -10,6 +10,8 @@ import { mountPasswordToggles } from '../lib/password-field';
 import { mountShell } from '../lib/shell';
 import { currentTheme, setTheme, THEME_KEY } from '../lib/theme';
 import { showCategories } from './categories';
+import { showLanguage } from './language';
+import { showPreferences } from './preferences';
 import { getApiUrl, getToken, normalizeApiUrl, onTokenChange, originPattern, setApiUrl, InvalidApiUrlError } from '../lib/storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -171,6 +173,12 @@ llmDelete.addEventListener('click', async () => {
 const shell = mountShell((user) => {
   showServerSection(user);
   void showCategories(user !== null);
+  for (const id of ['interests', 'language']) $(id).hidden = user === null;
+  if (!user) return;
+  // Lien d'une autre page : ces encarts étaient masqués au chargement, le navigateur n'a pas pu y descendre
+  void Promise.all([showPreferences(), showLanguage()]).then(() => {
+    if (['#interests', '#language'].includes(location.hash)) $(location.hash.slice(1)).scrollIntoView();
+  });
 }); // la navigation s'affiche sans attendre le serveur
 onTokenChange((token) => void renderLlm(token));
 input.value = await getApiUrl();

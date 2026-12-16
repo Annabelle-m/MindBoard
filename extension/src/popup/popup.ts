@@ -8,7 +8,7 @@ import { extractTab, withTranscript } from '../lib/extract-tab';
 import { youtubeThumbnail } from '../lib/card-images';
 import type { GenerateRequest, GenerateResponse, GenerationKind } from '../lib/generate';
 import { kindLabel } from '../lib/board';
-import { askLevel } from '../lib/level';
+import { askOptions } from '../lib/level';
 import { fillIcons, icon } from '../lib/icons';
 import { KIND_ICONS } from '../lib/article-row';
 import { mountPasswordToggles } from '../lib/password-field';
@@ -174,14 +174,14 @@ for (const button of generateButtons) {
   button.addEventListener('click', async () => {
     if (!currentPage || button.disabled || !generating.hidden) return; // un deuxième clic n'envoie rien
     const kind = button.dataset.kind as GenerationKind;
-    const level = await askLevel(kind);
-    if (level === null) return; // fenêtre fermée sans choisir
+    const options = await askOptions(kind);
+    if (options === null) return; // fenêtre fermée sans choisir
     setGenerating(kind);
     const page = await readVideo(currentPage);
     const request: GenerateRequest = {
       page,
       kind,
-      level,
+      options,
       cardKind: kindSelect.value as Kind,
       categoryId: categorySelect.value ? Number(categorySelect.value) : null,
     };

@@ -65,13 +65,8 @@ export function onTokenChange(callback: (token: string | null) => void): void {
   });
 }
 
-// --- Catégories favorites de l'accueil (B-12) : préférence d'affichage, propre à chaque compte ---
+// Anciennes catégories favorites de l'accueil, remplacées par les cours récents (A-11) : seulement effacées avec le compte
 const favoritesKey = (userId: number) => `favorites:${userId}`;
-
-export async function getFavoriteIds(userId: number): Promise<number[]> {
-  const key = favoritesKey(userId);
-  return ((await chrome.storage.local.get(key))[key] as number[] | undefined) ?? [];
-}
 
 // --- Icônes choisies pour les catégories (CA-26) : identifiant de catégorie → nom d'icône, ou « none » ---
 const iconsKey = (userId: number) => `category-icons:${userId}`;
@@ -88,8 +83,4 @@ export async function setCategoryIcons(userId: number, icons: Record<string, str
 /** Efface les réglages d'affichage d'un compte supprimé. */
 export async function clearAccountData(userId: number): Promise<void> {
   await chrome.storage.local.remove([favoritesKey(userId), iconsKey(userId)]);
-}
-
-export async function setFavoriteIds(userId: number, categoryIds: number[]): Promise<void> {
-  await chrome.storage.local.set({ [favoritesKey(userId)]: categoryIds });
 }

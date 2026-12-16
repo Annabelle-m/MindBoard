@@ -5,10 +5,13 @@ import { ApiError } from '../lib/api';
 import { boardErrorMessage, safeHref } from '../lib/board';
 import { generationLink, type GenerationKind } from '../lib/generate';
 import { changeGeneration, formatDate, generationKindLabel, generationsErrorMessage, getGeneration, type Generation } from '../lib/generations';
-import { levelOf, type Level } from '../lib/level';
+import { COURSE_SECTIONS, getLanguage, languageName } from '../lib/language';
+import { lastLength, lengthOf, levelOf, type Length, type Level } from '../lib/level';
 import { renderMarkdown } from '../lib/markdown';
 import { isLeaving, mountShell } from '../lib/shell';
 import { onTokenChange } from '../lib/storage';
+import { mountExercises } from './exercises';
+import { trackProgress } from './progress';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -40,7 +43,7 @@ function sectionBlock(section: Generation['sections'][number]): HTMLElement {
   const body = document.createElement('div');
   body.className = 'markdown';
   body.append(renderMarkdown(section.content));
-  if (!/^corrigés?\b/i.test(section.title)) {
+  if (!COURSE_SECTIONS.answers.test(section.title)) {
     block.append(h2, body);
     return block;
   }
@@ -60,8 +63,8 @@ function sectionBlock(section: Generation['sections'][number]): HTMLElement {
 function renderSteps(sections: Generation['sections']): void {
   const starts = [
     ['Comprendre', 'Explications', 0],
-    ['Appliquer', 'Mise en situation', sections.findIndex((s) => /mise en situation/i.test(s.title))],
-    ['S\'exercer', 'Exercices corrigés', sections.findIndex((s) => /^exercices?\b/i.test(s.title))],
+    ['Appliquer', 'Mise en situation', sections.findIndex((s) => COURSE_SECTIONS.scenario.test(s.title))],
+    ['S\'exercer', 'Exercices corrigés', sections.findIndex((s) => COURSE_SECTIONS.exercises.test(s.title))],
   ] as const;
   if (starts.some(([, , index]) => index < 0)) return;
   $('course-steps').replaceChildren(...starts.map(([name, detail, index]) => {
@@ -81,21 +84,25 @@ function renderSteps(sections: Generation['sections']): void {
   $('course-steps').hidden = false;
 }
 
-/** Même texte, autre type ou autre niveau (CA-32). Sans carte source, il n'y a plus rien à relire : rien n'est proposé. */
-function mountChange(generation: Generation): void {
+/** Même texte, autre type, autre niveau (CA-32) ou autre langue : celle des paramètres (CA-36). Sans carte source, il n'y a plus rien à relire : rien n'est proposé. */
+async function mountChange(generation: Generation): Promise<void> {
   if (generation.sources.length === 0) return;
+  const language = await getLanguage();
   const form = $('change') as HTMLFormElement;
   const submit = $('change-submit') as HTMLButtonElement;
   const status = $('change-status');
   const radios = [...form.querySelectorAll('input')];
   const level = levelOf(generation.title);
+  const length = lengthOf(generation.title);
   const chosen = () => {
     const data = new FormData(form);
-    return { kind: data.get('kind') as GenerationKind, level: data.get('level') as Level | null };
+    const kind = data.get('kind') as GenerationKind;
+    return { kind, level: data.get('level') as Level | null, ...(kind === 'summary' && { length: data.get('length') as Length }) };
   };
   const refresh = () => {
     const choice = chosen();
-    submit.disabled = !choice.level || (choice.kind === generation.kind && choice.level === level);
+    $('change-length').hidden = choice.kind !== 'summary'; // un cours n'a pas de longueur (CA-37)
+    submit.disabled = !choice.level || (choice.kind === generation.kind && choice.level === level && (choice.length ?? null) === length && language === generation.language);
   };
   form.addEventListener('change', refresh);
   form.addEventListener('submit', async (event) => {
@@ -109,7 +116,7 @@ function mountChange(generation: Generation): void {
     spinner.setAttribute('aria-hidden', 'true');
     status.replaceChildren(spinner, `${choice.kind === 'course' ? 'Cours' : 'Résumé'} en préparation… Cela peut prendre une minute. Le texte actuel est conservé.`);
     try {
-      location.assign(generationLink(await changeGeneration(generation, choice.kind, choice.level)));
+      location.assign(generationLink(await changeGeneration(generation, choice.kind, { level: choice.level, ...(choice.length && { length: choice.length }) }, language)));
     } catch (e) {
       for (const radio of radios) radio.disabled = false;
       refresh();
@@ -119,7 +126,12 @@ function mountChange(generation: Generation): void {
   });
   // Retour en arrière : la page gardée en mémoire montrerait encore l'attente
   addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
-  for (const radio of radios) radio.checked = radio.value === generation.kind || radio.value === level;
+  for (const radio of radios) radio.checked = [generation.kind, level, length ?? lastLength()].includes(radio.value as Level);
+  const settings = document.createElement('a');
+  settings.href = 'options.html#language';
+  settings.textContent = 'changer de langue';
+  $('change-language').append(`Le texte sera écrit en ${languageName(language)} · `, settings);
+  refresh();
   form.hidden = false;
 }
 
@@ -139,8 +151,13 @@ try {
   $('sources-empty').hidden = generation.sources.length > 0;
   $('sections').replaceChildren(...generation.sections.map(sectionBlock));
   if (generation.kind === 'course') renderSteps(generation.sections);
-  mountChange(generation);
+  $('generation').lang = generation.language; // pour les lecteurs d'écran et la coupure des mots
   $('generation').hidden = false;
+  if (generation.kind === 'course') {
+    trackProgress(generation.id, [...$('sections').children] as HTMLElement[]);
+    void mountExercises(generation.id).catch(() => {}); // facultatif, comme la suite : le texte reste lisible sans
+  }
+  await mountChange(generation).catch(() => {});
 } catch (e) {
   $('status').textContent = e instanceof ApiError && e.status === 401
     ? 'Session absente ou expirée : connectez-vous depuis le popup de l\'extension.'

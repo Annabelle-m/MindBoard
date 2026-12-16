@@ -62,7 +62,9 @@ describe('Manifest', () => {
   });
 
   it('CA-8 : aucun code distant', () => {
-    expect(manifest.content_security_policy).toBeUndefined();
+    // Seul ajout à la politique par défaut : WebAssembly, pour le bac à sable des exercices (cours CA-19). Jamais unsafe-eval
+    expect(manifest.content_security_policy).toEqual({ extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" });
+    for (const file of ['sandbox.js', 'quickjs.wasm', 'sqlite.wasm']) expect(existsSync(join(dist, file))).toBe(true);
     for (const file of files(dist).filter((f) => f.endsWith('.html'))) {
       const html = readFileSync(file, 'utf8');
       expect(html).not.toMatch(/<script[^>]+src=["']?(https?:)?\/\//i);

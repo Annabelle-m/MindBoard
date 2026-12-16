@@ -42,12 +42,12 @@ export async function requestAccess(input: string): Promise<SiteAccess> {
 }
 
 /** Lit la page dans un onglet en arrière-plan, l'enregistre, puis rend l'accès au site. `kind` : type déjà connu, sinon celui de la page. */
-export async function readAndSave({ url, release }: SiteAccess, kind?: Kind): Promise<SaveResult> {
+export async function readAndSave({ url, release }: SiteAccess, kind?: Kind, categoryId: number | null = null): Promise<SaveResult> {
   try {
     const { id } = await chrome.tabs.create({ url, active: false });
     try {
       const page = await withTranscript(id, await extractTab(await loadedTab(id!)));
-      return await saveCard(page, { kind: kind ?? page.kind, categoryId: null });
+      return await saveCard(page, { kind: kind ?? page.kind, categoryId });
     } finally {
       await chrome.tabs.remove(id!).catch(() => {}); // déjà fermé par l'utilisateur
     }

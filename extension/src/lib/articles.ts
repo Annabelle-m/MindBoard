@@ -35,14 +35,6 @@ const newestFirst = (a: Article, b: Article) => b.created_at.localeCompare(a.cre
 /** Fil d'attente : cartes sans résumé ni cours (CA-3). */
 export const pendingArticles = (articles: Article[]) => articles.filter(isPending).sort(newestFirst);
 
-export const MAX_FAVORITES = 3;
-
-/** Catégories choisies, dans l'ordre du choix, complétées par les premières de la liste (CA-5). */
-export function pickFavorites(categories: Category[], chosenIds: number[]): Category[] {
-  const chosen = chosenIds.map((id) => categories.find((c) => c.id === id)).filter((c) => c !== undefined);
-  return [...new Set([...chosen, ...categories])].slice(0, MAX_FAVORITES);
-}
-
 export interface CategoryGroup {
   /** null : « Sans catégorie ». */
   category: Category | null;

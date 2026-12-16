@@ -6,13 +6,28 @@
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
+/** Rappel ajouté au titre, comme la vraie API : « (concis, niveau expert) ». */
+function textOptions({ level, length }) {
+  const options = [{ short: 'concis', detailed: 'détaillé' }[length], level && `niveau ${{ beginner: 'débutant', experienced: 'expérimenté', expert: 'expert' }[level]}`].filter(Boolean);
+  return options.length ? ` (${options.join(', ')})` : '';
+}
+
 export function createFakeApi() {
   const users = [];
   const cards = [];
   const categories = [];
   const generations = [];
+  let lastGeneration = 0; // jamais réutilisé, même après une suppression
+  const progress = new Map(); // identifiant du cours → { read, viewed }
+  const exercises = [];
+  /** Moitié part lue, moitié exercices auxquels on a répondu. */
+  const courseProgress = (id) => {
+    const own = exercises.filter((e) => e.generation_id === id);
+    return Math.floor((progress.get(id).read + (own.length ? (100 * own.filter((e) => e.attempt).length) / own.length : 0)) / 2);
+  };
   const preferences = [];
   const recommendations = [];
+  const languages = new Map();
   let nextId = 1; // jamais réutilisé après une suppression, comme dans PostgreSQL
   const blocked = ['linkedin.com', 'facebook.com'];
   const KINDS = ['article', 'documentation', 'video', 'post'];
@@ -191,14 +206,16 @@ export function createFakeApi() {
         return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'card_ids', issue: 'invalid_value' }]);
       if (body.level !== undefined && !['beginner', 'experienced', 'expert'].includes(body.level))
         return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'level', issue: 'invalid_value' }]);
+      if (body.length !== undefined && (body.kind !== 'summary' || !['short', 'detailed'].includes(body.length)))
+        return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'length', issue: 'invalid_value' }]);
       const sources = ids.map((id) => cards.find((c) => c.id === id && c.user_id === current.id));
       if (sources.some((c) => !c)) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
       return new Promise((ok) => setTimeout(() => {
         if (sources.some((c) => c.content.includes('LLM indisponible')))
           return ok(error(503, 'LLM_UNAVAILABLE', 'Aucun service d’IA n’a pu répondre.'));
         const generation = {
-          id: generations.length + 1, user_id: current.id, kind: body.kind, title: `Résumé factice de ${sources[0].title}${body.level ? ` (niveau ${{ beginner: 'débutant', experienced: 'expérimenté', expert: 'expert' }[body.level]})` : ''}`,
-          provider: 'factice', model: 'factice-1', created_at: new Date().toISOString(),
+          id: ++lastGeneration, user_id: current.id, kind: body.kind, title: `Résumé factice de ${sources[0].title}${textOptions(body)}`,
+          provider: 'factice', model: 'factice-1', language: languages.get(current.id) ?? 'fr', created_at: new Date().toISOString(),
           sources: sources.map((c, position) => ({ position, card_id: c.id, url: c.url, title: c.title })),
           sections: [
             { position: 0, title: 'Idée principale', content: 'Texte **factice**.' },
@@ -211,6 +228,13 @@ export function createFakeApi() {
         const { user_id, ...out } = generation;
         ok([201, { generation: out }]);
       }, 800));
+    }
+    const genDelete = /^\/generations\/(\d+)$/.exec(path);
+    if (method === 'DELETE' && genDelete) {
+      const index = generations.findIndex((g) => g.id === Number(genDelete[1]) && g.user_id === current.id);
+      if (index < 0) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      generations.splice(index, 1);
+      return [204, null];
     }
     const genMatch = /^\/generations\/(\d+)$/.exec(path);
     if (method === 'GET' && genMatch) {
@@ -228,13 +252,20 @@ export function createFakeApi() {
     if (method === 'GET' && path === '/cards') {
       return [200, { cards: cards.filter((c) => c.user_id === current.id).map(({ user_id, content, ...c }) => c) }];
     }
-    // Recommandations : 4 liens du site de test pour chaque centre d'intérêt jamais renouvelé.
+    // Recommandations : 3 liens du site de test pour un centre d'intérêt jamais renouvelé, une seule fois (un renouvellement par jour).
     const ownPreferences = preferences.filter((p) => p.user_id === current.id);
     const pending = () => ({
       recommendations: recommendations.filter((r) => r.user_id === current.id && r.status === 'pending').map(({ user_id, status, ...r }) => r),
-      preferences: ownPreferences.length, due: ownPreferences.filter((p) => !p.refreshed).length,
+      preferences: ownPreferences.length, due: ownPreferences.some((p) => p.refreshed) ? 0 : ownPreferences.length,
     });
     const shown = ({ id, name, frequency, created_at }) => ({ id, name, frequency, created_at });
+    if (path === '/me/language') {
+      if (method === 'PUT') {
+        if (!['fr', 'en', 'es', 'de', 'it'].includes(body?.language)) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'language', issue: 'invalid_value' }]);
+        languages.set(current.id, body.language);
+      }
+      return [200, { language: languages.get(current.id) ?? 'fr' }];
+    }
     if (method === 'GET' && path === '/preferences') return [200, { preferences: ownPreferences.map(shown).sort((a, b) => a.name.localeCompare(b.name)) }];
     if (method === 'POST' && path === '/preferences') {
       const name = String(body?.name ?? '').trim();
@@ -258,9 +289,9 @@ export function createFakeApi() {
     if (method === 'GET' && path === '/recommendations') return [200, pending()];
     if (method === 'POST' && path === '/recommendations/refresh') {
       return new Promise((ok) => setTimeout(() => {
-        for (const p of ownPreferences.filter((x) => !x.refreshed)) {
+        for (const p of ownPreferences.some((x) => x.refreshed) ? [] : ownPreferences.slice(0, 1)) {
           p.refreshed = true;
-          ['article', 'video', 'post', 'documentation'].forEach((kind, i) => recommendations.push({
+          ['article', 'video', 'post'].forEach((kind, i) => recommendations.push({
             id: nextId++, user_id: current.id, status: 'pending', preference_id: p.id, subject: p.name, url: `http://localhost:8081/reco/${p.id}-${i + 1}`,
             title: `Proposition ${i + 1} <b>sur</b> ${p.name}`, kind, reason: `Raison ${i + 1}.`, created_at: new Date().toISOString(),
           }));
@@ -274,6 +305,46 @@ export function createFakeApi() {
       if (!found) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
       found.status = body.status;
       return [204, null];
+    }
+
+    // Cours : progression, exercices factices (un de chaque sorte) et correction. L'écrit est juste s'il contient « index ».
+    if (method === 'GET' && path === '/courses/recent') {
+      const own = generations.filter((g) => g.user_id === current.id && progress.has(g.id)).sort((a, b) => progress.get(b.id).viewed - progress.get(a.id).viewed);
+      return [200, { courses: own.slice(0, 6).map((g) => ({ id: g.id, title: g.title, language: g.language, progress: courseProgress(g.id), viewed_at: new Date().toISOString(), source: g.sources[0] ?? null })) }];
+    }
+    const courseMatch = /^\/generations\/(\d+)\/(progress|exercises)$/.exec(path);
+    if (courseMatch) {
+      const course = generations.find((g) => g.id === Number(courseMatch[1]) && g.user_id === current.id);
+      if (!course) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      if (course.kind !== 'course') return error(409, 'NOT_A_COURSE', 'Un résumé n’a ni progression ni exercices.');
+      if (courseMatch[2] === 'progress') {
+        progress.set(course.id, { read: Math.max(body.read, progress.get(course.id)?.read ?? 0), viewed: nextId++ });
+        return [200, { progress: courseProgress(course.id) }];
+      }
+      const own = () => exercises.filter((e) => e.generation_id === course.id).map(({ generation_id, user_id, corrects, solution, ...e }) => e);
+      if (method === 'GET' || own().length) return [200, { exercises: own() }];
+      return new Promise((ok) => setTimeout(() => {
+        const base = { generation_id: course.id, user_id: current.id, options: [], multiple: false, language: null, starter: null, setup: null, attempt: null, corrects: [] };
+        const list = [
+          { kind: 'choice', question: 'Que fait un **index** ? <img src="http://localhost:8081/pixel" onerror="document.title=1">', options: ['Il accélère', 'Il efface', 'Il trie'], multiple: true, corrects: [0, 2], solution: 'Il accélère en triant.' },
+          { kind: 'text', question: 'Expliquez.', solution: 'Une structure triée.' },
+          { kind: 'code', question: 'Listez les clients.', language: 'sql', starter: '-- votre requête', setup: "CREATE TABLE clients(id INTEGER, nom TEXT); INSERT INTO clients VALUES (1, 'Ana'), (2, 'Tom');", solution: '```sql\nSELECT * FROM clients;\n```' },
+          { kind: 'code', question: 'Affichez 3.', language: 'javascript', starter: '', solution: 'console.log(3)' },
+        ];
+        list.forEach((e, position) => exercises.push({ ...base, id: nextId++, position, ...e }));
+        ok([201, { exercises: own() }]);
+      }, 500));
+    }
+    const attemptMatch = /^\/exercises\/(\d+)\/attempts$/.exec(path);
+    if (method === 'POST' && attemptMatch) {
+      const exercise = exercises.find((e) => e.id === Number(attemptMatch[1]) && e.user_id === current.id);
+      if (!exercise) return error(404, 'NOT_FOUND', 'Ressource introuvable.');
+      const selected = body.selected ?? [];
+      if (exercise.kind === 'choice' ? !selected.length : !body.answer?.trim()) return error(400, 'VALIDATION_ERROR', 'Requête invalide.', [{ field: 'answer', issue: 'invalid' }]);
+      if (body.answer?.includes('LLM indisponible')) return error(503, 'LLM_UNAVAILABLE', 'Aucun service d’IA n’a pu répondre.');
+      const good = exercise.kind === 'choice' ? selected.join() === exercise.corrects.join() : /index|Ana|3/.test(`${body.answer} ${body.output ?? ''}`);
+      exercise.attempt = { answer: body.answer ?? selected.join(), selected, verdict: good ? 'correct' : selected.some((x) => exercise.corrects.includes(x)) ? 'partial' : 'incorrect', feedback: `Correction **factice**.${body.output ? ` Résultat reçu : ${body.output.split('\n').length} lignes.` : ''}`, solution: exercise.solution, correct_options: exercise.corrects, created_at: new Date().toISOString() };
+      return [201, { attempt: exercise.attempt }];
     }
 
     const contentMatch = /^\/cards\/(\d+)\/content$/.exec(path);

@@ -468,6 +468,7 @@ try {
   await gen2.click('#page-details summary');
   await gen2.click('#course');
   const levels = await gen2.$$eval('.level-choice strong', (els) => els.map((el) => el.textContent).join('|'));
+  const lengthForCourse = await gen2.$('.length-choices'); // seulement pour un résumé (génération CA-39)
   await gen2.click('.level-cancel');
   const notSent = (await gen2.isHidden('#generating')) && (await gen2.isEnabled('#course'));
   await gen2.click('#course');
@@ -477,7 +478,7 @@ try {
   const courseGen = (await apiCall(popup, 'GET', `/generations/${courseId}`)).body.generation;
   check('B-08 CA-5 « Cours » sur une page déjà enregistrée : aucune nouvelle carte, la carte existante est la source',
     (await apiCall(popup, 'GET', '/cards')).body.cards.length === cardsBefore + 1 && courseGen.kind === 'course'
-    && levels === 'Débutant|Expérimenté|Expert' && notSent && courseGen.title.endsWith('(niveau expert)')
+    && !lengthForCourse && levels === 'Débutant|Expérimenté|Expert' && notSent && courseGen.title.endsWith('(niveau expert)')
     && courseGen.sources[0].card_id === genCard.id);
 
   // B-09 : depuis la carte du whiteboard, liste de ses résumés et cours, les plus récents d'abord.
@@ -497,8 +498,95 @@ try {
   check('B-09 whiteboard : le lien ouvre le cours dans un onglet', (await courseView.textContent('#generation-kind')) === 'Cours');
   await shot(wbGen, 'whiteboard-generations', { width: 1100, height: 650 });
 
+  // A-11, A-12 : progression, puis exercices sous le cours.
+  const fresh = (await apiCall(popup, 'POST', '/generations', { kind: 'course', level: 'beginner', card_ids: [genCard.id] })).body.generation; // jamais ouvert
+  const progressSaved = async () => (await apiCall(popup, 'GET', '/courses/recent')).body.courses.find((c) => c.id === fresh.id)?.progress;
+  const neverOpened = await progressSaved();
+  const freshView = await open(id, 'home');
+  await freshView.setViewportSize({ width: 1000, height: 420 });
+  await freshView.goto(`chrome-extension://${id}/generation.html?id=${fresh.id}`);
+  await freshView.waitForSelector('#exercises:not([hidden])', { timeout: 10_000 });
+  await freshView.waitForTimeout(700);
+  const steps = [await progressSaved()];
+  for (const n of [2, 5]) {
+    for (let k = 1; k <= n; k++) { await freshView.locator(`#sections > :nth-child(${k}) .section-end`).scrollIntoViewIfNeeded(); await freshView.waitForTimeout(120); }
+    await freshView.waitForTimeout(800);
+    steps.push(await progressSaved());
+  }
+  await freshView.reload();
+  await freshView.waitForTimeout(900);
+  steps.push(await progressSaved());
+  check(`A-11 CA-5 lecture : la progression avance avec les parties lues, sans dépasser 50 % tant qu'aucun exercice n'est fait, et ne recule pas (${steps})`, neverOpened === undefined
+    && steps[0] < 50 && steps[0] <= steps[1] && steps[1] < 50 && steps[2] === 50 && steps[3] === 50);
+  await freshView.close();
+  await apiCall(popup, 'DELETE', `/generations/${fresh.id}`);
+
+  const exercise = (n) => courseView.locator(`#exercise-list > li:nth-child(${n})`);
+  const verdictOf = (n, text) => courseView.waitForFunction(([i, t]) => document.querySelector(`#exercise-list > li:nth-child(${i}) .verdict`)?.textContent === t, [n, text], { timeout: 10_000 }).then(() => true, () => false);
+  await courseView.waitForSelector('#exercises:not([hidden])', { timeout: 10_000 });
+  await courseView.click('#exercises-create');
+  const preparing = (await courseView.isDisabled('#exercises-create')) && (await courseView.isVisible('#exercises-status .spinner'));
+  await courseView.waitForSelector('#exercise-list > li', { timeout: 10_000 });
+  check('A-12 CA-16, CA-17 exercices créés à la demande : attente affichée, quatre sortes, HTML de l\'IA retiré', preparing
+    && (await courseView.$$eval('.exercise .tag.kind', (els) => els.map((e) => e.textContent).join())) === 'À choix,Réponse écrite,Code,Code'
+    && (await courseView.$$('.exercise img')).length === 0 && (await courseView.isHidden('#exercises-intro')) && !(await courseView.textContent('#exercise-list')).includes('Une structure triée'));
+  await exercise(1).locator('.exercise-actions button').click();
+  const emptyRefused = (await exercise(1).locator('.error').textContent()) === 'Cochez au moins un choix.';
+  await exercise(1).locator('input[value="0"]').check();
+  await exercise(1).locator('.exercise-actions button').click();
+  const almost = await verdictOf(1, 'Presque');
+  await exercise(1).locator('input[value="2"]').check();
+  const marksCleared = (await exercise(1).locator('.option.good').count()) === 0;
+  await exercise(1).locator('.exercise-actions button').click();
+  check('A-12 CA-12 à choix : réponse vide refusée, presque, puis correct ; l\'ancienne correction s\'efface', emptyRefused && almost && marksCleared
+    && (await verdictOf(1, 'Correct')) && (await exercise(1).locator('.option.good').count()) === 2 && (await courseView.textContent('#exercises-score')) === '1 / 4 réussis');
+  await exercise(2).locator('textarea').fill('LLM indisponible');
+  await exercise(2).locator('.exercise-actions button').click();
+  await courseView.waitForFunction(() => document.querySelector('#exercise-list > li:nth-child(2) > .error').textContent.includes('indisponibles'), null, { timeout: 5000 });
+  const answerKept = (await exercise(2).locator('textarea').inputValue()) === 'LLM indisponible';
+  await exercise(2).locator('textarea').fill('Un index trie.');
+  await exercise(2).locator('.exercise-actions button').click();
+  check('A-12 CA-13 écrit : IA indisponible, la réponse reste ; puis corrigée', answerKept && (await verdictOf(2, 'Correct')));
+  const runs = async (n, code, wanted) => {
+    await exercise(n).locator('textarea').fill(code);
+    await exercise(n).locator('.run').click();
+    return courseView.waitForFunction(([i, t]) => document.querySelector(`#exercise-list > li:nth-child(${i}) .run-output`)?.textContent.includes(t), [n, wanted], { timeout: 12_000 }).then(() => true, () => false);
+  };
+  const sqlRuns = await runs(3, 'SELECT * FROM clients ORDER BY id', '2  | Tom\n(2 lignes)');
+  const sqlFails = (await runs(3, 'SELECT * FROM rien', 'no such table: rien')) && (await exercise(3).locator('.run-output.failed').count()) === 1;
+  await runs(3, 'SELECT * FROM clients', 'Ana');
+  await shot(courseView, 'exercices', { width: 1100, height: 1500 });
+  await exercise(3).locator('.exercise-actions button').click();
+  const sqlCorrected = (await verdictOf(3, 'Correct')) && (await exercise(3).locator('.correction').textContent()).includes('Résultat reçu : 5 lignes');
+  check('A-12 CA-18 SQL exécuté dans le navigateur, erreur montrée, résultat transmis à la correction', sqlRuns && sqlFails && sqlCorrected);
+  const jsRuns = await runs(4, 'console.log([1, 2].length + 1)', '3');
+  const jsIsolated = await runs(4, "console.log([typeof fetch, typeof chrome, typeof document, typeof self].join())", 'undefined,undefined,undefined,undefined');
+  const jsStopped = await runs(4, "console.log('avant'); while (true) {}", 'avant\nArrêté');
+  const stillAlive = await runs(4, 'console.log(3)', '3');
+  check('A-12 CA-18 JavaScript : exécuté, sans réseau ni chrome ni page ; boucle infinie arrêtée, la page répond toujours', jsRuns && jsIsolated && jsStopped && stillAlive);
+  // Dans un setTimeout : Playwright lève l'interdiction pour le code qu'il évalue lui-même
+  const pageEval = await courseView.evaluate(() => new Promise((done) => setTimeout(() => { try { done((0, eval)('1')); } catch { done('refusé'); } })));
+  check('A-12 CA-19 eval reste interdit dans les pages de l\'extension', pageEval === 'refusé');
+  await courseView.reload();
+  await courseView.waitForSelector('#exercise-list > li', { timeout: 10_000 });
+  check('A-12 CA-15 page rouverte : dernières réponses et corrections retrouvées', (await courseView.$$eval('.verdict', (els) => els.map((e) => e.textContent).join())) === 'Correct,Correct,Correct,'
+    && (await exercise(2).locator('textarea').inputValue()) === 'Un index trie.' && (await exercise(1).locator('input:checked').count()) === 2);
+  const recentHome = await open(id, 'home');
+  await recentHome.waitForSelector('.course-card', { timeout: 5000 });
+  const shownProgress = () => recentHome.textContent('.course-card .course-progress strong');
+  const threeOfFour = await shownProgress(); // tout lu, 3 exercices faits sur 4
+  await exercise(4).locator('textarea').fill('console.log(3)');
+  await exercise(4).locator('.exercise-actions button').click();
+  await verdictOf(4, 'Correct');
+  await recentHome.reload();
+  await recentHome.waitForSelector('.course-card', { timeout: 5000 });
+  check(`A-11 CA-1 progression : 100 % seulement quand tout est lu et que chaque exercice a une réponse (${threeOfFour} puis ${await shownProgress()})`, threeOfFour === '87 %' && (await shownProgress()) === '100 %');
+  check('A-11 CA-4 accueil : cours récent avec sa progression, à la place des catégories', (await recentHome.$eval('.course-card', (e) => [e.querySelector('.course-progress strong').textContent, e.querySelector('[role=progressbar]').ariaValueNow, e.querySelector('.course-resume').textContent].join())) === '100 %,100,Revoir'
+    && (await recentHome.getAttribute('.course-title', 'href')) === `generation.html?id=${courseId}` && (await recentHome.$('#favorites')) === null);
+  await recentHome.close();
+
   // Changer le texte : le résumé débutant existe déjà (genId), le résumé expert non.
-  const picked = () => courseView.$$eval('#change input:checked', (els) => els.map((el) => el.value).join());
+  const picked = () => courseView.$$eval('#change input:checked', (els) => els.filter((el) => el.offsetParent).map((el) => el.value).join()); // la longueur est masquée pour un cours
   const pick = (value) => courseView.check(`#change input[value=${value}]`);
   const viewId = () => Number(new URL(courseView.url()).searchParams.get('id'));
   const ready = () => courseView.waitForSelector('#change:not([hidden])', { timeout: 10_000 });
@@ -508,7 +596,7 @@ try {
   await courseView.click('#change-submit');
   await courseView.waitForURL(`**/generation.html?id=${genId}`, { timeout: 10_000 });
   await ready();
-  check('génération CA-33 changer le texte : la version déjà écrite est rouverte, sans nouvelle génération', atFirst && (await picked()) === 'summary,beginner'
+  check('génération CA-33 changer le texte : la version déjà écrite est rouverte, sans nouvelle génération', atFirst && (await picked()) === 'summary,short,beginner'
     && (await apiCall(popup, 'GET', `/generations?card_id=${genCard.id}`)).body.generations.length === 2);
   await pick('expert');
   await courseView.click('#change-submit');
@@ -517,8 +605,8 @@ try {
   await ready();
   const changed = (await apiCall(popup, 'GET', `/generations/${viewId()}`)).body.generation;
   check('génération CA-32 changer le texte : nouvelle version sur les mêmes cartes, attente affichée, originaux conservés',
-    changeWaiting && changed.kind === 'summary' && changed.title.endsWith('(niveau expert)') && changed.sources.map((x) => x.card_id).join() === String(genCard.id)
-    && (await picked()) === 'summary,expert' && (await apiCall(popup, 'GET', `/generations/${courseId}`)).status === 200);
+    changeWaiting && changed.kind === 'summary' && changed.title.endsWith('(concis, niveau expert)') && changed.sources.map((x) => x.card_id).join() === String(genCard.id)
+    && (await picked()) === 'summary,short,expert' && (await apiCall(popup, 'GET', `/generations/${courseId}`)).status === 200);
 
   // 503 : page dont le contenu fait échouer le faux LLM.
   const downTab = await context.newPage();
@@ -716,33 +804,6 @@ try {
     && JSON.stringify(await queue()) === JSON.stringify([own[4].id, own[2].id, own[1].id]));
 
   for (const n of [4, 3]) await apiCall(popup, 'PATCH', `/cards/${own[n].id}`, { category_id: null }); // de nouveau sans catégorie, pour la suite
-  const favorites = () => home.$$eval('#favorites .library-panel h3', (els) => els.map((el) => el.textContent).join('|'));
-  const byDefault = await favorites();
-  await home.click('#choose-favorites');
-  await home.selectOption('#favorite-1', String(cats[2].id));
-  await home.selectOption('#favorite-2', String(cats[2].id));
-  await home.click('#favorites-form button[type=submit]');
-  const duplicateRefused = await home.isVisible('#favorites-dialog[open] #favorites-error');
-  await home.selectOption('#favorite-2', String(cats[0].id));
-  await home.selectOption('#favorite-3', String(cats[3].id));
-  await home.click('#favorites-form button[type=submit]');
-  await home.reload();
-  await home.waitForSelector('#favorites .library-panel', { timeout: 5000 });
-  check('B-12 CA-5 favorites : trois premières par défaut, doublon refusé, choix et ordre retrouvés après rechargement',
-    byDefault === 'Alpha|Bêta|Delta' && duplicateRefused && (await favorites()) === 'Gamma|Alpha|Delta');
-  const gamma = home.locator('#favorites .library-panel').first();
-  const gammaRows = await gamma.locator('.article-row').evaluateAll((els) => els.map((el) => Number(el.dataset.id)));
-  check('B-12 CA-6 accueil : même encart que la bibliothèque, avec tous ses articles, sur 3 colonnes',
-    (await gamma.textContent()).includes('3 articles') && JSON.stringify(gammaRows) === JSON.stringify([own[2].id, own[1].id, own[0].id])
-    && (await home.$eval('#favorites', (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)) === 3);
-  await gamma.locator('.rename').click();
-  await home.fill('#favorites .rename-form input', 'Gamma bis');
-  await home.press('#favorites .rename-form input', 'Enter');
-  await home.waitForSelector('#favorites h3:has-text("Gamma bis")', { timeout: 5000 });
-  const renamedHere = (await favorites()) === 'Gamma bis|Alpha|Delta'
-    && (await apiCall(popup, 'GET', '/categories')).body.categories.some((c) => c.id === cats[2].id && c.name === 'Gamma bis');
-  await apiCall(popup, 'PATCH', `/categories/${cats[2].id}`, { name: 'Gamma' });
-  check('B-12 CA-6 accueil : le crayon renomme la catégorie, qui garde sa place', renamedHere);
   const widths = [];
   for (const width of [1280, 1512, 1920, 2560]) {
     await home.setViewportSize({ width, height: 860 });
@@ -886,9 +947,18 @@ try {
   const settings = await open(id, 'options');
   await settings.waitForSelector('#settings-categories li', { timeout: 5000 });
   const names = () => settings.$$eval('#settings-categories .name', (els) => els.map((el) => el.textContent).join('|'));
-  await settings.fill('#quick-category-name', 'Zeta');
-  await settings.press('#quick-category-name', 'Enter');
+  await settings.click('#new-category');
+  const creating = (await settings.textContent('#category-dialog-title')) === 'Nouvelle catégorie' && (await settings.textContent('#category-dialog-save')) === 'Créer'
+    && (await settings.inputValue('#category-dialog-name')) === '';
+  await settings.fill('#category-dialog-name', 'Zeta');
+  await settings.click('#category-dialog-swatches button[value="#0e7c86"]');
+  await settings.click('#category-dialog-icons input[value=rocket]');
+  await shot(settings, 'nouvelle-categorie', { width: 1280, height: 900 });
+  await settings.click('#category-dialog-save');
   await settings.waitForSelector('#settings-categories li:has-text("Zeta")', { timeout: 5000 });
+  const zeta = (await apiCall(popup, 'GET', '/categories')).body.categories.find((c) => c.name === 'Zeta');
+  const zetaIcon = await settings.evaluate(async (cid) => Object.entries(await chrome.storage.local.get(null)).some(([key, value]) => key.startsWith('category-icons:') && value[cid] === 'rocket'), zeta.id);
+  check('CA-25 paramètres : nouvelle catégorie dans la même fenêtre, avec la couleur et l\'icône choisies', creating && zeta.color === '#0e7c86' && zetaIcon);
   await settings.click('#settings-categories li:has-text("Zeta") .edit');
   check('CA-32 fenêtre de catégorie : « Enregistrer » à gauche, « Annuler » à droite, même taille, texte non coupé', await settings.$$eval('#category-dialog .pair button', (buttons) => {
     const [a, b] = buttons.map((button) => button.getBoundingClientRect());
@@ -949,11 +1019,11 @@ try {
 
   // A-09 : centres d'intérêt du profil, puis recommandations de l'accueil. Les liens viennent de la fausse API.
   if (!realApi) {
-    const interests = await open(id, 'profile');
+    const interests = await open(id, 'options');
     await interests.waitForSelector('#interest-empty:not([hidden])', { timeout: 5000 });
     const recoHome = await open(id, 'home');
     await recoHome.waitForSelector('#reco-setup:not([hidden])', { timeout: 5000 });
-    check('A-09 CA-14 sans centre d\'intérêt : l\'encart de l\'accueil mène au profil', (await recoHome.getAttribute('#reco-setup a', 'href')) === 'profile.html#interests');
+    check('A-09 CA-14 sans centre d\'intérêt : l\'encart de l\'accueil mène aux paramètres', (await recoHome.getAttribute('#reco-setup a', 'href')) === 'options.html#interests');
     const addInterest = async (name, frequency) => {
       await interests.fill('#interest-name', name);
       await interests.selectOption('#interest-frequency', frequency);
@@ -961,15 +1031,26 @@ try {
     };
     const interestSays = (text) => interests.waitForFunction((t) => document.getElementById('interest-status').textContent.startsWith(t), text, { timeout: 5000 }).then(() => true, () => false);
     await addInterest('PostgreSQL', 'weekly');
-    const interestAdded = await interestSays('« PostgreSQL » ajouté.');
+    const interestAdded = await interestSays('« PostgreSQL » ajouté à vos centres');
     await addInterest('postgresql', 'daily');
     const interestTwice = await interestSays("Vous avez déjà ce centre d'intérêt.");
     await interests.selectOption('#interest-list select', 'daily');
     const interestChanged = await interestSays('Fréquence enregistrée.');
     const [interest] = (await apiCall(popup, 'GET', '/preferences')).body.preferences;
-    check('A-09 CA-13 profil : centre d\'intérêt ajouté, doublon signalé, fréquence changée en base',
+    check('A-09 CA-13 paramètres : centre d\'intérêt ajouté, doublon signalé, fréquence changée en base',
       interestAdded && interestTwice && interestChanged && interest.name === 'PostgreSQL' && interest.frequency === 'daily' && (await interests.$$('#interest-list li')).length === 1);
-    await shot(interests, 'profil-interets', { width: 1280, height: 1100 });
+    const languagePage = await open(id, 'options');
+    await languagePage.waitForSelector('#language-choices input:checked', { state: 'attached', timeout: 5000 });
+    const languageShown = () => languagePage.$eval('#language-choices input:checked', (e) => e.value);
+    const firstLanguage = await languageShown();
+    await languagePage.check('#language-choices input[value=en]');
+    const languageSaid = await languagePage.waitForFunction(() => document.getElementById('language-status').textContent === 'Les prochains résumés et cours seront écrits en anglais.', null, { timeout: 5000 }).then(() => true, () => false);
+    await languagePage.reload();
+    await languagePage.waitForSelector('#language-choices input:checked', { state: 'attached', timeout: 5000 });
+    check('génération CA-36 paramètres : français par défaut ; une autre langue est enregistrée aussitôt et conservée', firstLanguage === 'fr' && languageSaid
+      && (await languageShown()) === 'en' && (await apiCall(popup, 'GET', '/me/language')).body.language === 'en');
+    await languagePage.close();
+    await shot(interests, 'parametres-interets', { width: 1280, height: 1100 });
 
     await recoHome.reload();
     await recoHome.waitForSelector('#reco-loading:not([hidden])', { timeout: 5000 });
@@ -987,25 +1068,63 @@ try {
     const nth = (n, action) => recoHome.click(`.reco:nth-child(${n}) [data-action=${action}]`);
     const left = (n) => recoHome.waitForFunction((count) => document.querySelectorAll('.reco').length === count && !document.querySelector('.reco .generating'), n, { timeout: 20_000 }).then(() => true, () => false);
     await nth(2, 'dismiss');
-    await recoHome.waitForFunction(() => !document.getElementById('reco-list').textContent.includes('Proposition 2'), null, { timeout: 5000 });
-    check('A-09 CA-16 supprimer : la suivante prend la place', (await proposals()).map((p) => p[3]).join() === 'Raison 1.,Raison 3.,Raison 4.');
+    await left(2);
+    const calls = [];
+    recoHome.on('request', (r) => { if (r.url().endsWith('/recommendations/refresh')) calls.push(r.url()); });
+    await recoHome.reload();
+    await recoHome.waitForSelector('#reco-list .reco', { timeout: 5000 });
+    await recoHome.waitForTimeout(300);
+    check('A-09 CA-16 supprimer : rien ne remplace la proposition et l\'IA n\'est pas appelée, même après rechargement',
+      (await proposals()).map((p) => p[3]).join() === 'Raison 1.,Raison 3.' && calls.length === 0);
+    const pickCategory = async (name) => {
+      await recoHome.click('.reco:nth-child(1) .category-picker > summary');
+      await recoHome.click(`.reco:nth-child(1) .category-option:has-text("${name}")`);
+      await recoHome.waitForSelector('.reco:nth-child(1) [data-action=course]:not([disabled])', { timeout: 5000 });
+    };
+    const blockedWithout = (await recoHome.isDisabled('.reco:nth-child(1) [data-action=course]')) && (await recoHome.isDisabled('.reco:nth-child(1) [data-action=summary]'))
+      && (await recoHome.isEnabled('.reco:nth-child(1) [data-action=keep]'));
+    await pickCategory('Delta');
     await nth(1, 'course');
     await recoHome.click('.level-cancel');
     await recoHome.waitForTimeout(300);
     const nothingSaved = !(await apiCall(popup, 'GET', '/cards')).body.cards.some((c) => c.url.includes('/reco/'));
     await nth(1, 'keep');
-    const keptLeft = await left(2);
+    const keptLeft = await left(1);
     const cardAt = async (n) => (await apiCall(popup, 'GET', '/cards')).body.cards.find((c) => c.url.endsWith(`/reco/${interest.id}-${n}`));
     const kept = await cardAt(1);
-    const inQueue = Boolean(kept) && (await recoHome.isVisible(`#queue .article-row[data-id="${kept.id}"]`));
-    check('A-09 CA-15 garder : page lue, ajoutée au fil d\'attente sans rechargement ; niveau annulé, rien d\'enregistré', nothingSaved && keptLeft && inQueue);
+    const inQueue = Boolean(kept) && (await recoHome.waitForSelector(`#queue .article-row[data-id="${kept.id}"]`, { timeout: 5000 }).then(() => true, () => false)); // le fil se relit juste après
+    check(`A-09 CA-15 garder : page lue, ajoutée au fil d'attente sans rechargement ; niveau annulé, rien d'enregistré${nothingSaved && keptLeft && inQueue ? '' : ` (${[nothingSaved, keptLeft, inQueue]})`}`, nothingSaved && keptLeft && inQueue);
+    await pickCategory('Alpha');
     await nth(1, 'summary');
+    const lengthAsked = (await recoHome.$eval('.length-choices input:checked', (e) => e.value)) === 'short';
+    await recoHome.check('.length-choices input[value=detailed]');
+    await shot(recoHome, 'choix-resume', { width: 1280, height: 900 });
     await recoHome.click('.level-choice[value=expert]');
-    const summaryLeft = await left(1);
+    const summaryLeft = (await left(0)) && (await recoHome.isVisible('#reco-empty'));
     const summarized = await cardAt(3);
     const made = (await apiCall(popup, 'GET', `/generations?card_id=${summarized?.id}`)).body.generations ?? [];
-    check('A-09 CA-15 résumé : page enregistrée, résumé au niveau choisi, proposition retirée',
-      summaryLeft && summarized.kind === 'post' && made.length === 1 && made[0].kind === 'summary' && made[0].title.endsWith('(niveau expert)') && (await statusIs(recoHome, 'Résumé prêt. Ouvrir')));
+    check('A-09 CA-15 résumé : page enregistrée, résumé à la longueur et au niveau choisis, proposition retirée',
+      lengthAsked && summaryLeft && summarized.kind === 'post' && made.length === 1 && made[0].kind === 'summary' && made[0].title.endsWith('(détaillé, niveau expert)') && (await statusIs(recoHome, 'Résumé prêt. Ouvrir')));
+    await apiCall(popup, 'PUT', '/me/language', { language: 'es' });
+    const reading = await open(id, 'generation', `?id=${made[0].id}`);
+    await reading.waitForSelector('#change:not([hidden])', { timeout: 5000 });
+    const otherLanguage = (await reading.getAttribute('#generation', 'lang')) === 'en' && (await reading.isEnabled('#change-submit'))
+      && (await reading.textContent('#change-language')).startsWith('Le texte sera écrit en espagnol')
+      && (await reading.getAttribute('#change-language a', 'href')) === 'options.html#language';
+    await reading.click('#change-submit');
+    await reading.waitForURL((url) => Number(url.searchParams.get('id')) !== made[0].id, { timeout: 20_000 });
+    await reading.waitForSelector('#change:not([hidden])', { timeout: 5000 });
+    check('génération CA-36 lecture : même type et même niveau, dans la nouvelle langue des paramètres', otherLanguage
+      && (await reading.getAttribute('#generation', 'lang')) === 'es' && (await reading.isDisabled('#change-submit')));
+    await reading.close();
+    await apiCall(popup, 'PUT', '/me/language', { language: 'fr' });
+    await recoHome.setViewportSize({ width: 1280, height: 520 });
+    await recoHome.click('#reco-edit');
+    await recoHome.waitForSelector('#interest-list li', { timeout: 5000 });
+    await recoHome.waitForTimeout(300);
+    check('A-09 CA-14 accueil : « Mes centres d\'intérêt » ouvre les paramètres sur cet encart', await recoHome.$eval('#interests', (e) => { const { top } = e.getBoundingClientRect(); return top >= 0 && top < innerHeight / 2; }));
+    check('A-09 CA-18 catégorie exigée pour générer, enregistrée avec l\'article gardé ou résumé', blockedWithout
+      && kept.category_id === cats[3].id && summarized.category_id === cats[0].id);
     await interests.click('#interest-list .danger');
     check('A-09 CA-4 supprimer un centre d\'intérêt : ses propositions disparaissent', (await interestSays('« PostgreSQL » supprimé.'))
       && (await apiCall(popup, 'GET', '/recommendations')).body.recommendations.length === 0);

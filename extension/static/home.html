@@ -47,40 +47,28 @@
           <span class="section-icon" data-icon="sparkles"></span>
           <div>
             <h2 id="reco-title">Recommandé pour vous</h2>
-            <p class="muted">Choisi par l'IA selon vos centres d'intérêt</p>
+            <p class="muted">Sites vérifiés, sur l'un de vos centres d'intérêt tiré au hasard</p>
           </div>
-          <a id="reco-edit" class="more" href="profile.html#interests" hidden>Mes centres d'intérêt <span data-icon="arrow"></span></a>
+          <a id="reco-edit" class="more" href="options.html#interests" hidden>Mes centres d'intérêt <span data-icon="arrow"></span></a>
         </div>
-        <p id="reco-loading" class="generating" role="status" hidden><span class="spinner" aria-hidden="true"></span>L'IA cherche des vidéos, articles et posts pour vous…</p>
+        <p id="reco-loading" class="generating" role="status" hidden><span class="spinner" aria-hidden="true"></span>L'IA cherche des vidéos et des articles pour vous…</p>
         <ul id="reco-list" class="reco-list"></ul>
-        <p id="reco-setup" class="muted" hidden>Dites-nous ce qui vous intéresse et à quelle fréquence : <a href="profile.html#interests">renseigner mes centres d'intérêt</a>.</p>
-        <p id="reco-empty" class="muted" hidden>Rien de nouveau pour le moment. Les prochaines propositions arriveront selon la fréquence choisie dans votre profil.</p>
+        <p id="reco-setup" class="muted" hidden>Dites-nous ce qui vous intéresse et à quelle fréquence : <a href="options.html#interests">renseigner mes centres d'intérêt</a>.</p>
+        <p id="reco-empty" class="muted" hidden>C'est tout pour le moment. Les prochaines propositions arriveront selon la fréquence choisie dans les paramètres, une fois par jour au plus.</p>
         <div id="reco-error" class="reco-error" role="alert" hidden><span id="reco-error-text" class="error"></span><button id="reco-retry" type="button">Réessayer</button></div>
       </section>
 
-      <section aria-labelledby="favorites-title">
+      <section aria-labelledby="courses-title">
         <div class="section-header">
-          <span class="plain-icon" data-icon="tiles"></span>
-          <h2 id="favorites-title">Mes catégories</h2>
-          <button id="choose-favorites" type="button" class="pill"><span data-icon="sliders"></span>Choisir mes catégories</button>
+          <span class="plain-icon" data-icon="bolt"></span>
+          <h2 id="courses-title">Cours récemment consultés</h2>
+          <a class="more" href="library.html?status=course">Tous mes cours <span data-icon="arrow"></span></a>
         </div>
-        <div id="favorites" class="panel-grid"></div>
-        <p id="favorites-empty" class="notice" hidden>Aucune catégorie pour le moment. Créez-en une dans les <a href="options.html#categories">paramètres</a>.</p>
+        <ul id="courses" class="course-grid"></ul>
+        <p id="courses-empty" class="notice" hidden>Aucun cours consulté pour le moment. Générez un cours depuis votre fil d'attente : il apparaîtra ici avec votre progression.</p>
       </section>
     </div>
     <p id="status" role="status"></p>
-
-    <dialog id="favorites-dialog" aria-labelledby="favorites-dialog-title">
-      <form id="favorites-form" class="stack">
-        <h2 id="favorites-dialog-title">Mes catégories sur l'accueil</h2>
-        <div id="favorites-fields" class="stack"></div>
-        <p id="favorites-error" class="error" role="alert" hidden>Choisissez des catégories différentes.</p>
-        <div class="pair dialog-actions">
-          <button type="submit" class="primary">Enregistrer</button>
-          <button id="favorites-cancel" type="button">Annuler</button>
-        </div>
-      </form>
-    </dialog>
   </main>
   </div>
   <script type="module" src="home.js"></script>

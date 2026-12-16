@@ -32,6 +32,10 @@
           <label><input type="radio" name="kind" value="summary"><span><span data-icon="doc"></span>Résumé</span></label>
           <label><input type="radio" name="kind" value="course"><span><span data-icon="bolt"></span>Cours</span></label>
         </div>
+        <div id="change-length" class="segmented" role="radiogroup" aria-label="Longueur du résumé">
+          <label><input type="radio" name="length" value="short"><span>Concis</span></label>
+          <label><input type="radio" name="length" value="detailed"><span>Détaillé</span></label>
+        </div>
         <div class="segmented" role="radiogroup" aria-label="Niveau">
           <label><input type="radio" name="level" value="beginner"><span>Débutant</span></label>
           <label><input type="radio" name="level" value="experienced"><span>Expérimenté</span></label>
@@ -39,6 +43,7 @@
         </div>
         <button id="change-submit" type="submit" class="primary" disabled><span data-icon="sparkles"></span>Changer le texte</button>
       </div>
+      <p id="change-language" class="muted change-language"></p>
       <p id="change-status" role="status"></p>
     </form>
     <ol id="course-steps" class="course-steps" aria-label="Étapes du cours" hidden></ol>
@@ -48,6 +53,18 @@
       <p id="sources-empty" class="muted" hidden>Les cartes sources ont été supprimées depuis.</p>
     </section>
     <div id="sections"></div>
+    <section id="exercises" class="exercises" aria-labelledby="exercises-title" hidden>
+      <header>
+        <h2 id="exercises-title">S'entraîner</h2>
+        <span id="exercises-score" class="muted"></span>
+      </header>
+      <div id="exercises-intro">
+        <p>Répondez à des questions, rédigez vos réponses ou écrivez du code quand le sujet s'y prête : l'IA vous corrige. Les exercices comptent pour la moitié de votre progression.</p>
+        <button id="exercises-create" type="button" class="primary"><span data-icon="sparkles"></span>Créer les exercices</button>
+      </div>
+      <div id="exercises-status" role="status"></div>
+      <ol id="exercise-list"></ol>
+    </section>
   </article>
   </main>
   </div>

@@ -1,4 +1,4 @@
-// Centres d'intérêt du profil (A-09) : routes /preferences de docs/api.md.
+// Centres d'intérêt, dans les paramètres (A-09) : routes /preferences de docs/api.md.
 import { api, ApiError } from './api';
 import { boardErrorMessage } from './board';
 

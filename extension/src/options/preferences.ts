@@ -1,4 +1,4 @@
-// Encart « Mes centres d'intérêt » du profil (A-09, spec docs/specs/recommandations.md, CA-13).
+// Encart « Mes centres d'intérêt » des paramètres (A-09, spec docs/specs/recommandations.md, CA-13).
 import { $, el } from '../lib/dom';
 import { icon } from '../lib/icons';
 import { addPreference, deletePreference, FREQUENCIES, listPreferences, preferenceErrorMessage, setFrequency, type Frequency, type Preference } from '../lib/preferences';
@@ -59,6 +59,6 @@ form.addEventListener('submit', async (event) => {
   const submit = form.querySelector('button')!;
   if (submit.disabled) return;
   const name = nameInput.value.trim();
-  if (await run(submit, () => addPreference(name, frequencySelect.value as Frequency), `« ${name} » ajouté. Les propositions arrivent sur l'accueil.`)) nameInput.value = '';
+  if (await run(submit, () => addPreference(name, frequencySelect.value as Frequency), `« ${name} » ajouté à vos centres d'intérêt.`)) nameInput.value = '';
   nameInput.focus();
 });

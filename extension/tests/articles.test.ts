@@ -4,11 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import { articleRow, relativeDay } from '../src/lib/article-row';
 import {
-  filterArticles, groupByCategory, listArticles, pendingArticles, pickFavorites, type Article, type LibraryFilter,
+  filterArticles, groupByCategory, listArticles, pendingArticles, type Article, type LibraryFilter,
 } from '../src/lib/articles';
 import type { Category } from '../src/lib/board';
 import { categoryIcon } from '../src/lib/icons';
-import { getFavoriteIds, setFavoriteIds } from '../src/lib/storage';
 
 const article = (id: number, change: Partial<Article> = {}): Article => ({
   id, url: `https://exemple.fr/${id}`, domain: 'exemple.fr', title: `Titre ${id}`, kind: 'article', category_id: null,
@@ -48,29 +47,6 @@ describe('listArticles : cartes et leurs dernières générations', () => {
 it('CA-3 : fil d’attente = cartes sans résumé ni cours, récentes d’abord', () => {
   const articles = [article(1), article(4, { generations: { course: 1 } }), article(3), article(2, { generations: { summary: 2 } }), article(5)];
   expect(ids(pendingArticles(articles))).toEqual([5, 3, 1]);
-});
-
-describe('CA-5 : catégories favorites', () => {
-  const categories = [category(1, 'A'), category(2, 'B'), category(3, 'C'), category(4, 'D')];
-
-  it.each([
-    ['sans choix : les trois premières', [], [1, 2, 3]],
-    ['ordre choisi', [4, 1, 3], [4, 1, 3]],
-    ['favorite supprimée : complétée', [4, 99, 2], [4, 2, 1]],
-    ['doublon ignoré', [4, 4, 2], [4, 2, 1]],
-  ])('%s', (_label, chosen, expected) => {
-    expect(ids(pickFavorites(categories, chosen))).toEqual(expected);
-  });
-
-  it('moins de trois catégories', () => expect(ids(pickFavorites(categories.slice(0, 2), [2]))).toEqual([2, 1]));
-
-  it('le choix est propre à chaque compte', async () => {
-    await setFavoriteIds(1, [4, 2, 1]);
-    await setFavoriteIds(2, [3]);
-    expect(await getFavoriteIds(1)).toEqual([4, 2, 1]);
-    expect(await getFavoriteIds(2)).toEqual([3]);
-    expect(await getFavoriteIds(3)).toEqual([]);
-  });
 });
 
 describe('CA-7 : recherche, filtres et tri', () => {

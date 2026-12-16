@@ -1,7 +1,8 @@
 // Lecture des résumés et cours (B-09) et génération à partir de plusieurs cartes du whiteboard (B-10).
 // Routes : GET /generations?card_id=, GET /generations/:id, POST /generations (docs/api.md).
 import { api, ApiError } from './api';
-import { levelOf, type Level } from './level';
+import type { Language } from './language';
+import { lengthOf, levelOf, type TextOptions } from './level';
 import { generateErrorMessage, type GenerationKind } from './generate';
 
 export interface GenerationSummary {
@@ -10,6 +11,8 @@ export interface GenerationSummary {
   title: string;
   provider: string;
   model: string;
+  /** Langue du texte. */
+  language: Language;
   created_at: string;
 }
 
@@ -36,26 +39,27 @@ export async function listGenerations(cardId: number): Promise<GenerationSummary
 }
 
 /** L'ordre de cardIds devient l'ordre des sources (CA-17). */
-export async function generateFromCards(kind: GenerationKind, cardIds: number[], level?: Level): Promise<number> {
+export async function generateFromCards(kind: GenerationKind, cardIds: number[], options?: TextOptions): Promise<number> {
   const { generation } = await api<{ generation: { id: number } }>('/generations', {
     method: 'POST',
-    body: { kind, ...(level && { level }), card_ids: cardIds },
+    body: { kind, ...options, card_ids: cardIds },
   });
   return generation.id;
 }
 
 /**
- * Même texte dans un autre type ou à un autre niveau, à partir des mêmes cartes. Renvoie l'identifiant de la version à afficher :
+ * Même texte dans un autre type, à un autre niveau, à une autre longueur ou dans la langue choisie dans les paramètres, à partir des mêmes cartes. Renvoie l'identifiant de la version à afficher :
  * la plus récente si elle existe déjà (CA-33), sinon une nouvelle (CA-32). L'original n'est jamais modifié.
  */
-export async function changeGeneration(original: Generation, kind: GenerationKind, level: Level): Promise<number> {
+export async function changeGeneration(original: Generation, kind: GenerationKind, options: TextOptions, language: Language): Promise<number> {
   const cardIds = original.sources.map((source) => source.card_id);
-  const candidates = (await listGenerations(cardIds[0]!)).filter((g) => g.kind === kind && levelOf(g.title) === level);
+  const candidates = (await listGenerations(cardIds[0]!)).filter((g) => g.kind === kind && levelOf(g.title) === options.level
+    && lengthOf(g.title) === (options.length ?? null) && g.language === language);
   for (const { id } of candidates) {
     const { sources } = await getGeneration(id);
     if (sources.length === cardIds.length && sources.every((source, i) => source.card_id === cardIds[i])) return id;
   }
-  return generateFromCards(kind, cardIds, level);
+  return generateFromCards(kind, cardIds, options);
 }
 
 export function generationsErrorMessage(error: unknown): string {

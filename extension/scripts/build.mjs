@@ -22,14 +22,19 @@ await build({
     whiteboard: join(root, 'src/whiteboard/whiteboard.ts'),
     options: join(root, 'src/options/options.ts'),
     generation: join(root, 'src/generation/generation.ts'),
+    sandbox: join(root, 'src/sandbox/worker.ts'),
   },
   outdir: dist,
   bundle: true,
   format: 'esm',
   target: ['chrome120', 'firefox128'],
+  external: ['fs', 'path', 'crypto', 'node:*'], // branches pour Node de sql.js, jamais atteintes dans un navigateur
   sourcemap: 'linked',
   logLevel: 'warning',
 });
+// Interpréteurs du bac à sable des exercices : livrés avec l'extension, jamais téléchargés (cours CA-19).
+cpSync(join(root, 'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.wasm'), join(dist, 'quickjs.wasm'));
+cpSync(join(root, 'node_modules/sql.js/dist/sql-wasm-browser.wasm'), join(dist, 'sqlite.wasm'));
 // Scripts autonomes (IIFE), sans import : celui injecté dans les pages web, et le mode clair ou sombre, exécuté avant l'affichage.
 await build({
   entryPoints: { 'extract-page': join(root, 'src/content/extract-page.ts'), theme: join(root, 'src/theme.ts') },

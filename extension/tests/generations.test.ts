@@ -8,7 +8,7 @@ import {
   changeGeneration, formatDate, generateFromCards, generationKindLabel, generationsErrorMessage, getGeneration, listGenerations, MAX_SOURCES,
   toggleSelection,
 } from '../src/lib/generations';
-import { levelOf } from '../src/lib/level';
+import { lengthOf, levelOf } from '../src/lib/level';
 import { renderMarkdown } from '../src/lib/markdown';
 
 const json = (status: number, body: unknown) =>
@@ -131,8 +131,8 @@ describe('Génération multi-cartes depuis le whiteboard (B-10)', () => {
 
 describe('Changer le texte (CA-32, CA-33)', () => {
   const source = (card_id: number, position: number) => ({ position, card_id, url: `https://exemple.fr/${card_id}`, title: `Carte ${card_id}` });
-  const generation = (id: number, kind: 'summary' | 'course', title: string, cards: number[]) =>
-    ({ id, kind, title, provider: 'gemini', model: 'x', created_at: '2026-12-16T09:00:00Z', sources: cards.map(source), sections: [] });
+  const generation = (id: number, kind: 'summary' | 'course', title: string, cards: number[], language = 'fr') =>
+    ({ id, kind, title, language: language as 'fr' | 'en', provider: 'gemini', model: 'x', created_at: '2026-12-16T09:00:00Z', sources: cards.map(source), sections: [] });
   const original = generation(1, 'course', 'Les index (niveau expert)', [8, 3]);
   /** Fausse API : la liste de la carte 8, le détail de chaque texte, et un POST qui crée le texte 99. */
   const serve = (others: ReturnType<typeof generation>[]) => fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -148,21 +148,40 @@ describe('Changer le texte (CA-32, CA-33)', () => {
       .toEqual(['beginner', 'experienced', 'expert', null, null]);
   });
 
+  it('CA-38 : lit la longueur et le niveau à la fin du titre', () => {
+    const titles = ['A (concis, niveau débutant)', 'B (détaillé, niveau expert)', 'C (niveau expert)', 'D (détaillé)', 'E (PostgreSQL 19)', 'F'];
+    expect(titles.map(lengthOf)).toEqual(['short', 'detailed', null, 'detailed', null, null]);
+    expect(titles.map(levelOf)).toEqual(['beginner', 'expert', 'expert', null, null, null]);
+  });
+
+  it('CA-39 : deux longueurs sont deux versions différentes', async () => {
+    serve([generation(5, 'summary', 'A (concis, niveau expert)', [8, 3])]);
+    expect(await changeGeneration(original, 'summary', { level: 'expert', length: 'short' }, 'fr')).toBe(5);
+    expect(await changeGeneration(original, 'summary', { level: 'expert', length: 'detailed' }, 'fr')).toBe(99);
+  });
+
   it('CA-32 : nouvelle version à partir des mêmes cartes, dans le même ordre', async () => {
     serve([]);
-    expect(await changeGeneration(original, 'summary', 'beginner')).toBe(99);
-    expect(posts()).toEqual([{ kind: 'summary', level: 'beginner', card_ids: [8, 3] }]);
+    expect(await changeGeneration(original, 'summary', { level: 'beginner', length: 'short' }, 'fr')).toBe(99);
+    expect(posts()).toEqual([{ kind: 'summary', level: 'beginner', length: 'short', card_ids: [8, 3] }]);
   });
 
   it('CA-33 : version déjà écrite → la plus récente est rouverte, sans appel à l’IA', async () => {
     serve([generation(5, 'course', 'Bis (niveau débutant)', [8, 3]), generation(4, 'course', 'Ter (niveau débutant)', [8, 3])]);
-    expect(await changeGeneration(original, 'course', 'beginner')).toBe(5);
+    expect(await changeGeneration(original, 'course', { level: 'beginner' }, 'fr')).toBe(5);
     expect(posts()).toEqual([]);
   });
 
   it('CA-33 : autres cartes, autre ordre ou autre type : ce n’est pas la même version', async () => {
     serve([generation(5, 'course', 'A (niveau débutant)', [8]), generation(6, 'course', 'B (niveau débutant)', [3, 8]),
       generation(7, 'summary', 'C (niveau débutant)', [8, 3])]);
-    expect(await changeGeneration(original, 'course', 'beginner')).toBe(99);
+    expect(await changeGeneration(original, 'course', { level: 'beginner' }, 'fr')).toBe(99);
+  });
+
+  it('CA-36 : la même version dans une autre langue n’est pas la bonne', async () => {
+    serve([generation(5, 'course', 'A (niveau expert)', [8, 3], 'en')]);
+    expect(await changeGeneration(original, 'course', { level: 'expert' }, 'en')).toBe(5);
+    serve([]);
+    expect(await changeGeneration(original, 'course', { level: 'expert' }, 'en')).toBe(99); // l'original est en français
   });
 });

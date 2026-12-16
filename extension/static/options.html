@@ -22,6 +22,7 @@
   </header>
   <main class="page wide">
     <div class="settings-columns">
+      <div class="settings-side">
       <section id="categories" class="panel settings-block" aria-labelledby="categories-title">
         <header class="settings-intro">
           <h2 id="categories-title">Mes catégories <span id="categories-count" class="count-badge" hidden></span></h2>
@@ -29,15 +30,28 @@
         </header>
         <p id="categories-logged-out" hidden><a href="login.html">Connectez-vous</a> pour gérer vos catégories.</p>
         <div id="categories-panel" hidden>
-          <form id="quick-category" class="quick-add">
-            <input id="quick-category-name" required maxlength="50" placeholder="Nouvelle catégorie…" aria-label="Nom de la nouvelle catégorie" autocomplete="off">
-            <button type="submit" class="primary"><span data-icon="plus"></span>Ajouter</button>
-          </form>
+          <button id="new-category" type="button" class="primary new-category-button"><span data-icon="plus"></span>Nouvelle catégorie</button>
           <ul id="settings-categories" class="category-rows"></ul>
-          <p id="categories-empty" class="muted" hidden>Aucune catégorie pour le moment. Donnez un nom à la première : l'icône et la couleur sont choisies pour vous.</p>
+          <p id="categories-empty" class="muted" hidden>Aucune catégorie pour le moment. Créez la première : l'icône et la couleur sont proposées selon son nom.</p>
         </div>
         <p id="categories-status" role="status"></p>
       </section>
+
+      <section id="interests" class="panel settings-block" aria-labelledby="interests-title" hidden>
+        <header class="settings-intro">
+          <h2 id="interests-title">Mes centres d'intérêt</h2>
+          <p class="muted">L'accueil vous propose 3 liens de sites vérifiés sur l'un de ces sujets, tiré au hasard, à la fréquence choisie.</p>
+        </header>
+        <form id="interest-form" class="quick-add">
+          <input id="interest-name" required maxlength="80" placeholder="PostgreSQL, cuisine japonaise…" aria-label="Nom du centre d'intérêt" autocomplete="off">
+          <div class="select"><select id="interest-frequency" aria-label="Fréquence"></select></div>
+          <button type="submit" class="primary"><span data-icon="plus"></span>Ajouter</button>
+        </form>
+        <ul id="interest-list" class="interest-list"></ul>
+        <p id="interest-empty" class="muted" hidden>Aucun centre d'intérêt pour le moment.</p>
+        <p id="interest-status" role="status"></p>
+      </section>
+      </div>
 
       <div class="settings-side">
       <section class="panel settings-block" aria-labelledby="theme-title">
@@ -96,6 +110,15 @@
         </div>
       </section>
 
+      <section id="language" class="panel settings-block" aria-labelledby="language-title" hidden>
+        <header class="settings-intro">
+          <h2 id="language-title">Langue des résumés et des cours</h2>
+          <p class="muted">L'IA écrit dans cette langue, même si la page d'origine est dans une autre.</p>
+        </header>
+        <div id="language-choices" class="language-choices" role="radiogroup" aria-labelledby="language-title"></div>
+        <p id="language-status" role="status"></p>
+      </section>
+
       <section id="server-section" class="panel settings-block" aria-labelledby="server-title" hidden>
         <header class="settings-intro">
           <h2 id="server-title">Serveur</h2>
@@ -142,7 +165,7 @@
         </fieldset>
         <p id="category-dialog-error" class="error" role="alert"></p>
         <div class="pair dialog-actions">
-          <button type="submit" class="primary">Enregistrer</button>
+          <button id="category-dialog-save" type="submit" class="primary">Enregistrer</button>
           <button id="category-dialog-cancel" type="button">Annuler</button>
         </div>
       </form>

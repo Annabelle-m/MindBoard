@@ -9,9 +9,9 @@ import { listCategories } from '../lib/save-card';
 const dialog = $<HTMLDialogElement>('category-dialog');
 const nameInput = $<HTMLInputElement>('category-dialog-name');
 const colorInput = $<HTMLInputElement>('category-dialog-color');
-const quickName = $<HTMLInputElement>('quick-category-name');
+const saveButton = $<HTMLButtonElement>('category-dialog-save');
 let categories: Category[] = [];
-/** Catégorie ouverte dans la fenêtre. */
+/** Catégorie ouverte dans la fenêtre, ou null pour une nouvelle. */
 let edited: Category | null = null;
 
 function say(message = '', kind: 'ok' | 'error' = 'error'): void {
@@ -106,14 +106,18 @@ nameInput.addEventListener('input', () => {
   preview();
 });
 
-function openDialog(category: Category): void {
+/** Même fenêtre pour créer et pour modifier (CA-25). Une nouvelle catégorie part de la première couleur libre et de l'icône automatique. */
+function openDialog(category: Category | null): void {
   edited = category;
-  nameInput.value = category.name;
-  colorInput.value = category.color;
-  showGallery(iconChoice(category.id));
+  nameInput.value = category?.name ?? '';
+  colorInput.value = category?.color ?? nextColor(categories);
+  $('category-dialog-title').textContent = category ? 'Personnaliser la catégorie' : 'Nouvelle catégorie';
+  saveButton.textContent = category ? 'Enregistrer' : 'Créer';
+  showGallery(category ? iconChoice(category.id) : 'auto');
   preview();
   $('category-dialog-error').textContent = '';
   dialog.showModal();
+  nameInput.focus();
 }
 
 async function remove(category: Category): Promise<void> {
@@ -128,36 +132,23 @@ async function remove(category: Category): Promise<void> {
   }
 }
 
-// Ajout en un geste : un nom suffit, l'icône suit le nom et la couleur est la prochaine libre. Le reste se change ensuite.
-$('quick-category').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const submit = $('quick-category').querySelector('button')!;
-  submit.disabled = true;
-  try {
-    const created = await createCategory({ name: quickName.value, color: nextColor(categories) });
-    quickName.value = '';
-    await refresh();
-    say('Catégorie créée.', 'ok');
-    $('settings-categories').querySelector(`[data-id="${created.id}"]`)?.classList.add('new');
-  } catch (e) {
-    say(boardErrorMessage(e));
-  } finally {
-    submit.disabled = false;
-    quickName.focus();
-  }
-});
+$('new-category').addEventListener('click', () => openDialog(null));
 $('category-dialog-cancel').addEventListener('click', () => dialog.close());
 $('category-dialog-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!edited) return;
+  if (saveButton.disabled) return;
+  saveButton.disabled = true; // un double clic ne crée pas deux catégories
   const fields = { name: nameInput.value, color: colorInput.value };
   try {
-    const saved = await updateCategory(edited.id, fields);
+    const saved = edited ? await updateCategory(edited.id, fields) : await createCategory(fields);
     await chooseIcon(saved.id, selectedIcon());
     dialog.close();
     await refresh();
-    say('Catégorie modifiée.', 'ok');
+    say(edited ? 'Catégorie modifiée.' : 'Catégorie créée.', 'ok');
+    if (!edited) $('settings-categories').querySelector(`[data-id="${saved.id}"]`)?.classList.add('new');
   } catch (e) {
     $('category-dialog-error').textContent = boardErrorMessage(e); // la fenêtre reste ouverte pour corriger
+  } finally {
+    saveButton.disabled = false;
   }
 });

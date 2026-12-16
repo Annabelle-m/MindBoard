@@ -1,27 +1,24 @@
-// Accueil (B-12, spec docs/specs/interface.md) : fil d'attente et catégories favorites.
+// Accueil (B-12, spec docs/specs/interface.md) : fil d'attente, recommandations et cours récemment consultés.
 import { articleMenu, articleRow, closeMenusOnOutsideClick, GENERATION_ICONS } from '../lib/article-row';
-import { filterArticles, listArticles, pendingArticles, pickFavorites, type Article } from '../lib/articles';
+import { listArticles, pendingArticles, type Article } from '../lib/articles';
 import type { User } from '../lib/auth';
 import { boardErrorMessage, setCardCategory, type Category } from '../lib/board';
-import { categoryPanel } from '../lib/category-panel';
 import { categoryPicker } from '../lib/category-picker';
-import { askLevel } from '../lib/level';
+import { askOptions } from '../lib/level';
 import { $, el, link, say } from '../lib/dom';
 import { generationLink, type GenerationKind } from '../lib/generate';
 import { generateFromCards, generationKindLabel, generationsErrorMessage } from '../lib/generations';
 import { icon } from '../lib/icons';
 import { listCategories } from '../lib/save-card';
 import { mountShell } from '../lib/shell';
-import { getFavoriteIds, setFavoriteIds } from '../lib/storage';
-import { showRecommendations } from './recommendations';
+import { showRecentCourses } from './courses';
+import { refreshCategoryPickers, showRecommendations } from './recommendations';
 
 const QUEUE_SIZE = 3;
-const dialog = $<HTMLDialogElement>('favorites-dialog');
 
 let user: User | null = null;
 let articles: Article[] = [];
 let categories: Category[] = [];
-let favoriteIds: number[] = [];
 /** Cartes dont la génération est en cours. */
 const generating = new Set<number>();
 /** Catégorie choisie dans le fil, pas encore enregistrée : identifiant de carte → identifiant de catégorie. */
@@ -48,14 +45,12 @@ const menu = (article: Article) => articleMenu(article, {
 function moved(name: string): void {
   say(`Article déplacé vers « ${name} ».`, 'ok');
   renderQueue();
-  renderFavorites();
 }
 
 function removed(article: Article): void {
   articles = articles.filter((a) => a !== article);
   say('Article supprimé.', 'ok');
   renderQueue();
-  renderFavorites();
 }
 
 function generateActions(article: Article): HTMLElement[] {
@@ -88,7 +83,7 @@ function picker(article: Article): HTMLElement {
     },
     onCreated: async (category) => {
       chosen.set(article.id, category.id);
-      await onRenamed();
+      await reloadCategories();
     },
   });
 }
@@ -97,15 +92,15 @@ function picker(article: Article): HTMLElement {
 async function generate(article: Article, kind: GenerationKind): Promise<void> {
   const category = article.category_id ?? chosen.get(article.id);
   if (generating.has(article.id) || category === undefined) return;
-  const level = await askLevel(kind);
-  if (level === null) return; // fenêtre fermée sans choisir
+  const options = await askOptions(kind);
+  if (options === null) return; // fenêtre fermée sans choisir
   generating.add(article.id);
   say();
   renderQueue();
   try {
     if (article.category_id === null) article.category_id = (await setCardCategory(article.id, category)).category_id;
     chosen.delete(article.id);
-    const id = await generateFromCards(kind, [article.id], level);
+    const id = await generateFromCards(kind, [article.id], options);
     article.generations[kind] = id;
     say(`${generationKindLabel(kind)} prêt. `, 'ok', link(generationLink(id), '', 'Ouvrir'));
   } catch (e) {
@@ -113,87 +108,42 @@ async function generate(article: Article, kind: GenerationKind): Promise<void> {
   } finally {
     generating.delete(article.id);
     renderQueue();
-    renderFavorites(); // l'état « En attente » y est aussi affiché
   }
 }
 
-function renderFavorites(): void {
-  $('favorites-empty').hidden = categories.length > 0;
-  $('choose-favorites').hidden = categories.length < 2;
-  $('favorites').replaceChildren(...pickFavorites(categories, favoriteIds).map(favoritePanel));
-}
-
-/** Même encart que dans la bibliothèque, avec tous les articles de la catégorie (CA-6). */
-function favoritePanel(category: Category): HTMLElement {
-  const own = filterArticles(articles, categories, { search: '', category: category.id, status: 'all', sort: 'recent' });
-  return categoryPanel({ category, articles: own }, { heading: 'h3', row, onRenamed });
-}
-
-const row = (article: Article): HTMLLIElement => articleRow(article, categoryOf(article), menu(article));
-
-async function onRenamed(): Promise<void> {
+/** Après la création d'une catégorie depuis le fil ou une proposition. */
+async function reloadCategories(): Promise<void> {
   categories = await listCategories();
   renderQueue();
-  renderFavorites();
+  refreshCategoryPickers();
 }
 
-/** Une liste par rang : l'ordre se choisit au clavier comme à la souris, sans glisser-déposer. */
-function openFavorites(): void {
-  $('favorites-error').hidden = true;
-  $('favorites-fields').replaceChildren(...pickFavorites(categories, favoriteIds).map((favorite, index) => {
-    const select = el('select', '', ...categories.map((c) => new Option(c.name, String(c.id))));
-    select.id = `favorite-${index + 1}`;
-    select.value = String(favorite.id);
-    const label = el('label', '', `Catégorie ${index + 1}`);
-    label.htmlFor = select.id;
-    return el('div', '', label, select);
-  }));
-  dialog.showModal();
-}
-
-/** Une recommandation vient d'être enregistrée : elle entre dans le fil d'attente ou dans sa catégorie. */
+/** Une recommandation vient d'être enregistrée : elle entre dans le fil d'attente. */
 async function reloadArticles(): Promise<void> {
   const current = user;
   const loaded = await listArticles();
   if (user !== current) return;
   articles = loaded;
   renderQueue();
-  renderFavorites();
 }
 
 closeMenusOnOutsideClick();
-$('choose-favorites').addEventListener('click', openFavorites);
-$('favorites-cancel').addEventListener('click', () => dialog.close());
-$('favorites-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (!user) return;
-  const ids = [...$('favorites-fields').querySelectorAll('select')].map((select) => Number(select.value));
-  const duplicate = new Set(ids).size !== ids.length;
-  $('favorites-error').hidden = !duplicate;
-  if (duplicate) return;
-  await setFavoriteIds(user.id, ids);
-  favoriteIds = ids;
-  dialog.close();
-  renderFavorites();
-});
 
 await mountShell(async (current) => {
   user = current;
   $('logged-out').hidden = current !== null;
   $('content').hidden = true;
-  dialog.close();
   say();
   if (!current) return;
   $('loading').hidden = false;
   try {
-    const loaded = await Promise.all([listArticles(), listCategories(), getFavoriteIds(current.id)]);
+    const loaded = await Promise.all([listArticles(), listCategories(), showRecentCourses().catch((e) => say(boardErrorMessage(e)))]);
     if (user !== current) return; // le compte a changé pendant le chargement
-    [articles, categories, favoriteIds] = loaded;
+    [articles, categories] = loaded;
     $('greeting').textContent = `Bonjour ${current.first_name} 👋`;
     renderQueue();
-    renderFavorites();
     $('content').hidden = false;
-    void showRecommendations(reloadArticles); // sans attendre : la recherche peut durer, l'accueil est déjà utilisable
+    void showRecommendations({ categories: () => categories, onSaved: reloadArticles, onCategoryCreated: reloadCategories }); // sans attendre : la recherche peut durer, l'accueil est déjà utilisable
   } catch (e) {
     say(boardErrorMessage(e));
   } finally {
