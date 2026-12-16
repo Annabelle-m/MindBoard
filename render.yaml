@@ -1,0 +1,60 @@
+# Blueprint Render : API MindBoard (dossier api/). La base reste sur Supabase.
+# Marche à suivre et variables à saisir : docs/config/render.md
+# Aucun secret ici : les variables « sync: false » sont saisies dans le tableau de bord Render.
+services:
+  - type: web
+    name: mindboard-api
+    runtime: node
+    plan: free
+    # Au plus près de Supabase (eu-west-3, Paris)
+    region: frankfurt
+    rootDir: api
+    # tsx (devDependencies) lance le serveur : les dépendances de développement sont nécessaires
+    buildCommand: npm ci --include=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Render fournit PORT ; l'API doit écouter sur toutes les interfaces
+      - key: API_HOST
+        value: 0.0.0.0
+      # Supabase, Session pooler (docs/config/supabase.md)
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: POSTGRES_DB
+        value: postgres
+      - key: API_DB_USER
+        sync: false
+      - key: API_DB_PASSWORD
+        sync: false
+      # Fichier secret « supabase-ca.crt » ajouté dans Render (Environment > Secret Files)
+      - key: POSTGRES_SSL_CA
+        value: /etc/secrets/supabase-ca.crt
+      # Les mêmes valeurs que dans le .env local : sinon les clés LLM déjà chiffrées sont illisibles
+      - key: JWT_SECRET
+        sync: false
+      - key: LLM_KEY_ENCRYPTION_KEY
+        sync: false
+      # Fournisseurs LLM gratuits (docs/config/llm.md)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: OPENROUTER_MODEL
+        value: nvidia/nemotron-3.5-super-vl:free
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b

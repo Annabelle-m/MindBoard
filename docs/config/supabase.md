@@ -1,6 +1,6 @@
 # Base commune sur Supabase
 
-Chaque membre lance son API en local. Les deux API se connectent à la même base PostgreSQL hébergée sur Supabase, à la place du conteneur Docker. Les tests automatisés restent sur la base Docker locale.
+Chaque membre lance son API en local, et l'API publique tourne sur Render ([render.md](render.md)). Les deux API se connectent à la même base PostgreSQL hébergée sur Supabase, à la place du conteneur Docker. Les tests automatisés restent sur la base Docker locale.
 
 ## Créer la base (une fois)
 

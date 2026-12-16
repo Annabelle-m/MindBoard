@@ -29,5 +29,5 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   });
 }
 
-// Accessible depuis cette machine seulement
-await app.listen({ host: '127.0.0.1', port: config.port });
+// 127.0.0.1 par défaut (cette machine seulement) ; API_HOST=0.0.0.0 chez l'hébergeur
+await app.listen({ host: config.host, port: config.port });

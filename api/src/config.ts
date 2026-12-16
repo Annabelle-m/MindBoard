@@ -8,6 +8,10 @@ const port = z.coerce.number().int().min(1).max(65535);
 
 const envSchema = z.object({
   API_PORT: port.default(3000),
+  // Hébergeur (Render) : il impose le port par PORT, prioritaire sur API_PORT
+  PORT: port.optional(),
+  // 127.0.0.1 en local ; 0.0.0.0 chez l'hébergeur, pour être joignable depuis son proxy
+  API_HOST: z.string().min(1).default('127.0.0.1'),
   POSTGRES_HOST: z.string().min(1).default('127.0.0.1'),
   POSTGRES_PORT: port.default(5432),
   POSTGRES_DB: z.string().min(1),
@@ -63,7 +67,8 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   }
   const { data } = result;
   return {
-    port: data.API_PORT,
+    host: data.API_HOST,
+    port: data.PORT ?? data.API_PORT,
     jwtSecret: data.JWT_SECRET,
     llmEncryptionKey: data.LLM_KEY_ENCRYPTION_KEY,
     llmProviders: relay.map((name): LlmProvider => ({
