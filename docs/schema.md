@@ -143,6 +143,7 @@ Derniers articles et vidéos d'un abonnement (A-10). Un rafraîchissement ajoute
 | `title` | `text` | 1 à 300 caractères |
 | `kind` | `text` | `article` ou `video` |
 | `published_at` | `timestamptz` | date annoncée par le flux, sinon date de la première lecture |
+| `dismissed` | `boolean` | `false` par défaut ; `true` : supprimé du fil par l'utilisateur, gardé caché pour qu'un rafraîchissement ne le ramène pas |
 | `created_at` | `timestamptz` | `now()` par défaut |
 
 Index `feed_items_user_published_idx (user_id, published_at DESC)` : le fil est lu dans cet ordre.
@@ -214,7 +215,7 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 | `preferences` | `SELECT`, `INSERT`, `DELETE`, `UPDATE` limité à `name`, `frequency` et `refreshed_at` |
 | `recommendations` | `SELECT`, `INSERT`, `UPDATE` limité à `status` (supprimées en cascade) |
 | `subscriptions` | `SELECT`, `INSERT`, `DELETE`, `UPDATE` limité à `title`, `site_url` et `refreshed_at` |
-| `feed_items` | `SELECT`, `INSERT`, `DELETE` (purge au-delà de 30 éléments par abonnement) |
+| `feed_items` | `SELECT`, `INSERT`, `DELETE` (purge au-delà de 30 éléments par abonnement), `UPDATE` limité à `dismissed` |
 
 `veille_api` ne possède aucune table et ne peut rien créer dans `public` : `DROP TABLE`, `ALTER TABLE` et `CREATE TABLE` sont refusés.
 

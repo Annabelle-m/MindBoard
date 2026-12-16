@@ -278,10 +278,14 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 - Corps facultatif. Relit les abonnements lus il y a plus de 30 minutes ; avec `force`, tous.
 - **200** `{ "items": [FeedItem, …], "due": 0, "failed": [3] }` : comme `GET /feed`, plus les identifiants des abonnements dont le flux n'a pas pu être lu.
 
+### `DELETE /feed/:id`
+
+- Supprime un élément du fil : il est caché, et un rafraîchissement ne le ramène pas. **204** · **404** (élément d'un autre utilisateur ou inconnu)
+
 ### `GET /feed`
 
 - Filtre facultatif `?subscription=<id>`.
-- **200** `{ "items": [FeedItem, …], "due": 2 }` : 100 éléments au plus, les plus récents d'abord ; `due` compte les abonnements à relire. **404** si l'abonnement filtré n'existe pas ou n'est pas à l'utilisateur.
+- **200** `{ "items": [FeedItem, …], "due": 2 }` : éléments non supprimés, 100 au plus, les plus récents d'abord ; `due` compte les abonnements à relire. **404** si l'abonnement filtré n'existe pas ou n'est pas à l'utilisateur.
 
 ## Clé LLM de l'utilisateur — [spec](specs/cle-api.md)
 

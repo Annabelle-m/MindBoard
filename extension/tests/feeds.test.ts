@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import { ApiError } from '../src/lib/api';
 import {
-  findFeed, loadFeed, listSubscriptions, refreshFeed, subscribe, subscriptionErrorMessage, unsubscribe,
+  dismissFeedItem, findFeed, loadFeed, listSubscriptions, refreshFeed, subscribe, subscriptionErrorMessage, unsubscribe,
 } from '../src/lib/feeds';
 
 const doc = (html: string, url: string) => new JSDOM(html, { url }).window.document;
@@ -65,6 +65,8 @@ describe('CA-12 à CA-14 : appels à l’API', () => {
     reply(204, null);
     await unsubscribe(3);
     expect(call()).toEqual(['DELETE', '/subscriptions/3', undefined]);
+    await dismissFeedItem(8);
+    expect(call()).toEqual(['DELETE', '/feed/8', undefined]);
     reply(200, { items: [], due: 0 });
     await loadFeed();
     expect(call()).toEqual(['GET', '/feed', undefined]);
