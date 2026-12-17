@@ -48,4 +48,5 @@ Les réponses à choix sont corrigées par l'API, sans IA. Les réponses écrite
 - **CA-16** Les exercices sont proposés sous un cours seulement. Pendant la création et la correction : attente affichée, pas de double envoi.
 - **CA-17** Énoncés, choix et corrections viennent de l'IA : Markdown assaini, jamais de HTML brut.
 - **CA-18** « Exécuter » montre le résultat ou l'erreur du JavaScript et du SQL. Une boucle infinie est arrêtée au bout de 3 secondes. Le code n'a accès ni au réseau, ni à `chrome`, ni au jeton. Autre langage : pas d'exécution, l'IA corrige à la lecture.
+- **CA-21** L'éditeur de code colore le JavaScript et le SQL pendant la frappe : mots-clés, chaînes, nombres, commentaires, valeurs (`true`, `NULL`…) et appels de fonction. Les tables déjà créées (SQL) sont colorées de la même façon. La coloration est faite par l'extension, sans bibliothèque ni `innerHTML`, et ne change ni le texte saisi, ni le curseur, ni le défilement. Autre langage : pas de coloration.
 - **CA-19** Tout est livré avec l'extension : aucun code distant. La politique de sécurité n'ajoute que `wasm-unsafe-eval` ; `unsafe-eval` reste interdit.

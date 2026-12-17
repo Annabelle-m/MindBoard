@@ -3,6 +3,7 @@
 import { $, el } from '../lib/dom';
 import { createExercises, listExercises, submitAnswer, VERDICTS, type Answer, type Attempt, type Exercise } from '../lib/exercises';
 import { generateErrorMessage } from '../lib/generate';
+import { highlight, tokenize } from '../lib/highlight';
 import { icon } from '../lib/icons';
 import { renderMarkdown } from '../lib/markdown';
 import { isRunnable, runCode } from '../lib/sandbox';
@@ -162,7 +163,26 @@ function codeField({ position, language, starter, setup, attempt }: Exercise): F
     if (event.key !== 'Tab' || event.shiftKey) return; // Maj + Tab sort de l'éditeur
     event.preventDefault();
     area.setRangeText('  ', area.selectionStart, area.selectionEnd, 'end');
+    paint();
   });
+
+  // Coloration (CA-21) : le texte coloré est dessiné sous la zone de saisie, dont le texte devient transparent.
+  // Le curseur, la sélection, le correcteur et l'accessibilité restent ceux de la vraie zone de saisie.
+  const colors = el('code', '');
+  const backdrop = el('pre', 'code-highlight', colors);
+  backdrop.setAttribute('aria-hidden', 'true');
+  const colored = tokenize(language, '') !== null;
+  const paint = () => {
+    if (!colored) return;
+    colors.replaceChildren(...highlight(language, area.value), '\n'); // la dernière ligne vide garde sa hauteur
+    backdrop.scrollTop = area.scrollTop;
+    backdrop.scrollLeft = area.scrollLeft;
+  };
+  area.addEventListener('input', paint);
+  area.addEventListener('scroll', () => { backdrop.scrollTop = area.scrollTop; backdrop.scrollLeft = area.scrollLeft; });
+  paint();
+  const input = colored ? el('div', 'code-input', backdrop, area) : area;
+  if (colored) area.classList.add('highlighted');
 
   const output = el('pre', 'run-output');
   output.hidden = true;
@@ -188,8 +208,8 @@ function codeField({ position, language, starter, setup, attempt }: Exercise): F
   } else {
     bar.append(el('span', 'muted', 'L\'IA corrige ce langage à la lecture'));
   }
-  const field = el('div', 'editor', bar, area, output);
-  if (setup) field.prepend(el('details', 'setup', el('summary', '', 'Tables déjà créées'), el('pre', '', setup)));
+  const field = el('div', 'editor', bar, input, output);
+  if (setup) field.prepend(el('details', 'setup', el('summary', '', 'Tables déjà créées'), el('pre', '', el('code', '', ...highlight(language, setup)))));
   return {
     field,
     read: () => {
