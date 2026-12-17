@@ -146,6 +146,7 @@ function renderCards(): void {
   empty.hidden = cards.length > 0;
   $('filter-empty').hidden = cards.length === 0 || visible.length > 0;
   $('tidy').hidden = cards.length < 2;
+  $('select-tip').hidden = cards.length === 0;
   $('tidy').classList.toggle('primary', overlaps(cards)); // des cartes se cachent : le bouton attire l'œil
 }
 
@@ -553,12 +554,14 @@ async function render(token: string | null): Promise<void> {
   if (token !== null) await load();
 }
 
-// --- Texte d'explication (CA-12) : ouvert à la première visite seulement ---
+// --- Texte d'explication (CA-12) : ouvert à la première visite, puis à la demande ---
 const GUIDE_KEY = 'whiteboard-guide-seen';
 function showGuide(visible: boolean): void {
   $('guide').hidden = !visible;
+  $('guide-toggle').setAttribute('aria-expanded', String(visible));
   if (!visible) localStorage.setItem(GUIDE_KEY, '1');
 }
+$('guide-toggle').addEventListener('click', () => showGuide(Boolean($('guide').hidden)));
 $('guide-close').addEventListener('click', () => showGuide(false));
 showGuide(localStorage.getItem(GUIDE_KEY) === null);
 

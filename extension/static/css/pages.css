@@ -458,7 +458,8 @@ textarea.code, .run-output, .setup pre { font-family: ui-monospace, SFMono-Regul
 #category-form button { width: 38px; min-height: 38px; padding: 0; flex: none; }
 /* Outils posés sur le tableau. */
 .canvas-tools { display: flex; align-items: center; gap: 0.9rem; min-height: var(--control-h); margin: 1rem 1rem 0; }
-.canvas-tools #playlist { margin-left: auto; }
+.canvas-hint { margin: 0; padding: 0.4rem 0.8rem; border-radius: var(--radius-control); background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--muted); font-size: 0.9rem; }
+.canvas-tip { margin-left: auto; white-space: nowrap; border-color: transparent; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--accent-text); }
 .canvas-tools #tidy { box-shadow: var(--shadow); white-space: nowrap; }
 .guide { margin: 0.8rem 1rem 0; padding: 1.2rem 1.4rem; background: var(--surface); border: 1px solid var(--accent-border); border-radius: var(--radius-card); box-shadow: var(--shadow); }
 .guide h2 { font-size: 1.2rem; }
