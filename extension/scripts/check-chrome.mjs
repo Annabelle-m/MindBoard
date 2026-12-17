@@ -703,21 +703,27 @@ try {
   check('whiteboard CA-19 « Mes playlists » sous les catégories : le lecteur rouvre la liste dans son ordre', playlistBack && order === [c3, c2, c1].map((c) => c.title).join('|'));
   await multi.click('.modal-close');
 
-  const multiOpened = context.waitForEvent('page', { predicate: (p) => p.url().includes('/generation.html?id='), timeout: 120_000 });
-  await multi.click('#selection-course');
-  await multi.click('.level-choice[value=beginner]');
-  const multiWaiting = (await multi.isVisible('#selection-generating')) && (await multi.isDisabled('#selection-summary'))
-    && (await multi.isDisabled('#selection-course'));
-  const multiPage = await multiOpened;
-  const multiId = Number(new URL(multiPage.url()).searchParams.get('id'));
-  const multiGen = (await apiCall(popup, 'GET', `/generations/${multiId}`)).body.generation;
+  const readOrder = async () => {
+    await multi.waitForFunction(() => document.querySelectorAll('.playlist-title').length === 3, null, { timeout: 5000 });
+    const titles = await multi.$$eval('.playlist-title', (all) => all.map((e) => e.textContent).join('|'));
+    await multi.click('.modal-close');
+    return titles === [c3, c2, c1].map((c) => c.title).join('|');
+  };
+  await multi.click('#selection-play');
+  const fromBar = await readOrder();
+  await multi.click('#playlist');
+  check('whiteboard CA-15 « Lire » et « Playlist » lisent la sélection dans l\'ordre des numéros', fromBar && await readOrder());
+  await multi.click('#selection-clear');
+  await multi.click('#playlist');
+  await multi.click('.playlist-choice');
+  check('whiteboard CA-15 sans sélection, « Playlist » ouvre les playlists enregistrées', await readOrder());
+
+  // La génération à plusieurs cartes passe par l'API : l'interface ne la propose plus, la page de lecture la montre toujours.
+  const multiGen = (await apiCall(popup, 'POST', '/generations', { kind: 'course', card_ids: [c3.id, c2.id, c1.id] })).body.generation;
+  const multiPage = await open(id, 'generation', `?id=${multiGen.id}`);
   await multiPage.waitForSelector('#generation:not([hidden])', { timeout: 10_000 });
-  check('B-10 CA-15 pendant la génération : indicateur et boutons désactivés', multiWaiting);
-  check('B-10 CA-17 cours de 3 cartes : sources dans l\'ordre de sélection, dans l\'API et dans la vue',
-    multiGen.kind === 'course' && JSON.stringify(multiGen.sources.map((x) => [x.position, x.card_id])) === JSON.stringify([[0, c3.id], [1, c2.id], [2, c1.id]])
-    && (await multiPage.$$eval('#sources li a:first-child', (as) => as.map((a) => a.textContent))).join('|') === [c3, c2, c1].map((c) => c.title).join('|'));
-  check('B-10 après la génération : sélection vidée, message de réussite',
-    await statusIs(multi, 'Cours prêt : ouvert dans un nouvel onglet.', 5000).then(async (ok) => ok && (await multi.isHidden('#selection-bar')) && (await badges()).length === 0));
+  check('B-10 CA-17 cours de 3 cartes : sources dans l\'ordre demandé, dans la vue',
+    (await multiPage.$$eval('#sources li a:first-child', (as) => as.map((a) => a.textContent))).join('|') === [c3, c2, c1].map((c) => c.title).join('|'));
 
   // Sélection depuis le détail de la carte, puis 503 : la sélection est gardée pour réessayer.
   await multi.click(`.card[data-id="${cDown.id}"]`);
@@ -725,11 +731,11 @@ try {
   await multi.click(`.card[data-id="${c2.id}"]`, { modifiers: ['Shift'] });
   const pickedFromDetail = JSON.stringify(await badges()) === JSON.stringify([[cDown.id, '1'], [c2.id, '2']])
     && (await multi.textContent('#detail-pick')) === 'Retirer de la sélection';
-  await multi.click('#selection-summary');
+  await multi.click('#detail-summary');
   await multi.click('.level-choice[value=beginner]');
   check('B-10 « Ajouter à la sélection » depuis le détail ; 503 : message dédié, sélection gardée, boutons réactivés',
     pickedFromDetail && await statusIs(multi, "Les services d'IA sont indisponibles, réessayez plus tard", 120_000).then(async (ok) => ok
-      && (await badges()).length === 2 && !(await multi.isDisabled('#selection-summary')) && (await multi.isHidden('#selection-generating'))));
+      && (await badges()).length === 2 && !(await multi.isDisabled('#detail-summary')) && (await multi.isHidden('#selection-generating'))));
 
   // B-11 : clé LLM depuis la page d'options (déjà ouverte avant la connexion : elle suit onTokenChange).
   const llmStatusIs = (text, timeout = 5000) => options.waitForFunction((t) => document.getElementById('llm-status').textContent === t, text, { timeout }).then(() => true, () => false);

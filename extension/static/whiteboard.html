@@ -45,19 +45,16 @@
     <div class="canvas">
       <div class="canvas-tools">
         <p id="status" role="status"></p>
-        <button id="guide-toggle" type="button" class="canvas-tip" aria-expanded="false" aria-controls="guide">Comment ça marche ?</button>
-        <button id="selection-summary" type="button" hidden><span data-icon="doc"></span>Résumer</button>
-        <button id="selection-course" type="button" hidden><span data-icon="bolt"></span>Cours</button>
         <button id="playlist" type="button"><span data-icon="play"></span>Playlist</button>
         <button id="tidy" type="button"><span data-icon="sparkles"></span>Ranger les cartes</button>
       </div>
       <section id="guide" class="guide" aria-labelledby="guide-title" hidden>
         <h2 id="guide-title">À quoi sert le whiteboard ?</h2>
-        <p>C'est votre tableau de veille : disposez vos articles comme des post-it, puis créez un résumé ou un cours à partir de plusieurs d'entre eux.</p>
+        <p>C'est votre tableau de veille : disposez vos articles comme des post-it, puis lisez-les en playlist, en version originale, en résumé ou en cours.</p>
         <ol>
           <li><span class="guide-icon" data-icon="board"></span><div><strong>Organisez</strong><p>Glissez les cartes où vous voulez, ou cliquez sur « Ranger les cartes » pour les classer par catégorie.</p></div></li>
           <li><span class="guide-icon" data-icon="check"></span><div><strong>Choisissez</strong><p><kbd>Maj</kbd> + clic sur plusieurs cartes, dans l'ordre où vous voulez les lire.</p></div></li>
-          <li><span class="guide-icon" data-icon="sparkles"></span><div><strong>Apprenez</strong><p>Cliquez sur « Résumer » ou « Cours » : l'IA réunit tous ces articles en un seul texte.</p></div></li>
+          <li><span class="guide-icon" data-icon="sparkles"></span><div><strong>Apprenez</strong><p>Lisez votre sélection en playlist, ou ouvrez une carte et demandez son « Résumé » ou son « Cours » à l'IA.</p></div></li>
         </ol>
         <button id="guide-close" type="button" class="primary">J'ai compris</button>
       </section>
@@ -76,6 +73,7 @@
           <input id="selection-playlist-name" maxlength="80" autocomplete="off" required placeholder="Nom de la playlist" aria-label="Nom de la playlist">
           <button id="selection-playlist" type="submit"><span data-icon="play"></span>Enregistrer la playlist</button>
         </form>
+        <button id="selection-play" type="button"><span data-icon="play"></span>Lire</button>
         <button id="selection-clear" type="button" aria-label="Vider la sélection" title="Vider la sélection"><span data-icon="close"></span></button>
         <span id="selection-generating" class="generating" hidden><span class="spinner"></span>Génération en cours, cela peut prendre une minute…</span>
       </div>

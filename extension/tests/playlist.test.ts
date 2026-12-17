@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// Playlist du whiteboard (spec docs/specs/whiteboard.md CA-15 à CA-19).
+// Playlist du whiteboard (spec docs/specs/whiteboard.md CA-15 à CA-20).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome } from './fake-chrome';
 import type { Card } from '../src/lib/board';
-import { boardOrder, openPlaylist } from '../src/lib/playlist';
+import { boardOrder, choosePlaylist, openPlaylist } from '../src/lib/playlist';
 
 const card = (id: number, extra: Partial<Card> = {}) =>
   ({ id, pos_x: 0, pos_y: 0, url: `https://exemple.fr/${id}`, title: `Titre ${id}`, kind: 'article', ...extra }) as Card;
@@ -27,6 +27,7 @@ beforeEach(() => {
   posted = [];
   generations = [];
   document.body.innerHTML = '';
+  localStorage.clear();
   Object.assign(chrome, {
     permissions: { request: vi.fn(async () => granted), contains: vi.fn(async () => false) },
     tabs: { getCurrent: async () => ({ id: 9 }) },
@@ -94,9 +95,12 @@ describe('playlist', () => {
     openPlaylist([card(1)]);
     press('Résumé');
     await settle();
-    press('Générer le résumé');
+    // Comme sur l'accueil : la pastille « Résumé », puis la fenêtre du niveau
+    stage().querySelector<HTMLButtonElement>('button.soft.summary')!.click();
+    expect(posted).toEqual([]);
+    document.querySelector<HTMLButtonElement>('.level-dialog [value=expert]')!.click();
     await settle();
-    expect(posted).toEqual([{ kind: 'summary', card_ids: [1] }]);
+    expect(posted).toEqual([{ kind: 'summary', level: 'expert', length: 'short', card_ids: [1] }]);
     expect(stage().querySelector('.markdown strong')!.textContent).toBe('gras');
     expect(stage().querySelector('[onerror]')).toBeNull();
     generations = [{ id: 5, kind: 'summary' }];
@@ -104,6 +108,68 @@ describe('playlist', () => {
     press('Résumé');
     await settle();
     expect([posted.length, stage().querySelector('.markdown strong')?.textContent]).toEqual([1, 'gras']);
+  });
+
+  it('CA-17 : pendant la génération, changer de carte et revenir montre l’attente, sans second envoi', async () => {
+    let answer = () => {};
+    const reply = fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') await new Promise<void>((resolve) => { answer = resolve; });
+      return reply(url, init);
+    }));
+    openPlaylist([card(1), card(2)]);
+    press('Cours');
+    await settle();
+    stage().querySelector<HTMLButtonElement>('button.soft.course')!.click();
+    document.querySelector<HTMLButtonElement>('.level-dialog [value=beginner]')!.click();
+    await settle();
+    press('Suivant');
+    await settle();
+    expect(stage().querySelector('.spinner')).toBeNull();
+    press('Précédent');
+    await settle();
+    expect(stage().textContent).toContain('Traitement en cours…');
+    expect(stage().querySelector<HTMLButtonElement>('button.soft')!.disabled).toBe(true);
+    answer();
+    await settle();
+    expect([posted.length, stage().querySelector('.markdown strong')?.textContent]).toEqual([1, 'gras']);
+  });
+
+  it('CA-15 : flèche grisée au premier et au dernier élément', () => {
+    openPlaylist([card(1), card(2), card(3)]);
+    const off = () => [...document.querySelectorAll<HTMLButtonElement>('.playlist-arrow')].map((b) => b.disabled);
+    expect(off()).toEqual([true, false]);
+    press('Suivant');
+    expect(off()).toEqual([false, false]);
+    press('Suivant');
+    expect(off()).toEqual([false, true]);
+  });
+
+  it('CA-20 : fin de vidéo → suite si la lecture automatique est cochée ; messages étrangers ignorés', async () => {
+    const says = (info: unknown, origin = 'https://www.youtube.com') => {
+      const source = stage().querySelector('iframe')!.contentWindow;
+      window.dispatchEvent(new MessageEvent('message', { source, origin, data: JSON.stringify({ event: 'infoDelivery', info }) }));
+    };
+    const auto = () => document.querySelector<HTMLInputElement>('.playlist-auto input')!;
+    const playing = () => document.querySelector('[aria-current="true"] .playlist-title')!.textContent;
+    openPlaylist([video(1), video(2), card(3)], { all: true });
+    await settle();
+    says({ playerState: 1 });
+    says({ playerState: 0 }, 'https://exemple.fr');
+    expect(playing()).toBe('Titre 1');
+    says({ playerState: 0 });
+    await settle();
+    expect(playing()).toBe('Titre 2');
+    auto().click();
+    says({ playerState: 0 });
+    expect(playing()).toBe('Titre 2');
+    press('Fermer');
+    // Le choix est retenu ; sans vidéo, la case n'a pas lieu d'être
+    openPlaylist([video(1)]);
+    expect(auto().checked).toBe(false);
+    press('Fermer');
+    openPlaylist([card(1)]);
+    expect(document.querySelector<HTMLElement>('.playlist-auto')!.hidden).toBe(true);
   });
 
   it('CA-18 : accès au lecteur demandé une fois, origine jointe pour cet onglet, retirée à la fermeture', async () => {
@@ -145,5 +211,19 @@ describe('playlist', () => {
     press('Supprimer cette playlist');
     await settle();
     expect(saved.hidden).toBe(true);
+  });
+
+  it('CA-15 : « Mes playlists » propose les listes enregistrées, les ouvre et les supprime', async () => {
+    await chrome.storage.local.set({ playlists: [{ name: 'Veille', cardIds: [2, 1] }, { name: 'Autre compte', cardIds: [99] }] });
+    await choosePlaylist([card(1), card(2)]);
+    expect([...document.querySelectorAll('.playlist-choice .playlist-title')].map((e) => e.textContent)).toEqual(['Veille']);
+    press('Lire la playlist « Veille »');
+    await settle();
+    expect(titles()).toEqual(['Titre 2', 'Titre 1']);
+    press('Fermer');
+    await choosePlaylist([card(1), card(2)]);
+    press('Supprimer la playlist « Veille »');
+    await settle();
+    expect(document.querySelectorAll('.playlist-choice')).toHaveLength(0);
   });
 });
