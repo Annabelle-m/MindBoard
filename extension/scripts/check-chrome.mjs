@@ -609,6 +609,19 @@ try {
   const sqlRuns = await runs(3, 'SELECT * FROM clients ORDER BY id', '2  | Tom\n(2 lignes)');
   const sqlFails = (await runs(3, 'SELECT * FROM rien', 'no such table: rien')) && (await exercise(3).locator('.run-output.failed').count()) === 1;
   await runs(3, 'SELECT * FROM clients', 'Ana');
+  // Coloration (CA-21) : texte identique à la saisie, mots colorés, et le <pre> coloré exactement sous la zone de saisie
+  const colors = await exercise(3).evaluate((li) => {
+    const area = li.querySelector('textarea.code');
+    const back = li.querySelector('.code-highlight');
+    const [a, b] = [area, back].map((e) => e.getBoundingClientRect());
+    const props = ['font-family', 'font-size', 'line-height', 'letter-spacing', 'tab-size', 'white-space', 'padding-top', 'padding-left', 'border-top-width', 'border-left-width'];
+    const [sa, sb] = [area, back].map((e) => getComputedStyle(e));
+    return { same: back.textContent === `${area.value}\n`, words: [...back.querySelectorAll('[class^=tok-]')].map((e) => `${e.className}:${e.textContent}`).join(),
+      box: ['left', 'top', 'width', 'height'].every((k) => Math.abs(a[k] - b[k]) < 0.5), style: props.filter((p) => sa.getPropertyValue(p) !== sb.getPropertyValue(p)).join(),
+      hidden: sa.color === 'rgba(0, 0, 0, 0)', setup: li.querySelectorAll('.setup .tok-keyword').length > 0 };
+  });
+  check(`A-13 CA-21 SQL coloré pendant la frappe, calé sous la saisie (${colors.words}${colors.style && ` ; diffère : ${colors.style}`})`,
+    colors.same && colors.words === 'tok-keyword:SELECT,tok-keyword:FROM' && colors.box && !colors.style && colors.hidden && colors.setup);
   await shot(courseView, 'exercices', { width: 1100, height: 1500 });
   await exercise(3).locator('.exercise-actions button').click();
   const sqlCorrected = (await verdictOf(3, 'Correct')) && (await exercise(3).locator('.correction').textContent()).includes('Résultat reçu : 5 lignes');
