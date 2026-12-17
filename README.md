@@ -111,6 +111,46 @@ Si l'extension n'arrive pas à joindre le serveur (message d'erreur à la connex
 
 > Le serveur hébergé gratuitement se met en veille quand personne ne l'utilise. La première requête après une pause peut prendre jusqu'à une minute : si la connexion échoue, patiente un peu et réessaie.
 
+## Lancer le projet en local (API et base de données)
+
+Les étapes précédentes utilisent le serveur hébergé. Pour faire tourner ta propre API et ta propre base PostgreSQL, il faut en plus [Docker](https://www.docker.com/) avec Docker Compose.
+
+### Configurer
+
+```bash
+cp .env.example .env
+```
+
+Dans `.env`, remplace chaque `change-me` (mots de passe PostgreSQL, `JWT_SECRET` de 32 caractères au moins, `LLM_KEY_ENCRYPTION_KEY` créée avec `openssl rand -base64 32`). Pour les résumés et les cours, renseigne au moins une clé gratuite parmi `GEMINI_API_KEY`, `OPENROUTER_API_KEY` et `GROQ_API_KEY` ([où les obtenir](docs/config/llm.md)), puis vérifie-les avec `node scripts/test-llm-keys.mjs`. `.env` est ignoré par Git : aucun secret n'est versionné, seul `.env.example` l'est.
+
+### Lancer la base et l'API
+
+```bash
+docker compose up -d          # PostgreSQL 17, initialisé par db/init/ au premier lancement
+cd api
+npm install
+npm start                     # API sur http://127.0.0.1:3000
+```
+
+Les données sont dans un volume Docker : elles survivent à `docker compose down` puis `docker compose up -d`. Seul `docker compose down -v` les efface. L'API se connecte avec le rôle `veille_api`, aux droits limités ; le rôle propriétaire ne sert qu'aux scripts d'initialisation.
+
+Dans l'extension, ouvre **Paramètres**, mets `http://localhost:3000` dans **URL de l'API**, puis clique sur **Enregistrer** et **Tester la connexion**.
+
+Facultatif : `cd api && npm run create-admins` crée les comptes admin définis dans `.env`, et `node scripts/demo-users.mjs` (API lancée) ajoute des comptes de démonstration.
+
+### Lancer les tests
+
+Chaque commande se lance depuis la racine du dépôt, base Docker démarrée :
+
+```bash
+cd api && npm test                 # tests de l'API, sur la base de test mindboard_test, avec un faux LLM
+cd extension && npm test           # tests de l'extension
+cd extension && npm run check:chrome   # contrôles dans Chromium, avec une fausse API
+bash scripts/recette/recette-bdd.sh    # recette SQL : contraintes, droits de veille_api, transaction annulée
+```
+
+La base de test est créée par Docker au premier lancement ; aucune clé LLM n'est nécessaire pour les tests.
+
 ## Désinstaller
 
 - **Chrome** : dans `chrome://extensions`, clique sur **Supprimer** sur la carte MindBoard.
