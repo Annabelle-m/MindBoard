@@ -631,7 +631,7 @@ button.icon .icon { width: 18px; height: 18px; }
 #courses-empty { margin: 0; }
 /* En-têtes de même hauteur, pour que les deux barres s'alignent même quand le texte de droite passe à la ligne. */
 .home-columns > .panel > .section-header { min-height: 5.6rem; }
-.home-columns .section-header p { font-size: 0.87rem; line-height: 1.35; }
+.home .section-header p { font-size: 0.87rem; line-height: 1.35; }
 .section-header p .more { display: inline-flex; align-items: center; gap: 0.25rem; margin: 0; font-size: inherit; line-height: inherit; vertical-align: bottom; white-space: nowrap; }
 .section-header p .more [data-icon] { display: inline-flex; }
 #reco-list.reco-list { grid-template-columns: minmax(0, 1fr); }
@@ -740,9 +740,11 @@ dialog.modal.playlist[open] { display: flex; flex-direction: column; }
 
 /* --- Accueil compact : fil, recommandations et cours tiennent dans la fenêtre (CA-23) --- */
 .page.home { padding-block: 0.75rem 0.75rem; gap: 0.75rem; }
-.home .hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; margin: 0; }
-.home .hero h1 { margin: 0; font-size: 1.45rem; }
-.home .hero p { margin: 0; }
+/* « Bonjour » respire, le message en dessous. */
+.home .hero { margin: 0; padding-block: 0.6rem 0.5rem; }
+.home .hero h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; }
+.home .hero p { margin: 0.3rem 0 0; }
+.greeting-name { color: var(--accent); }
 .home .home-columns { gap: 0.75rem; margin-bottom: 0; }
 .home .panel { margin: 0; padding: 0.7rem 0.9rem; }
 .home .panel[aria-labelledby] > .section-header { margin-bottom: 0.4rem; padding-bottom: 0.5rem; }
@@ -762,7 +764,7 @@ dialog.modal.playlist[open] { display: flex; flex-direction: column; }
 #reco-list .reco-body { padding: 0.45rem 0.7rem 0; }
 #reco-list .reco-title { min-height: 0; margin: 0; font-size: 0.95rem; }
 #reco-list .reco-subject, #reco-list .reco-site { font-size: 0.8rem; }
-#reco-list .reco-body .reco-reason { -webkit-line-clamp: 2; min-height: 2.6em; margin-top: 0.2rem; font-size: 0.8rem; line-height: 1.3; }
+#reco-list .reco-body .reco-reason { -webkit-line-clamp: 3; min-height: 2.6em; margin-top: 0.2rem; font-size: 0.8rem; line-height: 1.3; }
 #reco-list .reco-actions { padding: 0.45rem 0.6rem 0.5rem; }
 #reco-list .reco-actions .category-picker { margin-bottom: 0.1rem; }
 #reco-list .reco-actions .menu.category-picker > summary, #reco-list .reco-actions .soft, #reco-list .reco-actions .icon-button { height: 32px; min-height: 32px; }
@@ -790,7 +792,7 @@ dialog.modal.playlist[open] { display: flex; flex-direction: column; }
   #reco { display: flex; flex-direction: column; }
   #reco-list:not(:empty) { display: flex; flex: 1; flex-direction: column; }
   #reco-list .reco:not([hidden]) { display: flex; flex: 1; flex-direction: column; }
-  #reco-list .reco-cover { flex: 1 0 140px; max-height: max(140px, 19vh); } /* grande, sans écraser la proposition */
+  #reco-list .reco-cover { flex: 1 0 140px; } /* prend la place libre : pas de vide entre le texte et la catégorie */
   #reco-list .reco-actions { margin-top: auto; }
   #reco-list .reco-cover .thumbnail { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; font-size: 3rem; }
   #reco-list .reco-cover .thumbnail img { object-fit: contain; }

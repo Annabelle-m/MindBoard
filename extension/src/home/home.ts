@@ -170,7 +170,7 @@ await mountShell(async (current) => {
     const loaded = await Promise.all([listArticles(), listCategories(), showRecentCourses().catch((e) => say(boardErrorMessage(e)))]);
     if (user !== current) return; // le compte a changé pendant le chargement
     [articles, categories] = loaded;
-    $('greeting').textContent = `Bonjour ${current.first_name}`;
+    $('greeting').replaceChildren('Bonjour ', el('span', 'greeting-name', current.first_name));
     renderQueue();
     $('content').hidden = false;
     void showRecommendations({ categories: () => categories, onSaved: reloadArticles, onCategoryCreated: reloadCategories }); // sans attendre : la recherche peut durer, l'accueil est déjà utilisable
