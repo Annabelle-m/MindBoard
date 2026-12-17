@@ -5,7 +5,7 @@ import { isViolation } from './db.ts';
 import { ApiError } from './errors.ts';
 import { readLanguage, type Language } from './languages.ts';
 import { loadUserProvider } from './llm-keys.ts';
-import { LENGTHS, LEVELS, generate, type Length, type Level, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
+import { LENGTHS, LEVELS, generate, warnUserKeyExhausted, type Length, type Level, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
 import { id, idParams, parse, pathId } from './validation.ts';
 
 /** Génération telle que l'API la renvoie dans une liste. */
@@ -67,7 +67,8 @@ export function generationRoutes(app: FastifyInstance, { pool, encryptionKey, ll
 
     // L'appel au LLM peut durer plusieurs dizaines de secondes : il se fait avant la transaction,
     // pour ne garder ni verrou ni connexion à la base pendant l'attente.
-    const generated = await generate({ kind, level, length, language, sources, providers: [...userProvider, ...llmProviders], log: request.log });
+    const generated = await generate({ kind, level, length, language, sources, providers: [...userProvider, ...llmProviders], log: request.log,
+      onUserKeyExhausted: warnUserKeyExhausted(reply) });
 
     generated.title = titleWithOptions(generated.title, level, length);
 

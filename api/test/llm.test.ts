@@ -125,6 +125,40 @@ describe('relais entre fournisseurs', () => {
     expect(called()).toEqual(['groq', 'openrouter', 'gemini']);
   });
 
+  it('cle-api CA-19 : tous les fournisseurs gratuits à sec (429, 402) → 503 LLM_QUOTA_EXCEEDED', async () => {
+    llm.replies.groq = { status: 429 };
+    llm.replies.openrouter = { status: 402 };
+    llm.replies.gemini = { status: 429 };
+    await expect(run()).rejects.toMatchObject({
+      status: 503, code: 'LLM_QUOTA_EXCEEDED', message: expect.stringMatching(/crédits du service d’IA gratuit sont épuisés/),
+      details: { user_key_exhausted: false, free_service_exhausted: true },
+    });
+  });
+
+  it('cle-api CA-19 : un seul fournisseur gratuit à sec ne suffit pas → 503 LLM_UNAVAILABLE, sans détail', async () => {
+    llm.replies.groq = { status: 429 };
+    llm.replies.openrouter = { status: 429 };
+    llm.replies.gemini = { status: 500 };
+    await expect(run()).rejects.toMatchObject({ status: 503, code: 'LLM_UNAVAILABLE', details: undefined });
+  });
+
+  it('cle-api CA-18 : la clé de l’utilisateur à sec puis un relais qui répond → onUserKeyExhausted est appelé', async () => {
+    let warned = 0;
+    llm.replies.user = { status: 429 };
+    llm.replies.groq = good;
+    const result = await run({ providers: [llm.provider('user'), ...providers], onUserKeyExhausted: () => { warned += 1; } });
+    expect([result.provider, warned]).toEqual(['groq', 1]);
+  });
+
+  it('cle-api CA-18 : un fournisseur gratuit à sec ne déclenche pas l’avertissement de la clé', async () => {
+    let warned = 0;
+    llm.replies.user = good;
+    llm.replies.groq = { status: 429 };
+    llm.replies.openrouter = good;
+    await run({ onUserKeyExhausted: () => { warned += 1; } });
+    expect(warned).toBe(0);
+  });
+
   it('CA-21 : le champ non conforme est nommé, sans sa valeur', async () => {
     llm.replies.groq = { text: JSON.stringify({ title: 'REPONSE-DU-LLM', sections: [{ title: '', content: 'REPONSE-DU-LLM' }] }) };
     llm.replies.openrouter = good;

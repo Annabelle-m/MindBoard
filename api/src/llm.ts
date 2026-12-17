@@ -45,6 +45,8 @@ interface GenerateOptions {
   providers: LlmProvider[];
   log: GenerateLog;
   timeoutMs?: number;
+  /** Appelé si la clé de l'utilisateur n'avait plus de crédits et qu'un fournisseur gratuit a pris le relais (cle-api CA-18). */
+  onUserKeyExhausted?: () => void;
 }
 
 /** Format demandé au LLM (D-06). Les limites sont celles des tables generations et sections. */
@@ -70,7 +72,7 @@ export type Generated = z.infer<typeof llmAnswer> & Pick<LlmProvider, 'model'> &
 export async function generate(options: GenerateOptions): Promise<Generated> {
   const { kind, level, length, language = 'fr', sources, providers, log, timeoutMs = length === 'detailed' ? TIMEOUT_MS.course : TIMEOUT_MS[kind] } = options;
   const { answer, provider } = await askLlm({
-    providers, log, timeoutMs,
+    providers, log, timeoutMs, onUserKeyExhausted: options.onUserKeyExhausted,
     messages: (budget) => buildMessages({ kind, level, length, language }, sources, budget),
     format: { name: 'generation', schema: llmAnswer, jsonSchema: ANSWER_SCHEMA },
     check: ({ sections }) => { if (kind === 'course' && level) checkPhases(sections, language); },
@@ -85,7 +87,7 @@ interface AnswerFormat<T> {
   jsonSchema: object;
 }
 
-interface AskOptions<T> extends Pick<GenerateOptions, 'providers' | 'log'> {
+interface AskOptions<T> extends Pick<GenerateOptions, 'providers' | 'log' | 'onUserKeyExhausted'> {
   /** Messages, selon le budget de contenu du fournisseur appelé. */
   messages: (contentBudget: number) => Message[];
   format: AnswerFormat<T>;
@@ -95,17 +97,47 @@ interface AskOptions<T> extends Pick<GenerateOptions, 'providers' | 'log'> {
 }
 
 /** Relais entre fournisseurs, commun aux générations et aux recommandations. */
-export async function askLlm<T>({ providers, log, messages, format, timeoutMs, check }: AskOptions<T>): Promise<{ answer: T; provider: LlmProvider }> {
+export async function askLlm<T>({ providers, log, messages, format, timeoutMs, check, onUserKeyExhausted }: AskOptions<T>): Promise<{ answer: T; provider: LlmProvider }> {
+  let userKeyExhausted = false;
+  const freeQuotas: boolean[] = []; // pour chaque fournisseur gratuit essayé : vrai si son quota est épuisé
   for (const provider of providers) {
     try {
       const answer = await askProvider(provider, messages(provider.contentBudget), format, timeoutMs);
       check?.(answer);
+      if (userKeyExhausted) onUserKeyExhausted?.();
       return { answer, provider };
     } catch (error) {
+      const quota = error instanceof ProviderError && error.quota;
+      if (provider.name === 'user') userKeyExhausted = quota;
+      else freeQuotas.push(quota);
       log.warn({ provider: provider.name, model: provider.model, reason: failureReason(error) }, 'échec du fournisseur LLM');
     }
   }
-  throw new ApiError(503, 'LLM_UNAVAILABLE', 'Aucun service d’IA n’est disponible pour le moment. Réessayez plus tard.');
+  throw llmFailure(userKeyExhausted, freeQuotas.length > 0 && freeQuotas.every(Boolean));
+}
+
+/** En-tête joint à une réponse réussie quand la clé de l'utilisateur n'avait plus de crédits (cle-api CA-18). */
+export const LLM_WARNING_HEADER = 'X-LLM-Warning';
+export const USER_KEY_QUOTA = 'user-key-quota';
+
+/** À passer en `onUserKeyExhausted` : joint l'avertissement à la réponse de la route. */
+export const warnUserKeyExhausted = (reply: { header(name: string, value: string): unknown }) => () => {
+  reply.header(LLM_WARNING_HEADER, USER_KEY_QUOTA);
+};
+
+/** Erreur quand aucun fournisseur n'a répondu : un quota épuisé est dit à l'utilisateur, qui peut agir (cle-api CA-18, CA-19). */
+function llmFailure(userKeyExhausted: boolean, freeExhausted: boolean): ApiError {
+  const details = userKeyExhausted || freeExhausted ? { user_key_exhausted: userKeyExhausted, free_service_exhausted: freeExhausted } : undefined;
+  if (freeExhausted) {
+    const message = userKeyExhausted
+      ? 'Votre clé API n’a plus de crédits, et les crédits du service d’IA gratuit sont épuisés. Rechargez votre clé chez son fournisseur, ou réessayez plus tard.'
+      : 'Les crédits du service d’IA gratuit sont épuisés pour le moment. Réessayez plus tard, ou utilisez votre propre clé API (Paramètres).';
+    return new ApiError(503, 'LLM_QUOTA_EXCEEDED', message, details);
+  }
+  const message = userKeyExhausted
+    ? 'Votre clé API n’a plus de crédits, et le service d’IA gratuit ne répond pas pour le moment. Rechargez votre clé chez son fournisseur, ou réessayez plus tard.'
+    : 'Aucun service d’IA n’est disponible pour le moment. Réessayez plus tard.';
+  return new ApiError(503, 'LLM_UNAVAILABLE', message, details);
 }
 
 export type Message = { role: 'system' | 'user'; content: string };
@@ -128,7 +160,7 @@ async function askProvider<T>(provider: LlmProvider, messages: Message[], format
   });
   if (!response.ok) {
     await response.body?.cancel();
-    throw new ProviderError(`HTTP ${response.status}`);
+    throw new ProviderError(`HTTP ${response.status}`, QUOTA_STATUSES.has(response.status));
   }
   return parseAnswer(await response.text(), format.schema);
 }
@@ -151,8 +183,21 @@ function parseAnswer<T>(body: string, schema: z.ZodType<T>): T {
   return answer;
 }
 
-/** Échec dont le message peut être journalisé : il ne contient ni clé, ni contenu. */
-export class ProviderError extends Error {}
+/**
+ * Crédits ou jetons épuisés : 429 (quota par minute ou par jour, « insufficient_quota » chez OpenAI,
+ * « RESOURCE_EXHAUSTED » chez Gemini) et 402 (plus de crédits, chez OpenRouter par exemple).
+ */
+const QUOTA_STATUSES = new Set([402, 429]);
+
+/** Échec dont le message peut être journalisé : il ne contient ni clé, ni contenu. `quota` : crédits ou jetons épuisés. */
+export class ProviderError extends Error {
+  readonly quota: boolean;
+
+  constructor(message: string, quota = false) {
+    super(message);
+    this.quota = quota;
+  }
+}
 
 function failureReason(error: unknown): string {
   if (error instanceof ProviderError) return error.message;

@@ -6,7 +6,7 @@ import { isViolation } from './db.ts';
 import { ApiError } from './errors.ts';
 import { LANGUAGE_NAMES, type Language } from './languages.ts';
 import { loadUserProvider } from './llm-keys.ts';
-import { askLlm, ProviderError, strictObject, type LlmProvider, type Message } from './llm.ts';
+import { askLlm, ProviderError, warnUserKeyExhausted, strictObject, type LlmProvider, type Message } from './llm.ts';
 import { idParams, parse, text } from './validation.ts';
 
 const CREATE_TIMEOUT_MS = 60_000;
@@ -60,7 +60,7 @@ export function exerciseRoutes(app: FastifyInstance, { pool, encryptionKey, llmP
       'SELECT title, content FROM sections WHERE generation_id = $1 ORDER BY position', [id]);
     const providers = [...await loadUserProvider({ pool, encryptionKey }, userId, request.log), ...llmProviders];
     const { answer } = await askLlm({
-      providers, log: request.log, timeoutMs: CREATE_TIMEOUT_MS, format: EXERCISES_FORMAT,
+      providers, log: request.log, timeoutMs: CREATE_TIMEOUT_MS, format: EXERCISES_FORMAT, onUserKeyExhausted: warnUserKeyExhausted(reply),
       messages: (budget) => createMessages(course, sections.map((s) => `## ${s.title}\n${s.content}`).join('\n\n').slice(0, budget)),
       check: ({ exercises }) => {
         const enough = exercises.length >= MIN_EXERCISES && (['choice', 'text'] as const).every((kind) => exercises.some((e) => e.kind === kind));
@@ -100,7 +100,7 @@ export function exerciseRoutes(app: FastifyInstance, { pool, encryptionKey, llmP
       answer = body.answer;
       const providers = [...await loadUserProvider({ pool, encryptionKey }, userId, request.log), ...llmProviders];
       correction = (await askLlm({
-        providers, log: request.log, timeoutMs: CORRECT_TIMEOUT_MS, format: CORRECTION_FORMAT,
+        providers, log: request.log, timeoutMs: CORRECT_TIMEOUT_MS, format: CORRECTION_FORMAT, onUserKeyExhausted: warnUserKeyExhausted(reply),
         messages: () => correctMessages(exercise, answer, body.output),
       })).answer;
     }
