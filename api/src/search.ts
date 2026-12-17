@@ -2,6 +2,7 @@ import { setTimeout } from 'node:timers/promises';
 import { XMLParser } from 'fast-xml-parser';
 import { z } from 'zod';
 import { ApiError } from './errors.ts';
+import type { Language } from './languages.ts';
 import type { GenerateLog } from './llm.ts';
 import { joinTitles, type Sources } from './sources.ts';
 
@@ -18,7 +19,7 @@ const RESULTS = 4;
 const FROM_SOURCE = 6;
 /** Articles cités gardés par Wikipédia, toutes pages confondues. */
 const CITED = 24;
-/** Vidéos, ou articles, de sources reconnues à partir desquels les recherches de complément ne servent plus. */
+/** Articles de sources reconnues à partir desquels les recherches de complément ne servent plus. */
 const ENOUGH = 5;
 
 export interface SearchConfig {
@@ -44,13 +45,16 @@ export const PUBLIC_SEARCH: SearchConfig = {
 };
 
 export interface Query {
-  fr: string;
+  /** Dans la langue de l'utilisateur. */
+  local: string;
   en: string;
 }
 
 export interface SearchWords extends Query, Sources {
   /** Incontournables du sujet, cherchés un par un (CA-19). */
   essentials: Query[];
+  /** Langue choisie dans les paramètres : cherchée en plus de l'anglais (CA-26). */
+  language: Language;
   /** Un seul mot anglais, sans espace : le Journal du hacker est classé par étiquette. */
   tag: string;
 }
@@ -62,10 +66,12 @@ export interface Link {
   kind: 'article' | 'documentation' | 'video' | 'post';
   /** Votes, vues ou page qui cite le lien, quand la recherche les donne : un indice pour l'IA. */
   popularity?: string;
-  /** Vient d'une chaîne YouTube reconnue : YouTube, lui, ne l'est pas. */
-  fromKnownChannel?: true;
+  /** Nom de la chaîne YouTube reconnue d'où il vient : YouTube, lui, ne l'est pas. */
+  channel?: string;
+  /** Article sur le site d'une source reconnue (CA-25). */
+  official?: true;
 }
-type Found = Pick<Link, 'title' | 'kind' | 'popularity' | 'fromKnownChannel'> & { url: string | null };
+type Found = Pick<Link, 'title' | 'kind' | 'popularity' | 'channel'> & { url: string | null };
 
 interface Engine {
   site: keyof SearchConfig;
@@ -94,7 +100,7 @@ const wikipediaAnswer = z.object({ query: z.object({ pages: list(z.object({
 })) }) });
 type WikipediaPage = z.infer<typeof wikipediaAnswer>['query']['pages'][number];
 
-/** Une seule demande pour toutes les pages : Wikipédia en refuse plusieurs à la fois (429). */
+/** Une seule demande pour toutes les pages, ni absentes ni d'homonymie : Wikipédia en refuse plusieurs à la fois (429). */
 const wikipediaParams = (titles: string[]) => ({
   action: 'query', titles: joinTitles(titles), redirects: '1', prop: 'pageprops|revisions', ppprop: 'disambiguation',
   rvprop: 'content', rvslots: 'main', format: 'json', formatversion: '2',
@@ -106,13 +112,13 @@ const readPages = (body: unknown) => wikipediaAnswer.parse(body).query.pages
 function citations(pages: WikipediaPage[]): Found[] {
   const cited = pages.map(({ title: page, revisions }) => {
     const source = revisions?.[0]?.slots.main.content ?? '';
-    return [...source.matchAll(/\{\{\s*(?:cite (?:web|news|magazine)|lien web|article)\s*\|([^{}]*)\}\}/gi)].flatMap(([, body]) => {
+    return [...source.matchAll(/\{\{\s*(?:cite (?:web|news|magazine)|lien web|article|cita (?:web|news|noticia)|internetquelle)\s*\|([^{}]*)\}\}/gi)].flatMap(([, body]) => {
       const fields = new Map(body!.replace(/\[\[(?:[^\]|]*\|)?([^\]|]*)\]\]/g, '$1').split('|').map((part) => {
         const [key, ...value] = part.split('=');
         return [key!.trim().toLowerCase(), value.join('=').trim()];
       }));
       const url = fields.get('url') || fields.get('lire en ligne');
-      const title = (fields.get('title') || fields.get('titre') || '').replace(/''+|<[^>]*>/g, '');
+      const title = (['title', 'titre', 'título', 'titel', 'titolo'].map((key) => fields.get(key)).find(Boolean) ?? '').replace(/''+|<[^>]*>/g, '');
       const closed = fields.get('url-status') === 'dead' || fields.get('brisé le') || /subscription|payant|abonnement/.test(`${fields.get('url-access')}${fields.get('accès url')}`);
       return url && title && !closed ? [{ url, title, kind: 'article' as const, popularity: `cité par Wikipédia, « ${page} »` }] : [];
     });
@@ -122,10 +128,10 @@ function citations(pages: WikipediaPage[]): Found[] {
 }
 
 /**
- * Les pages peuvent être en français ou en anglais : les résumés et les cours sont écrits dans la langue de l'utilisateur.
+ * Pages dans la langue de l'utilisateur ou en anglais : les résumés et les cours sont de toute façon écrits dans sa langue.
  * Chaque recherche demande beaucoup de résultats, car la plupart ne viennent pas d'un site vérifié.
  */
-function engines({ fr, en, tag, essentials, sites, channels }: SearchWords): Engine[] {
+function engines({ local, en, language, tag, essentials, sites, channels }: SearchWords): Engine[] {
   const readHackernews = (body: unknown): Found[] => hackernewsAnswer.parse(body).hits
     .filter(({ title }) => !/^show hn\b/i.test(title ?? '')) // quelqu'un y présente son propre projet
     .map(({ url, title, points }) =>
@@ -133,11 +139,10 @@ function engines({ fr, en, tag, essentials, sites, channels }: SearchWords): Eng
   const videos = (words: string, language: string): Engine => ({
     site: 'peertube',
     params: { search: words, count: '100', nsfw: 'false', languageOneOf: language, sort: '-match' },
-    fillsIn: 'video',
     read: (body) => peertubeAnswer.parse(body).data.map(({ url, name, views }) => ({ url, title: name, kind: 'video', ...(views && { popularity: `${views} vues` }) })),
   });
-  const everywhere = ({ fr, en }: Query): Engine[] => [
-    videos(fr, 'fr'),
+  const everywhere = ({ local, en }: Query): Engine[] => [
+    videos(local, language),
     {
       site: 'hackernews',
       // Déjà triés par votes ; sans correction des fautes, qui ramène des mots voisins (« dashi » → « dashing »)
@@ -154,7 +159,7 @@ function engines({ fr, en, tag, essentials, sites, channels }: SearchWords): Eng
       max: FROM_SOURCE,
       read: (body) => videoFeed.parse(xml.parse(String(body))).feed.entry.map((entry, i) => ({
         url: `https://www.youtube.com/watch?v=${entry['yt:videoId']}`, title: entry.title, kind: 'video',
-        popularity: `${name}, nº ${i + 1} de ses vidéos les plus vues`, fromKnownChannel: true,
+        popularity: `${name}, nº ${i + 1} de ses vidéos les plus vues`, channel: name,
       })),
     })),
     // Articles les plus votés de chaque site reconnu : sur le sujet, et dans sa rubrique « research ».
@@ -165,35 +170,28 @@ function engines({ fr, en, tag, essentials, sites, channels }: SearchWords): Eng
       max: FROM_SOURCE,
       read: readHackernews,
     })),
-    ...(essentials.length > 0 ? [{
-      // Ni la page du sujet lui-même, trop générale, ni une page absente ou d'homonymie
-      site: 'wikipedia' as const,
-      params: wikipediaParams(essentials.map((query) => query.fr)),
-      max: essentials.length,
-      read: (body: unknown) => readPages(body).filter(({ title }) => title.toLowerCase() !== fr.toLowerCase())
-        .map(({ title }) => ({ url: `https://fr.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`, title, kind: 'documentation' as const })),
-    }, ...(['wikipedia', 'wikipediaEn'] as const).map((site): Engine => ({
-      // Articles de référence sur chaque incontournable, quel que soit le domaine : ceux que Wikipédia cite
+    ...(essentials.length > 0 ? (['wikipedia', 'wikipediaEn'] as const).map((site): Engine => ({
+      // Articles de référence sur chaque incontournable, quel que soit le domaine : ceux que Wikipédia cite, jamais ses propres pages
       site,
-      params: wikipediaParams(essentials.map((query) => (site === 'wikipedia' ? query.fr : query.en))),
+      params: wikipediaParams(essentials.map((query) => (site === 'wikipedia' ? query.local : query.en))),
       max: CITED,
       read: (body) => citations(readPages(body)),
-    }))] : []),
-    ...[...essentials, { fr, en }].flatMap(everywhere),
+    })) : []),
+    ...[...essentials, { local, en }].flatMap(everywhere),
     // 404 pour une étiquette inconnue : ce n'est alors qu'une recherche de moins
-    ...(tag ? [{
+    ...(tag && language === 'fr' ? [{
       site: 'journalduhacker' as const,
       path: `/${tag}.json`,
       params: {},
       read: (body: unknown) => journalAnswer.parse(body).map(({ url, title }) => ({ url, title, kind: 'article' as const })),
     }] : []),
-    {
+    ...(language === 'fr' ? [{
       // Articles scientifiques en français, dont le texte est en accès libre
-      site: 'hal',
-      params: { q: `title_t:(${fr.replace(/[^\p{L}\p{N} ]/gu, ' ').trim()})`, fq: 'docType_s:ART AND submitType_s:file AND language_s:fr', fl: 'uri_s,title_s', rows: '20', wt: 'json' },
-      fillsIn: 'article',
-      read: (body) => halAnswer.parse(body).response.docs.map(({ uri_s: url, title_s: titles }) => ({ url, title: titles[0]!, kind: 'article' })),
-    },
+      site: 'hal' as const,
+      params: { q: `title_t:(${local.replace(/[^\p{L}\p{N} ]/gu, ' ').trim()})`, fq: 'docType_s:ART AND submitType_s:file AND language_s:fr', fl: 'uri_s,title_s', rows: '20', wt: 'json' },
+      fillsIn: 'article' as const,
+      read: (body: unknown) => halAnswer.parse(body).response.docs.map(({ uri_s: url, title_s: titles }) => ({ url, title: titles[0]!, kind: 'article' as const })),
+    }] : []),
   ];
 }
 
@@ -219,7 +217,8 @@ export async function searchLinks(words: SearchWords, { config, keep, log }: Sea
   };
   const answers = await Promise.all(asked.map(async ({ site, path = '', params, read }) => {
     try {
-      const url = `${config[site]}${path}?${new URLSearchParams(params)}`;
+      const base = site === 'wikipedia' ? config[site].replace('//fr.', `//${words.language}.`) : config[site];
+      const url = `${base}${path}?${new URLSearchParams(params)}`;
       // Deux recherches lisent parfois la même réponse
       if (!pending.has(url)) pending.set(url, inTurn(site, url));
       return read(await pending.get(url)!).flatMap(toLink);
@@ -232,7 +231,7 @@ export async function searchLinks(words: SearchWords, { config, keep, log }: Sea
     throw new ApiError(503, 'SEARCH_UNAVAILABLE', 'Les recherches sont indisponibles pour le moment. Réessayez plus tard.');
   }
   const found = answers.map((links, i) => (links ?? []).filter(keep).slice(0, asked[i]!.max ?? RESULTS));
-  // Vidéos scolaires et études de niche : utiles sur un sujet rare, du bruit sur un sujet bien couvert
+  // Études de niche : utiles sur un sujet rare, du bruit sur un sujet bien couvert
   const covered = (kind: Link['kind']) => found.filter((_, i) => !asked[i]!.fillsIn).flat().filter((link) => link.kind === kind).length >= ENOUGH;
   asked.forEach(({ fillsIn }, i) => { if (fillsIn && covered(fillsIn)) found[i] = []; });
   return Array.from({ length: Math.max(...found.map((links) => links.length)) }, (_, rank) => found.flatMap((links) => links[rank] ?? [])).flat();
