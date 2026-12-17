@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { ApiError } from './errors.ts';
 import { loadUserProvider } from './llm-keys.ts';
-import { askLlm, strictObject, type LlmProvider, type Message } from './llm.ts';
+import { askLlm, strictObject, warnUserKeyExhausted, type LlmProvider, type Message } from './llm.ts';
 import { findSources } from './sources.ts';
 import { searchLinks, type Link, type SearchConfig } from './search.ts';
 import { idParams, parse } from './validation.ts';
@@ -60,14 +60,15 @@ interface RecommendationOptions {
 export function recommendationRoutes(app: FastifyInstance, { pool, encryptionKey, llmProviders, search, linkIsGone }: RecommendationOptions) {
   app.get('/recommendations', async (request) => readPending(pool, request.user.id));
 
-  app.post('/recommendations/refresh', async (request) => {
+  app.post('/recommendations/refresh', async (request, reply) => {
     const userId = request.user.id;
     const { rows: [subject] } = await pool.query<Subject>(
       `SELECT id, name FROM preferences WHERE user_id = $1 AND ${DUE} AND ${NOT_TODAY} ORDER BY random() LIMIT 1`, [userId]);
     if (subject) {
       const providers = [...await loadUserProvider({ pool, encryptionKey }, userId, request.log), ...llmProviders];
       // Recherches et IA d'abord : aucune connexion à la base n'attend pendant ce temps
-      const items = await recommend({ pool, userId, subject, providers, search, linkIsGone, log: request.log });
+      const items = await recommend({
+        pool, userId, subject, providers, search, linkIsGone, log: request.log, onUserKeyExhausted: warnUserKeyExhausted(reply) });
       await saveRecommendations(pool, userId, subject.id, items);
     }
     return readPending(pool, userId);
@@ -136,14 +137,15 @@ interface RecommendOptions {
   /** Vrai si la page n'existe plus. */
   linkIsGone: (url: string) => Promise<boolean>;
   log: FastifyBaseLogger;
+  onUserKeyExhausted: () => void;
 }
 
 /** Cherche de vrais liens sur le sujet, puis laisse l'IA choisir parmi eux, par leur numéro (CA-7). */
-async function recommend({ pool, userId, subject, providers, search, linkIsGone, log }: RecommendOptions): Promise<NewRecommendation[]> {
+async function recommend({ pool, userId, subject, providers, search, linkIsGone, log, onUserKeyExhausted }: RecommendOptions): Promise<NewRecommendation[]> {
   const { rows: proposed } = await pool.query<{ title: string }>(
     'SELECT title FROM recommendations WHERE user_id = $1 AND preference_id = $2 ORDER BY id DESC LIMIT $3', [userId, subject.id, ALREADY_PROPOSED]);
   const { answer: words } = await askLlm({
-    providers, log, timeoutMs: LLM_TIMEOUT_MS, format: SEARCH_FORMAT,
+    providers, log, timeoutMs: LLM_TIMEOUT_MS, format: SEARCH_FORMAT, onUserKeyExhausted,
     messages: () => searchMessages(subject, proposed.map(({ title }) => title)),
   });
 
@@ -162,7 +164,7 @@ async function recommend({ pool, userId, subject, providers, search, linkIsGone,
   const { rows: cards } = await pool.query<{ title: string }>(
     'SELECT title FROM cards WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2', [userId, RECENT_CARDS]);
   const { answer: { choices } } = await askLlm({
-    providers, log, timeoutMs: LLM_TIMEOUT_MS, format: CHOICE_FORMAT,
+    providers, log, timeoutMs: LLM_TIMEOUT_MS, format: CHOICE_FORMAT, onUserKeyExhausted,
     messages: (budget) => choiceMessages(subject, withinBudget(links, budget), cards.map(({ title }) => title)),
   });
 

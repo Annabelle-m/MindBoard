@@ -78,6 +78,15 @@ export function onTokenChange(callback: (token: string | null) => void): void {
   });
 }
 
+// --- Clé API de l'utilisateur à court de crédits (cle-api CA-18) ---
+// La génération du popup tourne en arrière-plan, sans page pour afficher un message : l'avertissement
+// passe par le stockage et s'affiche dans la prochaine page de l'extension visible (lib/llm-warning.ts).
+export const USER_KEY_EXHAUSTED_KEY = 'llm-user-key-exhausted';
+
+export async function flagUserKeyExhausted(): Promise<void> {
+  await chrome.storage.local.set({ [USER_KEY_EXHAUSTED_KEY]: Date.now() });
+}
+
 // Anciennes catégories favorites de l'accueil, remplacées par les cours récents (A-12) : seulement effacées avec le compte
 const favoritesKey = (userId: number) => `favorites:${userId}`;
 

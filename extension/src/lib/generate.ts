@@ -1,7 +1,7 @@
 // « Résumer » et « Cours » depuis le popup (B-08) : la page est enregistrée si besoin, puis POST /generations.
 // La génération peut durer plusieurs dizaines de secondes : elle tourne en arrière-plan (background.ts),
 // pour continuer si l'utilisateur ferme le popup, et ouvre le résultat dans un onglet à la fin.
-import { api, ApiError } from './api';
+import { api, ApiError, llmQuotaMessage } from './api';
 import type { Extracted, Kind } from './page-support';
 import type { TextOptions } from './level';
 import { saveCard, saveErrorMessage } from './save-card';
@@ -41,6 +41,8 @@ export function generationLink(id: number): string {
 }
 
 export function generateErrorMessage(error: unknown): string {
+  const quota = llmQuotaMessage(error);
+  if (quota) return quota;
   if (error instanceof ApiError && error.status === 503) return "Les services d'IA sont indisponibles, réessayez plus tard";
   return saveErrorMessage(error);
 }
