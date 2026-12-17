@@ -1,4 +1,4 @@
-// Lecteur en playlist du whiteboard (spec docs/specs/whiteboard.md, CA-15 à CA-18) : l'élément en cours au centre,
+// Lecteur en playlist du whiteboard (spec docs/specs/whiteboard.md, CA-15 à CA-20) : l'élément en cours au centre,
 // une flèche de chaque côté, la liste à droite. Site d'origine, résumé ou cours de chaque carte ; la liste s'enregistre.
 import { kindLabel, safeHref, type Card } from './board';
 import { youtubeThumbnail } from './card-images';
@@ -7,13 +7,18 @@ import { generationLink, type GenerationKind } from './generate';
 import { courseSteps, sectionBlock } from './generation-view';
 import { formatDate, generateFromCards, generationKindLabel, generationsErrorMessage, getGeneration, listGenerations, type Generation } from './generations';
 import { icon } from './icons';
+import { askOptions } from './level';
 import { openModal } from './modal';
-import { allowFraming, allowYoutubePlayer, embedUrl, isYoutube, removePlayerRules, YOUTUBE_ORIGIN } from './player';
+import { allowFraming, allowYoutubePlayer, embedUrl, isYoutube, onVideoEnd, removePlayerRules, YOUTUBE_ORIGIN } from './player';
 import { deletePlaylist, loadPlaylists, savePlaylist } from './saved-playlists';
 import { originPattern } from './storage';
+import { generateButton } from './ui';
 
 type Mode = 'original' | GenerationKind;
 const MODES: [Mode, string][] = [['original', 'Original'], ['summary', 'Résumé'], ['course', 'Cours']];
+const AUTO_KEY = 'playlist-autoplay';
+/** Générations en cours (« carte-type ») : elles continuent si on change de carte ou si on ferme le lecteur. */
+const generating = new Set<string>();
 
 /** Ordre de départ : colonne par colonne, de haut en bas, comme le tableau se lit. */
 export function boardOrder(cards: Card[]): Card[] {
@@ -29,6 +34,33 @@ function button(className: string, label: string, content: (Node | string)[], on
   element.title = label;
   element.addEventListener('click', onClick);
   return element;
+}
+
+/** Fenêtre « Mes playlists » : un clic sur l'une d'elles ouvre le lecteur (CA-19). */
+export async function choosePlaylist(library: Card[], onClose: () => void = () => {}): Promise<void> {
+  const known = new Map(library.map((card) => [card.id, card]));
+  const list = el('ul', 'playlist-choices');
+  const empty = el('p', 'muted', 'Aucune playlist enregistrée. Sélectionnez des cartes (Maj + clic), nommez la playlist puis enregistrez-la.');
+  const dialog = openModal('Mes playlists', [list, empty], { className: 'playlist-chooser', onClose });
+  async function render(): Promise<void> {
+    const playlists = (await loadPlaylists())
+      .map((p) => ({ name: p.name, cards: p.cardIds.flatMap((id) => known.get(id) ?? []) }))
+      .filter((p) => p.cards.length);
+    empty.hidden = playlists.length > 0;
+    list.replaceChildren(...playlists.map((p) => {
+      const play = button('playlist-choice', `Lire la playlist « ${p.name} »`,
+        [icon('play'), el('span', 'playlist-title', p.name), el('span', 'muted', `${p.cards.length} à lire`)], () => {
+          dialog.close();
+          openPlaylist(p.cards, { all: true, library, open: p.name, onClose });
+        });
+      const remove = button('icon-button', `Supprimer la playlist « ${p.name} »`, [icon('trash')], async () => {
+        await deletePlaylist(p.name);
+        await render();
+      });
+      return el('li', '', play, remove);
+    }));
+  }
+  await render();
 }
 
 /** Texte de l'IA déjà produit pour cette carte seule, le plus récent d'abord. */
@@ -49,10 +81,11 @@ export function openPlaylist(cards: Card[], { all = false, library = cards, open
   let queue: Card[] = [];
   let current = 0;
   let mode: Mode = 'original';
+  let stopWatching = () => {}; // fin de la vidéo affichée (CA-20)
   let asked = 0; // le dernier affichage demandé gagne : une réponse tardive est ignorée
   const youtube: Promise<boolean> = every.some((card) => isYoutube(card.url))
     ? chrome.permissions.request({ origins: [YOUTUBE_ORIGIN] })
-      .then(async (granted) => { if (granted) await allowYoutubePlayer(); return granted; }).catch(() => false)
+      .then(async (granted) => { if (granted) await allowYoutubePlayer().catch(() => {}); return granted; }).catch(() => false)
     : Promise.resolve(false);
 
   const stage = el('section', 'playlist-stage');
@@ -74,6 +107,13 @@ export function openPlaylist(cards: Card[], { all = false, library = cards, open
   box.checked = showAll;
   box.addEventListener('change', () => { showAll = box.checked; refill(); });
   const filter = el('label', 'playlist-all', box, 'Articles et autres');
+
+  const autoBox = el('input');
+  autoBox.type = 'checkbox';
+  autoBox.checked = localStorage.getItem(AUTO_KEY) !== 'off';
+  autoBox.addEventListener('change', () => localStorage.setItem(AUTO_KEY, autoBox.checked ? 'on' : 'off'));
+  const autoplay = el('label', 'playlist-auto', autoBox, 'Lecture automatique');
+  autoplay.title = 'À la fin d\'une vidéo, passer à la suite';
 
   // Playlists enregistrées (CA-19)
   const saved = el('select', 'playlist-saved');
@@ -125,7 +165,7 @@ export function openPlaylist(cards: Card[], { all = false, library = cards, open
   });
   void listSaved(open).then(() => (open ? load() : undefined));
 
-  const side = el('aside', 'playlist-side', el('div', 'playlist-library', saved, remove), filter, list, position, form, note);
+  const side = el('aside', 'playlist-side', el('div', 'playlist-library', saved, remove), el('div', 'playlist-options', autoplay, filter), list, position, form, note);
 
   function refill(): void {
     const kept = queue[current];
@@ -134,6 +174,7 @@ export function openPlaylist(cards: Card[], { all = false, library = cards, open
     queue = [...queue.filter((card) => wanted.includes(card)), ...wanted.filter((card) => !queue.includes(card))];
     current = Math.max(0, queue.indexOf(kept!));
     filter.hidden = !(withVideos && every.some((card) => !isVideo(card)));
+    autoplay.hidden = !withVideos;
     renderList();
     if (queue[current] !== kept) void show();
   }
@@ -185,7 +226,8 @@ export function openPlaylist(cards: Card[], { all = false, library = cards, open
     const url = safeHref(card.url)!;
     const origins = [originPattern(url)];
     const frame = async () => {
-      await allowFraming([...new Set(queue.map((c) => new URL(c.url).hostname))]);
+      // Navigateur qui refuse la règle : le cadre est tenté quand même, le lien « nouvel onglet » reste
+      await allowFraming([...new Set(queue.map((c) => new URL(c.url).hostname))]).catch(() => {});
       const site = el('iframe', 'playlist-site');
       site.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
       site.src = url;
@@ -223,6 +265,7 @@ export function openPlaylist(cards: Card[], { all = false, library = cards, open
   async function show(): Promise<void> {
     const card = queue[current];
     const turn = ++asked;
+    stopWatching();
     for (const choice of modes.querySelectorAll('button')) choice.setAttribute('aria-pressed', String(choice.dataset.mode === mode));
     if (!card) return stage.replaceChildren();
     const put = (...content: Node[]) => { if (turn === asked) stage.replaceChildren(...content); };
@@ -238,6 +281,7 @@ export function openPlaylist(cards: Card[], { all = false, library = cards, open
         frame.src = embed;
         frame.title = card.title;
         frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+        if (turn === asked) stopWatching = onVideoEnd(frame, () => { if (autoBox.checked) go(current + 1); });
         return put(el('h3', '', card.title), frame, newTab(card.url, 'more', 'Ouvrir la page originale'));
       }
       return put(el('h3', '', card.title), el('p', 'muted', "Sans l'accès au lecteur YouTube, la vidéo se regarde sur YouTube."),
@@ -245,27 +289,44 @@ export function openPlaylist(cards: Card[], { all = false, library = cards, open
     }
 
     const kind = mode;
-    const label = kind === 'course' ? 'cours' : 'résumé';
+    const key = `${card.id}-${kind}`;
+    /** Même pastille, mêmes choix et même attente que sur l'accueil (CA-17). */
+    const offer = (error?: unknown) => {
+      const busy = generating.has(key);
+      return el('div', 'playlist-empty', el('span', 'playlist-empty-icon', icon(kind === 'course' ? 'bolt' : 'doc')),
+        el('h3', '', card.title),
+        error ? el('p', 'error', generationsErrorMessage(error))
+          : busy ? el('p', 'generating', el('span', 'spinner'), 'Traitement en cours…')
+            : el('p', 'muted', `Pas encore de ${kind === 'course' ? 'cours' : 'résumé'} pour cette carte.`),
+        generateButton(kind, { subject: card.title, disabled: busy, onClick: () => void generate() }));
+    };
+    const generate = async () => {
+      const options = await askOptions(kind);
+      if (options === null || generating.has(key)) return; // fenêtre fermée sans choisir
+      const here = () => body.isConnected && queue[current] === card && mode === kind; // on a pu changer de carte, et revenir
+      const replace = (content: Node) => { if (here()) { asked++; stage.replaceChildren(content); } };
+      generating.add(key);
+      replace(offer());
+      try {
+        const generation = await getGeneration(await generateFromCards(kind, [card.id], options));
+        generating.delete(key);
+        replace(reading(generation));
+      } catch (e) {
+        generating.delete(key);
+        replace(offer(e));
+      }
+    };
+    if (generating.has(key)) return put(offer());
     try {
       const found = await existing(card.id, kind);
-      if (found) return put(reading(found));
-      const create = button('primary pill', `Générer le ${label}`, [`Générer le ${label}`], async () => {
-        wait('Génération en cours, cela peut prendre une minute…');
-        try {
-          put(reading(await getGeneration(await generateFromCards(kind, [card.id]))));
-        } catch (e) {
-          fail(e);
-        }
-      });
-      put(el('div', 'playlist-empty', el('span', 'playlist-empty-icon', icon(kind === 'course' ? 'bolt' : 'doc')),
-        el('h3', '', card.title), el('p', 'muted', `Pas encore de ${label} pour cette carte.`), create));
+      put(found ? reading(found) : offer());
     } catch (e) {
       fail(e);
     }
   }
 
   const body = el('div', 'playlist-body', previous, stage, next, side);
-  const dialog = openModal('Playlist', [body], { className: 'playlist', closeOutside: false, onClose: () => { asked++; void removePlayerRules(); onClose(); } });
+  const dialog = openModal('Playlist', [body], { className: 'playlist', closeOutside: false, onClose: () => { asked++; stopWatching(); void removePlayerRules(); onClose(); } });
   dialog.querySelector('.modal-header h2')!.after(modes);
   dialog.addEventListener('keydown', (event) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;

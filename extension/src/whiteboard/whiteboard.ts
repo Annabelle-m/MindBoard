@@ -4,8 +4,8 @@
 // B-07 : catégories : créer, renommer, recolorer, supprimer, ranger une carte, filtrer le whiteboard.
 // B-09 : dans le détail d'une carte, liste de ses résumés et cours (GET /generations?card_id=).
 // B-10 : sélection de plusieurs cartes (Maj+clic) ; l'ordre de sélection devient l'ordre des sources (CA-17).
-import { boardOrder, openPlaylist } from '../lib/playlist';
-import { loadPlaylists, savePlaylist } from '../lib/saved-playlists';
+import { choosePlaylist, openPlaylist } from '../lib/playlist';
+import { deletePlaylist, loadPlaylists, savePlaylist } from '../lib/saved-playlists';
 import { report } from '../lib/toast';
 import { askDelete } from '../lib/confirm';
 import { askNewTitle } from '../lib/rename-dialog';
@@ -215,11 +215,9 @@ function renderSelection(): void {
   $('selection-count').textContent = picked.length === 1
     ? '1 carte sélectionnée'
     : `${picked.length} cartes sélectionnées, dans l'ordre des numéros`;
-  for (const id of ['selection-playlist', 'selection-summary', 'selection-course', 'selection-clear']) {
+  for (const id of ['selection-playlist', 'selection-play', 'selection-clear']) {
     $<HTMLButtonElement>(id).disabled = generating || picked.length === 0;
   }
-  // Résumer et Cours sont dans la barre du haut, seulement quand des cartes sont choisies (CA-11)
-  for (const id of ['selection-summary', 'selection-course']) $(id).hidden = picked.length === 0;
   $('selection-generating').hidden = !generating;
   $('selection-bar').classList.toggle('busy', generating);
   for (const id of ['detail-summary', 'detail-course']) $<HTMLButtonElement>(id).disabled = generating;
@@ -249,8 +247,6 @@ async function generate(kind: GenerationKind, cardIds: number[]): Promise<void> 
   }
 }
 
-$('selection-summary').addEventListener('click', () => void generate('summary', [...picked]));
-$('selection-course').addEventListener('click', () => void generate('course', [...picked]));
 $('detail-summary').addEventListener('click', () => { if (selectedId !== null) void generate('summary', [selectedId]); });
 $('detail-course').addEventListener('click', () => { if (selectedId !== null) void generate('course', [selectedId]); });
 
@@ -291,13 +287,12 @@ $('tidy').addEventListener('click', () => {
     $('board-scroll').scrollTo({ left: 0, top: 0, behavior: 'smooth' });
   });
 });
-// Les cartes sélectionnées dans l'ordre des numéros ; sinon celles du filtre, dans l'ordre du tableau (CA-15).
+// Avec une sélection, « Playlist » la lit dans l'ordre des numéros ; sans sélection, elle propose les playlists enregistrées (CA-15).
 function startPlaylist(): void {
-  const chosen = picked.length
-    ? picked.map((id) => cards.find((card) => card.id === id)!)
-    : boardOrder(filterCards(cards, filter));
-  if (!chosen.length) return say('Aucune carte à lire.');
-  openPlaylist(chosen, { all: picked.length > 0, library: cards, onClose: () => void renderPlaylists() });
+  const chosen = picked.flatMap((id) => cards.find((card) => card.id === id) ?? []);
+  const onClose = () => void renderPlaylists();
+  if (!chosen.length) return void choosePlaylist(cards, onClose);
+  openPlaylist(chosen, { all: true, library: cards, onClose });
 }
 
 /** « Mes playlists », sous les catégories : un clic ouvre le lecteur sur la playlist (CA-19). */
@@ -323,11 +318,17 @@ async function renderPlaylists(): Promise<void> {
     open.append(icon_, name, count);
     open.addEventListener('click', () => openPlaylist(p.cards, { all: true, library: cards, open: p.name, onClose: () => void renderPlaylists() }));
     const item = document.createElement('li');
-    item.append(open);
+    item.append(open, smallButton(icon('trash'), `Supprimer la playlist « ${p.name} »`, 'delete', async () => {
+      if (!await askDelete(`Supprimer la playlist « ${p.name} » ?`, 'Ses cartes restent sur le whiteboard.')) return;
+      await deletePlaylist(p.name);
+      await renderPlaylists();
+      say('Playlist supprimée.', 'ok');
+    }));
     return item;
   }));
 }
 $('playlist').addEventListener('click', startPlaylist);
+$('selection-play').addEventListener('click', startPlaylist);
 $('selection-playlist-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const input = $<HTMLInputElement>('selection-playlist-name');
@@ -539,6 +540,7 @@ async function load(): Promise<void> {
   images = new Map(cards.map((card, i) => [card.id, found[i] ?? null]));
   $<HTMLInputElement>('category-color').value = nextColor(categories);
   picked = picked.filter((id) => cards.some((c) => c.id === id));
+  void renderPlaylists();
   // Lien « Ouvrir la carte » du popup : whiteboard.html?card=42 (B-04).
   const wanted = Number(new URLSearchParams(location.search).get('card'));
   select(cards.some((c) => c.id === wanted) ? wanted : null);
@@ -551,14 +553,12 @@ async function render(token: string | null): Promise<void> {
   if (token !== null) await load();
 }
 
-// --- Texte d'explication (CA-12) : ouvert à la première visite, puis à la demande ---
+// --- Texte d'explication (CA-12) : ouvert à la première visite seulement ---
 const GUIDE_KEY = 'whiteboard-guide-seen';
 function showGuide(visible: boolean): void {
   $('guide').hidden = !visible;
-  $('guide-toggle').setAttribute('aria-expanded', String(visible));
   if (!visible) localStorage.setItem(GUIDE_KEY, '1');
 }
-$('guide-toggle').addEventListener('click', () => showGuide(Boolean($('guide').hidden)));
 $('guide-close').addEventListener('click', () => showGuide(false));
 showGuide(localStorage.getItem(GUIDE_KEY) === null);
 
