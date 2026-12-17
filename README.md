@@ -68,7 +68,7 @@ Après un nouveau `npm run build`, clique sur **Recharger** sous MindBoard dans 
 
 ### Enregistrer un lien
 
-Sur une page qui t'intéresse (article, documentation, vidéo YouTube ou PeerTube, post X ou Instagram…), ouvre le popup :
+Sur une page qui t'intéresse (article, documentation, vidéo YouTube, etc…), ouvre le popup :
 
 - **Enregistrer le lien** ajoute la page à ton fil d'attente. Tu peux la ranger tout de suite dans une catégorie, ou en créer une nouvelle.
 - **Générer un résumé ou un cours** demande à l'IA de lire la page pour toi (voir plus bas).
