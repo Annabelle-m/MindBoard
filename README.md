@@ -60,11 +60,46 @@ Après un nouveau `npm run build`, clique sur **Recharger** sous MindBoard dans 
 
 ## 4. Premiers pas
 
-1. Clique sur l'icône MindBoard dans la barre d'outils.
-2. Crée un compte ou connecte-toi.
-3. Sur une page web qui t'intéresse, ouvre de nouveau le popup pour enregistrer le lien sur ton whiteboard.
+### Créer ton compte
 
-Les **Paramètres** (lien en bas du popup, ou menu de navigation des pages MindBoard) permettent de gérer tes catégories, le mode clair ou sombre, la langue des textes générés et, si tu le souhaites, ta propre clé d'IA.
+1. Clique sur l'icône MindBoard dans la barre d'outils pour ouvrir le popup.
+2. Clique sur **Créer un compte** (prénom, nom, email et mot de passe de 8 caractères au moins), ou connecte-toi si tu as déjà un compte.
+3. À l'inscription, MindBoard t'affiche un **code de récupération**. Note-le : c'est lui qui te permet de changer ton mot de passe si tu l'oublies (**Mot de passe oublié ?** dans le popup).
+
+### Enregistrer un lien
+
+Sur une page qui t'intéresse (article, documentation, vidéo YouTube ou PeerTube, post X ou Instagram…), ouvre le popup :
+
+- **Enregistrer le lien** ajoute la page à ton fil d'attente. Tu peux la ranger tout de suite dans une catégorie, ou en créer une nouvelle.
+- **Générer un résumé ou un cours** demande à l'IA de lire la page pour toi (voir plus bas).
+- **S'abonner** apparaît quand le site propose un flux (RSS, Atom ou chaîne YouTube) : ses nouveautés arrivent dans **Mes Favoris**.
+
+Tu peux aussi ajouter un lien sans l'ouvrir, avec le bouton **Ajouter un article** en haut des pages MindBoard. Certains sites sont refusés par le serveur (sites interdits) : le popup te l'indique.
+
+### Ranger et retrouver tes liens
+
+Les pages MindBoard s'ouvrent depuis le popup et se parcourent avec le menu de navigation à gauche :
+
+- **Accueil** : ton fil d'attente, les cours que tu as consultés récemment (avec ta progression) et jusqu'à trois **recommandations** par jour, choisies d'après tes centres d'intérêt parmi des sites vérifiés.
+- **Bibliothèque** : tous tes articles, filtrés par catégorie ou par état (en attente, avec résumé, avec cours), avec une recherche par titre et un tri par date ou par ordre alphabétique.
+- **Whiteboard** : tes liens sous forme de cartes, que tu déplaces librement et que tu filtres par catégorie. Sélectionne plusieurs cartes avec **Maj + clic**, dans l'ordre où tu veux les lire, pour en tirer un seul résumé ou un seul cours, ou pour les enregistrer en **playlist** à suivre l'une après l'autre.
+- **Mes Favoris** : le fil des nouveautés des sites et chaînes que tu suis. Tu peux t'abonner à une nouvelle source en collant son adresse.
+
+### Apprendre avec l'IA
+
+À partir d'une carte (ou de plusieurs sur le whiteboard), choisis :
+
+- un **résumé**, concis ou détaillé ;
+- un **cours**, adapté à ton niveau (débutant, expérimenté ou expert).
+
+La génération prend en général moins d'une minute et reste enregistrée : tu la relis quand tu veux, avec les liens vers ses sources. Sous un cours, **Créer les exercices** propose des questions à choix, des questions à réponse écrite et des exercices de code. Les réponses écrites et le code sont corrigés par l'IA, qui explique ce qui va et ce qui manque ; le code JavaScript et SQL peut aussi être exécuté directement dans ton navigateur.
+
+L'IA est gratuite et incluse dans MindBoard : plusieurs services gratuits prennent le relais l'un de l'autre si l'un est saturé. Si les quotas gratuits sont épuisés, tu peux ajouter ta propre clé d'IA dans les **Paramètres**.
+
+### Personnaliser
+
+- **Paramètres** (lien en bas du popup, ou dans le menu de navigation) : nom, couleur et icône de tes catégories, centres d'intérêt pour les recommandations, mode clair ou sombre, langue des résumés et des cours (même si la page d'origine est dans une autre langue), clé d'IA personnelle (chiffrée par le serveur et jamais réaffichée) et adresse du serveur.
+- **Mon profil** (ton nom, en bas du menu de navigation) : modifier ton nom, ton email ou ton mot de passe, ou supprimer ton compte et toutes ses données.
 
 ## Vérifier la connexion au serveur
 
