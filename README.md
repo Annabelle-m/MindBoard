@@ -60,11 +60,46 @@ Après un nouveau `npm run build`, clique sur **Recharger** sous MindBoard dans 
 
 ## 4. Premiers pas
 
-1. Clique sur l'icône MindBoard dans la barre d'outils.
-2. Crée un compte ou connecte-toi.
-3. Sur une page web qui t'intéresse, ouvre de nouveau le popup pour enregistrer le lien sur ton whiteboard.
+### Créer ton compte
 
-Les **Paramètres** (lien en bas du popup, ou menu de navigation des pages MindBoard) permettent de gérer tes catégories, le mode clair ou sombre, la langue des textes générés et, si tu le souhaites, ta propre clé d'IA.
+1. Clique sur l'icône MindBoard dans la barre d'outils pour ouvrir le popup.
+2. Clique sur **Créer un compte** (prénom, nom, email et mot de passe de 8 caractères au moins), ou connecte-toi si tu as déjà un compte.
+3. À l'inscription, MindBoard t'affiche un **code de récupération**. Note-le : c'est lui qui te permet de changer ton mot de passe si tu l'oublies (**Mot de passe oublié ?** dans le popup).
+
+### Enregistrer un lien
+
+Sur une page qui t'intéresse (article, documentation, vidéo YouTube ou PeerTube, post X ou Instagram…), ouvre le popup :
+
+- **Enregistrer le lien** ajoute la page à ton fil d'attente. Tu peux la ranger tout de suite dans une catégorie, ou en créer une nouvelle.
+- **Générer un résumé ou un cours** demande à l'IA de lire la page pour toi (voir plus bas).
+- **S'abonner** apparaît quand le site propose un flux (RSS, Atom ou chaîne YouTube) : ses nouveautés arrivent dans **Mes Favoris**.
+
+Tu peux aussi ajouter un lien sans l'ouvrir, avec le bouton **Ajouter un article** en haut des pages MindBoard. Certains sites sont refusés par le serveur (sites interdits) : le popup te l'indique.
+
+### Ranger et retrouver tes liens
+
+Les pages MindBoard s'ouvrent depuis le popup et se parcourent avec le menu de navigation à gauche :
+
+- **Accueil** : ton fil d'attente, les cours que tu as consultés récemment (avec ta progression) et jusqu'à trois **recommandations** par jour, choisies d'après tes centres d'intérêt parmi des sites vérifiés.
+- **Bibliothèque** : tous tes articles, filtrés par catégorie ou par état (en attente, avec résumé, avec cours), avec une recherche par titre et un tri par date ou par ordre alphabétique.
+- **Whiteboard** : tes liens sous forme de cartes, que tu déplaces librement et que tu filtres par catégorie. Sélectionne plusieurs cartes avec **Maj + clic**, dans l'ordre où tu veux les lire, pour en tirer un seul résumé ou un seul cours, ou pour les enregistrer en **playlist** à suivre l'une après l'autre.
+- **Mes Favoris** : le fil des nouveautés des sites et chaînes que tu suis. Tu peux t'abonner à une nouvelle source en collant son adresse.
+
+### Apprendre avec l'IA
+
+À partir d'une carte (ou de plusieurs sur le whiteboard), choisis :
+
+- un **résumé**, concis ou détaillé ;
+- un **cours**, adapté à ton niveau (débutant, expérimenté ou expert).
+
+La génération prend en général moins d'une minute et reste enregistrée : tu la relis quand tu veux, avec les liens vers ses sources. Sous un cours, **Créer les exercices** propose des questions à choix, des questions à réponse écrite et des exercices de code. Les réponses écrites et le code sont corrigés par l'IA, qui explique ce qui va et ce qui manque ; le code JavaScript et SQL peut aussi être exécuté directement dans ton navigateur.
+
+L'IA est gratuite et incluse dans MindBoard : plusieurs services gratuits prennent le relais l'un de l'autre si l'un est saturé. Si les quotas gratuits sont épuisés, tu peux ajouter ta propre clé d'IA dans les **Paramètres**.
+
+### Personnaliser
+
+- **Paramètres** (lien en bas du popup, ou dans le menu de navigation) : nom, couleur et icône de tes catégories, centres d'intérêt pour les recommandations, mode clair ou sombre, langue des résumés et des cours (même si la page d'origine est dans une autre langue), clé d'IA personnelle (chiffrée par le serveur et jamais réaffichée) et adresse du serveur.
+- **Mon profil** (ton nom, en bas du menu de navigation) : modifier ton nom, ton email ou ton mot de passe, ou supprimer ton compte et toutes ses données.
 
 ## Vérifier la connexion au serveur
 
@@ -75,6 +110,46 @@ Si l'extension n'arrive pas à joindre le serveur (message d'erreur à la connex
 3. **Sous Firefox**, ouvre `about:addons`, clique sur MindBoard, puis sur l'onglet **Permissions** et vérifie que l'accès au site de l'API est autorisé.
 
 > Le serveur hébergé gratuitement se met en veille quand personne ne l'utilise. La première requête après une pause peut prendre jusqu'à une minute : si la connexion échoue, patiente un peu et réessaie.
+
+## Lancer le projet en local (API et base de données)
+
+Les étapes précédentes utilisent le serveur hébergé. Pour faire tourner ta propre API et ta propre base PostgreSQL, il faut en plus [Docker](https://www.docker.com/) avec Docker Compose.
+
+### Configurer
+
+```bash
+cp .env.example .env
+```
+
+Dans `.env`, remplace chaque `change-me` (mots de passe PostgreSQL, `JWT_SECRET` de 32 caractères au moins, `LLM_KEY_ENCRYPTION_KEY` créée avec `openssl rand -base64 32`). Pour les résumés et les cours, renseigne au moins une clé gratuite parmi `GEMINI_API_KEY`, `OPENROUTER_API_KEY` et `GROQ_API_KEY` ([où les obtenir](docs/config/llm.md)), puis vérifie-les avec `node scripts/test-llm-keys.mjs`. `.env` est ignoré par Git : aucun secret n'est versionné, seul `.env.example` l'est.
+
+### Lancer la base et l'API
+
+```bash
+docker compose up -d          # PostgreSQL 17, initialisé par db/init/ au premier lancement
+cd api
+npm install
+npm start                     # API sur http://127.0.0.1:3000
+```
+
+Les données sont dans un volume Docker : elles survivent à `docker compose down` puis `docker compose up -d`. Seul `docker compose down -v` les efface. L'API se connecte avec le rôle `veille_api`, aux droits limités ; le rôle propriétaire ne sert qu'aux scripts d'initialisation.
+
+Dans l'extension, ouvre **Paramètres**, mets `http://localhost:3000` dans **URL de l'API**, puis clique sur **Enregistrer** et **Tester la connexion**.
+
+Facultatif : `cd api && npm run create-admins` crée les comptes admin définis dans `.env`, et `node scripts/demo-users.mjs` (API lancée) ajoute des comptes de démonstration.
+
+### Lancer les tests
+
+Chaque commande se lance depuis la racine du dépôt, base Docker démarrée :
+
+```bash
+cd api && npm test                 # tests de l'API, sur la base de test mindboard_test, avec un faux LLM
+cd extension && npm test           # tests de l'extension
+cd extension && npm run check:chrome   # contrôles dans Chromium, avec une fausse API
+bash scripts/recette/recette-bdd.sh    # recette SQL : contraintes, droits de veille_api, transaction annulée
+```
+
+La base de test est créée par Docker au premier lancement ; aucune clé LLM n'est nécessaire pour les tests.
 
 ## Désinstaller
 
