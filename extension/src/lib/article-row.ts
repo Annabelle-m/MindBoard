@@ -1,10 +1,12 @@
 // Ligne d'article commune à l'accueil et à la bibliothèque (design : composant ArticleRow).
+import { askDelete } from './confirm';
 import type { Article } from './articles';
 import { GRAY, deleteCard, kindLabel, safeHref, setCardCategory, type Category } from './board';
 import { forgetImage } from './card-images';
 import { el, link } from './dom';
 import { generationLink, type GenerationKind } from './generate';
 import { generationKindLabel } from './generations';
+import { askNewTitle } from './rename-dialog';
 import { icon, type IconName } from './icons';
 import type { Kind } from './page-support';
 import { cardLink } from './save-card';
@@ -106,15 +108,17 @@ export function menuButton(text: string, className: string, onClick: () => void)
 
 interface MenuOptions {
   categories: Category[];
+  /** Après un changement de titre : `article.title` est déjà à jour. */
+  onRenamed: () => void;
   /** Après un déplacement : `article.category_id` est déjà à jour. */
   onMoved: (name: string) => void;
   onDeleted: () => void;
   onError: (error: unknown) => void;
 }
 
-export function articleMenu(article: Article, { categories, onMoved, onDeleted, onError }: MenuOptions): HTMLElement {
+export function articleMenu(article: Article, { categories, onRenamed, onMoved, onDeleted, onError }: MenuOptions): HTMLElement {
   const remove = menuButton('Supprimer', 'danger delete', async () => {
-    if (!confirm(`Supprimer « ${article.title} » ? Les résumés et cours qui le citent sont conservés.`)) return;
+    if (!await askDelete(`Supprimer « ${article.title} » ?`, 'Les résumés et cours qui le citent sont conservés.')) return;
     try {
       await deleteCard(article.id);
       await forgetImage(article.url);
@@ -123,7 +127,14 @@ export function articleMenu(article: Article, { categories, onMoved, onDeleted, 
       onError(e);
     }
   });
-  return actionMenu(`Actions pour « ${article.title} »`, link(cardLink(article.id), '', 'Voir sur le whiteboard'),
+  const rename = menuButton('Renommer', 'rename-card', async () => {
+    rename.closest('details')!.open = false;
+    const title = await askNewTitle(article);
+    if (title === null) return;
+    article.title = title;
+    onRenamed();
+  });
+  return actionMenu(`Actions pour « ${article.title} »`, link(cardLink(article.id), '', 'Voir sur le whiteboard'), rename,
     ...(categories.length ? [moveList(article, categories, onMoved, onError)] : []), remove);
 }
 

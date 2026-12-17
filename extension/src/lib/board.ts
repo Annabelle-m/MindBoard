@@ -147,6 +147,10 @@ export async function deleteCategory(id: number): Promise<void> {
   await api(`/categories/${id}`, { method: 'DELETE' });
 }
 
+export async function renameCard(cardId: number, title: string): Promise<Card> {
+  return (await api<{ card: Card }>(`/cards/${cardId}`, { method: 'PATCH', body: { title } })).card;
+}
+
 export async function setCardCategory(cardId: number, categoryId: number | null): Promise<Card> {
   return (await api<{ card: Card }>(`/cards/${cardId}`, { method: 'PATCH', body: { category_id: categoryId } })).card;
 }

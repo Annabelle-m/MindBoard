@@ -39,9 +39,9 @@ describe('normalizeArticleUrl', () => {
   });
 });
 
-it('CA-12 : accès demandé au seul site, page lue en arrière-plan, onglet fermé, accès rendu', async () => {
+it('CA-12 : accès demandé au seul site, page lue en arrière-plan, onglet fermé, accès gardé', async () => {
   expect(await addFromUrl('exemple.fr/a')).toEqual({ status: 'saved', cardId: 42 });
-  expect(calls).toEqual(['demande https://exemple.fr/*', 'ouvre https://exemple.fr/a false', 'ferme 5', 'rend https://exemple.fr/*']);
+  expect(calls).toEqual(['demande https://exemple.fr/*', 'ouvre https://exemple.fr/a false', 'ferme 5']);
 });
 
 it('CA-12 : accès refusé → aucun onglet ouvert, rien d’enregistré', async () => {
@@ -52,11 +52,11 @@ it('CA-12 : accès refusé → aucun onglet ouvert, rien d’enregistré', async
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('CA-12 : page illisible → message, onglet fermé et accès rendu quand même', async () => {
+it('CA-12 : page illisible → message, onglet fermé quand même', async () => {
   extracted = { ok: false };
   const error = await addFromUrl('https://exemple.fr/a').catch((e) => e);
   expect(addErrorMessage(error)).toMatch(/icône MindBoard/);
-  expect(calls.slice(-2)).toEqual(['ferme 5', 'rend https://exemple.fr/*']);
+  expect(calls.slice(-1)).toEqual(['ferme 5']);
   expect(fetch).not.toHaveBeenCalled();
 });
 

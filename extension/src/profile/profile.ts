@@ -1,10 +1,11 @@
 // Mon profil (B-12 CA-15, B-13 CA-16 à CA-19) : informations modifiables, mot de passe, suppression du compte.
+import { report } from '../lib/toast';
 import { renewRecoveryCode, type User } from '../lib/auth';
 import { $ } from '../lib/dom';
 import { mountPasswordToggles } from '../lib/password-field';
 import { changePassword, deleteAccount, profileErrorMessage, updateProfile } from '../lib/profile';
 import { showRecoveryCode } from '../lib/recovery-code';
-import { announceUserUpdated, initials, mountShell } from '../lib/shell';
+import { announceUserUpdated, initials, mountShell, stayOnLogout } from '../lib/shell';
 
 mountPasswordToggles();
 const input = (id: string) => $<HTMLInputElement>(id);
@@ -24,9 +25,7 @@ let deleted = false;
 
 type Kind = 'ok' | 'error' | 'muted';
 function say(id: string, message = '', kind: Kind = 'error'): void {
-  const element = $(id);
-  element.textContent = message; // textContent : jamais de HTML venant de l'API
-  element.className = kind;
+  report($(id), message, kind); // texte seul : jamais de HTML venant de l'API
 }
 
 /** Désactive les boutons du formulaire pendant l'appel : un double clic n'envoie rien de plus. */
@@ -196,10 +195,12 @@ deleteForm.addEventListener('submit', (event) => {
     say('delete-status');
     // Avant l'appel : le jeton disparaît pendant deleteAccount, et la page doit déjà savoir pourquoi
     deleted = true;
+    stayOnLogout(true);
     try {
       await deleteAccount(id, input('delete-password').value);
     } catch (e) {
       deleted = false;
+      stayOnLogout(false);
       say('delete-status', profileErrorMessage(e));
     }
   });

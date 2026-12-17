@@ -2,6 +2,8 @@
 // (optional_host_permissions).
 // B-11 : clés LLM personnelles (spec docs/specs/cle-api.md, CA-7 et CA-16) : ajouter, choisir celle qui sert ou le service gratuit, supprimer.
 // Le champ de la clé est vidé après chaque envoi ; la clé n'est jamais conservée dans l'extension.
+import { report } from '../lib/toast';
+import { askDelete } from '../lib/confirm';
 import { api, ApiError } from '../lib/api';
 import type { User } from '../lib/auth';
 import { el } from '../lib/dom';
@@ -24,8 +26,7 @@ const status = $('status');
 const testButton = $<HTMLButtonElement>('test-api');
 
 function say(message: string, kind: 'ok' | 'error'): void {
-  status.textContent = message;
-  status.className = kind;
+  report(status, message, kind);
 }
 
 form.addEventListener('submit', async (event) => {
@@ -102,9 +103,8 @@ const llmSave = $<HTMLButtonElement>('llm-save');
 const llmChoices = $('llm-choices');
 const llmStatus = $('llm-status');
 
-function sayLlm(message = '', kind: 'ok' | 'error' = 'error'): void {
-  llmStatus.textContent = message;
-  llmStatus.className = kind;
+function sayLlm(message = '', kind: 'ok' | 'error' | 'muted' = 'error'): void {
+  report(llmStatus, message, kind);
 }
 
 /** Clés affichées, pour revenir à l'ancien choix si l'API refuse le nouveau (CA-16). */
@@ -126,8 +126,8 @@ function keyRow(key: LlmKey): HTMLElement {
   remove.type = 'button';
   remove.title = 'Supprimer cette clé';
   remove.setAttribute('aria-label', `Supprimer la clé ${key.model} ${maskedKey(key.key_last4)}`);
-  remove.addEventListener('click', () => {
-    if (confirm('Supprimer cette clé ? Pour ne plus l\'utiliser sans la perdre, choisissez plutôt le service gratuit.')) void change(() => deleteLlmKey(key.id), 'Clé supprimée.');
+  remove.addEventListener('click', async () => {
+    if (await askDelete('Supprimer cette clé ?', 'Pour ne plus l\'utiliser sans la perdre, choisissez plutôt le service gratuit.')) void change(() => deleteLlmKey(key.id), 'Clé supprimée.');
   });
   return el('div', 'choice-row own-key', choice, remove);
 }
@@ -177,11 +177,16 @@ async function renderLlm(token: string | null): Promise<void> {
   $('llm-panel').hidden = token === null;
   llmKey.value = '';
   sayLlm();
+  $('llm-details').hidden = false;
   if (token === null) return;
   try {
     showKeys(await listLlmKeys());
   } catch (e) {
-    sayLlm(llmKeyErrorMessage(e));
+    showKeys([]); // sans réponse sur les clés, c'est le service gratuit qui écrit (CA-16)
+    if (e instanceof ApiError && e.status === 404) {
+      $('llm-details').hidden = true;
+      sayLlm('La clé personnelle n\'est pas disponible sur ce serveur.', 'muted');
+    } else sayLlm(llmKeyErrorMessage(e));
   }
 }
 

@@ -1,4 +1,5 @@
 // Encart « Langue des résumés et des cours » des paramètres (génération CA-36). Le choix est enregistré aussitôt.
+import { report } from '../lib/toast';
 import { boardErrorMessage } from '../lib/board';
 import { $, el } from '../lib/dom';
 import { getLanguage, LANGUAGES, languageName, setLanguage, type Language } from '../lib/language';
@@ -16,8 +17,7 @@ const radios = LANGUAGES.map(([value, label]) => {
 });
 
 function say(message: string, kind: 'ok' | 'error'): void {
-  $('language-status').textContent = message;
-  $('language-status').className = kind;
+  report($('language-status'), message, kind);
 }
 
 function show(language: Language | null): void {

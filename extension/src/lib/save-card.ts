@@ -43,6 +43,11 @@ export async function saveCard(page: Extracted, choice: { kind: Kind; categoryId
 }
 
 /** Page du whiteboard centrée sur une carte (le paramètre est lu par B-05). */
+/** Accueil, sur cet article du fil d'attente (popup CA-10). */
+export function queueLink(cardId: number): string {
+  return `home.html?card=${cardId}`;
+}
+
 export function cardLink(cardId: number): string {
   return `whiteboard.html?card=${cardId}`;
 }

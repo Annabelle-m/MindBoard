@@ -1,0 +1,115 @@
+/* Le popup : mêmes jetons et composants, en plus compact. */
+/* --- Popup --- */
+/* La fenêtre et ses coins arrondis sont dessinés par le navigateur : le contenu la remplit sans cadre.
+   La couleur unie sert de fond à la fenêtre, jusque dans les coins. */
+body.popup { width: 370px; min-height: 0; padding: 1rem 1.1rem; background-color: var(--page-from); }
+.popup p { margin: 0; }
+.popup-header { position: relative; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.8rem; }
+.popup-header .brand { margin-right: auto; }
+.popup .brand { padding: 0; gap: 0.6rem; font-size: 1.2rem; }
+.popup .brand .logo { width: 28px; height: 28px; }
+.popup h2 { font-size: 1.15rem; }
+.popup .stack > button { align-self: stretch; min-height: var(--control-h); }
+#help-toggle, #account summary { display: grid; place-items: center; width: 36px; height: 36px; min-height: 36px; padding: 0; line-height: 1; }
+#help-toggle { border-color: var(--border); border-radius: var(--radius-control); color: var(--muted); }
+#help-toggle:is(:hover, [aria-expanded="true"]) { background: var(--accent-pale); border-color: var(--accent); color: var(--accent-text); }
+/* Posée par-dessus la suite : rien ne bouge quand elle s'ouvre au survol. */
+#help { position: absolute; z-index: 3; inset: calc(100% + 0.4rem) 0 auto; display: grid; gap: 0.5rem; padding: 0.8rem 0.9rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: 0 12px 32px rgb(80 40 20 / 22%); font-size: 0.87rem; line-height: 1.45; }
+#account { position: relative; }
+#account summary { border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: 0.8rem; font-weight: 700; cursor: pointer; list-style: none; }
+#account summary::-webkit-details-marker { display: none; }
+.account-menu { position: absolute; z-index: 3; top: calc(100% + 0.4rem); right: 0; display: grid; gap: 0.2rem; width: 230px; padding: 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: 0 12px 32px rgb(80 40 20 / 22%); }
+#welcome { padding: 0.2rem 0.5rem 0.4rem; font-size: 0.82rem; overflow-wrap: anywhere; }
+.account-menu a, .popup .account-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 0.5rem; min-height: 36px; padding: 0.3rem 0.5rem; border: none; border-radius: var(--radius-control); background: none; color: var(--text); font-size: 0.9rem; font-weight: 500; text-decoration: none; }
+.account-menu a:hover, .popup .account-menu button:hover { background: var(--accent-soft); color: var(--accent-text); }
+
+.page-card { display: flex; align-items: center; gap: 0.75rem; }
+.page-card > div { min-width: 0; }
+.page-thumb { flex: none; display: flex; }
+.page-thumb .thumbnail { width: 72px; height: 50px; }
+.popup .page-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.page-meta { display: flex; margin-top: 0.15rem; font-size: 0.82rem; }
+#page-domain { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#page-kind-label { flex: none; }
+#page-kind-label::before { content: "·"; margin: 0 0.4rem; }
+
+.follow { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.7rem; padding: 0.4rem 0.5rem 0.4rem 0.75rem; border-radius: var(--radius-control); background: var(--accent-soft); }
+.follow > [data-icon] { flex: none; color: var(--accent-text); }
+.follow p, .follow p[role="status"]:not(:empty) { flex: 1; min-width: 0; margin: 0; padding: 0; border: none; background: none; font-size: 0.85rem; line-height: 1.35; }
+.follow p.error { color: var(--error); }
+.follow button { flex: none; min-height: 30px; padding: 0 0.75rem; border-radius: 999px; font-size: 0.82rem; }
+.follow button.done { background: var(--success-pale); color: var(--success); border-color: transparent; opacity: 1; }
+
+.popup .field-title { margin: 0.85rem 0 0.4rem; font-size: 0.82rem; font-weight: 600; }
+.field-title .muted { font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; max-height: 112px; overflow-y: auto; padding: 2px; }
+.popup .chip { display: flex; align-items: center; gap: 0.4rem; max-width: 100%; min-height: 32px; padding: 0 0.75rem; border-color: var(--control-border); border-radius: 999px; font-size: 0.86rem; font-weight: 500; overflow-wrap: anywhere; }
+.chip i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.popup .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-pale); color: var(--accent-text); font-weight: 650; }
+.popup .chip.add { border-style: dashed; color: var(--muted); }
+.new-category { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
+.new-category[hidden] { display: none; }
+.new-category input { flex: 1; min-width: 0; }
+#save { display: flex; width: 100%; min-height: 48px; margin-top: 0.75rem; border-radius: var(--radius-control); font-size: 1rem; }
+#save kbd { margin-left: 0.3rem; background: none; box-shadow: none; color: inherit; padding: 0 0.3rem; border: 1px solid rgb(255 255 255 / 45%); border-radius: 5px; font: inherit; font-size: 0.75rem; opacity: 0.85; }
+
+.popup #save-result { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.85rem; padding: 0.75rem; border-color: transparent; border-radius: var(--radius-control); background: var(--success-pale); color: var(--success); }
+.popup #save-result[hidden] { display: none; }
+#save-result p { min-width: 0; font-size: 0.86rem; overflow-wrap: anywhere; }
+#save-result strong, #save-detail { display: block; }
+.done-mark { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--success); color: var(--surface); }
+#open-card { margin-left: auto; color: inherit; font-weight: 600; }
+
+/* Panneau IA replié à l'ouverture : type de page et génération. */
+#page-details { margin-top: 0.75rem; border: 1px solid var(--accent-border); border-radius: var(--radius-control); }
+#page-details > :not(summary) { margin-inline: 0.75rem; }
+#page-details summary { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; border-radius: var(--radius-control); font-weight: 650; font-size: 0.93rem; line-height: 1.3; cursor: pointer; list-style: none; }
+#page-details summary::-webkit-details-marker { display: none; }
+#page-details summary:hover { background: var(--accent-soft); }
+#page-details summary small { display: block; margin-top: 0.1rem; color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+.ai-icon { flex: none; width: 36px; height: 36px; border-radius: var(--radius-control); background: linear-gradient(135deg, #f0813f, var(--accent)); color: #fff; font-size: 1rem; }
+#page-details summary [data-icon="chevron"] { margin-left: auto; color: var(--accent-text); }
+#page-details summary [data-icon="chevron"] .icon { width: 16px; height: 16px; stroke-width: 2.4; transform: rotate(90deg); }
+#page-details[open] summary [data-icon="chevron"] .icon { transform: rotate(-90deg); }
+.type-choice { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.5rem; font-size: 0.82rem; font-weight: 600; }
+.type-choice select { width: 60%; border-color: var(--control-border); font-weight: 400; }
+.ai-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-block: 0.6rem 0.75rem; }
+.popup .ai-actions button { justify-content: flex-start; gap: 0.6rem; min-height: var(--control-h); padding: 0.4rem 0.6rem; border-radius: var(--radius-control); text-align: left; }
+.ai-actions .icon { color: var(--accent-text); }
+.ai-actions strong, .ai-actions small { display: block; }
+.ai-actions small { color: var(--muted); font-size: 0.75rem; font-weight: 400; }
+
+.popup #generating { margin-top: 0.75rem; align-items: flex-start; font-size: 0.9rem; }
+.popup #generating .spinner { margin-top: 0.25rem; }
+.popup #loading { justify-content: center; padding: 2rem 0; background: none; border: none; }
+.popup #status:not(:empty) { margin-bottom: 0.85rem; }
+/* Information, pas erreur : la page ne peut pas être lue, la consigne suit. */
+.popup #status.muted:not(:empty) { margin: 0; padding: 0; border: none; background: none; color: var(--text); font-weight: 600; }
+#unsupported-help { margin-top: 0.4rem; font-size: 0.93rem; color: var(--muted); }
+#popup-footer { margin: 0.85rem -1.1rem -1rem; border-top: 1px solid var(--border); }
+.popup-nav { display: grid; grid-template-columns: repeat(4, 1fr); }
+.popup-nav button { flex-direction: column; gap: 0.2rem; padding: 0.55rem 0.2rem 0.65rem; border: none; border-radius: 0; background: none; font-size: 0.78rem; font-weight: 500; }
+.popup-nav button:hover { background: var(--accent-soft); color: var(--accent-text); }
+
+/* Dans le popup, tout tient sans défilement (popup CA-12) : textes plus petits, sans la phrase d'introduction. */
+html:has(body.popup) { font-size: 13px; }
+body.popup { font-size: 13px; padding-block: 0.8rem; }
+.popup-header { margin-bottom: 0.6rem; }
+.popup .follow { margin-top: 0.5rem; }
+.popup .field-title { margin-top: 0.6rem; }
+.popup #save { min-height: var(--control-h); margin-top: 0.55rem; }
+.popup #page-details { margin-top: 0.55rem; }
+.popup .ai-actions button { min-height: var(--control-h); }
+.popup .type-choice select { min-height: 32px; padding-block: 0.2rem; }
+.popup #popup-footer { margin: 0.6rem -1.1rem -0.8rem; }
+body.popup:has(dialog[open]) { min-height: 470px; }
+.popup .level-dialog { width: calc(100vw - 1.5rem); max-height: calc(100vh - 1rem); padding: 0.9rem 1rem 0.6rem; font-size: 13px; }
+.popup .level-dialog h2, .popup .level-dialog h3 { margin: 0 0 0.45rem; font-size: 0.95rem; }
+.popup .level-dialog h3 { margin-top: 0.7rem; }
+.popup .level-dialog > p { display: none; }
+.popup .length-choices { margin-top: 0; }
+.popup .length-choices span { padding: 0.4rem 0.7rem; }
+.popup .level-choice { min-height: 0; margin-bottom: 0.4rem; padding: 0.45rem 0.7rem; line-height: 1.3; }
+.popup .level-choice strong, .popup .length-choices strong { font-size: 0.95rem; }
+.popup .level-choice span { font-size: 0.82rem; }
+.popup .level-cancel { min-height: 30px; padding-block: 0.2rem; }

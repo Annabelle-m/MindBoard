@@ -82,7 +82,12 @@ describe('Types de pages', () => {
     ['https://blog.exemple.fr/apiculture', 'article'],
     ['https://www.youtube.com/watch?v=1', 'video'],
     ['https://m.youtube.com/watch?v=1', 'video'],
-    ['https://www.youtube.com/@chaine', 'article'],
+    ['https://www.youtube.com/@chaine', 'video'], // CA-3 : chaîne (décision du 16 décembre)
+    ['https://www.youtube.com/channel/UC123', 'video'],
+    ['https://www.youtube.com/@chaine/videos', 'video'],
+    ['https://www.youtube.com/playlist?list=PL1', 'video'],
+    ['https://www.youtube.com/live/abc123def', 'video'],
+    ['https://www.youtube.com/', 'article'],
     ['https://x.com/ana_dev', 'article'],
     ['https://www.instagram.com/reel/XYZ/', 'post'],
   ])('détection du type : %s → %s', (url, kind) => {

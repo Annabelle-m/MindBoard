@@ -1,7 +1,7 @@
 // Extraction du contenu d'une page (spec docs/specs/extraction.md).
 // `extract(document, url)` est une fonction pure : elle lit la page sans la modifier et renvoie du texte brut.
 // Elle est injectée à la demande dans l'onglet (voir extract-tab.ts), jamais chargée en permanence.
-import { safeImageUrl } from './card-images';
+import { safeImageUrl, youtubeThumbnail } from './card-images';
 import { Readability } from '@mozilla/readability';
 import { checkSupportedUrl, host, UnsupportedPageError } from './page-support';
 import { truncate } from './page-support';
@@ -22,7 +22,8 @@ export function detectKind(raw: string): Kind {
   const url = new URL(raw);
   const h = host(url);
   const path = url.pathname;
-  if ((h === 'youtube.com' && (path === '/watch' || path.startsWith('/shorts/'))) || (h === 'youtu.be' && path.length > 1)) {
+  // Vidéos, mais aussi chaînes et listes de lecture : des pages qui ne proposent que de la vidéo (extraction CA-3)
+  if ((h === 'youtube.com' && /^\/(watch$|playlist$|shorts\/|live\/|channel\/|c\/|user\/|@)/.test(path)) || (h === 'youtu.be' && path.length > 1)) {
     return 'video';
   }
   if ((h === 'x.com' || h === 'twitter.com') && /^\/[^/]+\/status\/\d+/.test(path)) return 'post';
@@ -142,7 +143,7 @@ export function extract(doc: Document, rawUrl: string): Extracted {
   const content = truncate(found.content || textOf(doc.body), MAX_CONTENT);
   if (!content) throw new UnsupportedPageError();
   // YouTube change de vidéo sans recharger ses balises : sa miniature est déduite de l'adresse (card-images.ts).
-  const image = kind === 'video' ? null
+  const image = youtubeThumbnail(rawUrl) ? null
     : safeImageUrl(first(meta(doc, 'meta[property="og:image"]'), meta(doc, 'meta[name="twitter:image"]')), rawUrl);
   return { url: rawUrl, kind, title: truncate(found.title || url.hostname, MAX_TITLE), content, ...(image && { image }) };
 }

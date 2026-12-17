@@ -4,7 +4,7 @@ import { el, link, $ } from './dom';
 import { extractTab, withTranscript } from './extract-tab';
 import { checkSupportedUrl, UnsupportedPageError, type Kind } from './page-support';
 import { cardLink, saveCard, saveErrorMessage, type SaveResult } from './save-card';
-import { getApiUrl, originPattern } from './storage';
+import { originPattern } from './storage';
 
 const LOAD_TIMEOUT_MS = 30_000;
 const POLL_MS = 250;
@@ -21,38 +21,24 @@ export function normalizeArticleUrl(input: string): string {
   return checkSupportedUrl(withScheme).href;
 }
 
-/** Accès accordé à un site, à rendre après la lecture. */
-export interface SiteAccess {
-  url: string;
-  release: () => Promise<void>;
-}
-
-/** À appeler directement depuis un clic : le navigateur n'accepte la demande d'accès que dans ce cas. */
-export async function requestAccess(input: string): Promise<SiteAccess> {
+/**
+ * À appeler directement depuis un clic : le navigateur n'accepte la demande d'accès que dans ce cas.
+ * L'accès accordé est gardé : la fenêtre d'autorisation n'apparaît qu'une fois par site. Rend l'adresse à lire.
+ */
+export async function requestAccess(input: string): Promise<string> {
   const url = normalizeArticleUrl(input);
-  const origin = originPattern(url);
-  if (!(await chrome.permissions.request({ origins: [origin] }))) throw new AccessRefusedError();
-  return {
-    url,
-    release: async () => {
-      // L'accès au site ne sert qu'à cette lecture. Celui de l'API, lui, reste nécessaire
-      if (origin !== originPattern(await getApiUrl())) await chrome.permissions.remove({ origins: [origin] }).catch(() => {});
-    },
-  };
+  if (!(await chrome.permissions.request({ origins: [originPattern(url)] }))) throw new AccessRefusedError();
+  return url;
 }
 
-/** Lit la page dans un onglet en arrière-plan, l'enregistre, puis rend l'accès au site. `kind` : type déjà connu, sinon celui de la page. */
-export async function readAndSave({ url, release }: SiteAccess, kind?: Kind, categoryId: number | null = null): Promise<SaveResult> {
+/** Lit la page dans un onglet en arrière-plan, puis l'enregistre. `kind` : type déjà connu, sinon celui de la page. */
+export async function readAndSave(url: string, kind?: Kind, categoryId: number | null = null): Promise<SaveResult> {
+  const { id } = await chrome.tabs.create({ url, active: false });
   try {
-    const { id } = await chrome.tabs.create({ url, active: false });
-    try {
-      const page = await withTranscript(id, await extractTab(await loadedTab(id!)));
-      return await saveCard(page, { kind: kind ?? page.kind, categoryId });
-    } finally {
-      await chrome.tabs.remove(id!).catch(() => {}); // déjà fermé par l'utilisateur
-    }
+    const page = await withTranscript(id, await extractTab(await loadedTab(id!)));
+    return await saveCard(page, { kind: kind ?? page.kind, categoryId });
   } finally {
-    await release();
+    await chrome.tabs.remove(id!).catch(() => {}); // déjà fermé par l'utilisateur
   }
 }
 
@@ -104,7 +90,7 @@ export function mountAddArticle(): void {
   close.id = 'add-close';
   close.type = 'button';
   const form = el('form', 'stack', el('h2', '', 'Ajouter un article'), label, input,
-    el('p', 'muted', "Votre navigateur peut demander l'accès à ce site, le temps de lire la page."),
+    el('p', 'muted', "La première fois, votre navigateur demande l'accès à ce site pour lire la page."),
     status, el('div', 'pair dialog-actions', submit, close));
   form.id = 'add-form';
   const dialog = el('dialog', '', form);

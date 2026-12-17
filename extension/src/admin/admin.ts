@@ -1,4 +1,6 @@
 // Page Administration (spec docs/specs/admin.md, CA-14 et CA-15). Tout texte venant de l'API passe par textContent.
+import { report } from '../lib/toast';
+import { askDelete } from '../lib/confirm';
 import {
   addBlockedDomain, adminErrorMessage, deleteUser, getStats, listBlockedDomains, listUsers, removeBlockedDomain,
   type AdminStats, type AdminUser, type BlockedDomain,
@@ -9,9 +11,7 @@ import { mountShell } from '../lib/shell';
 
 type Kind = 'ok' | 'error' | 'muted';
 function say(id: string, message = '', kind: Kind = 'error'): void {
-  const element = $(id);
-  element.textContent = message;
-  element.className = kind;
+  report($(id), message, kind);
 }
 
 const STATS: [keyof AdminStats, string][] = [
@@ -32,20 +32,15 @@ async function refreshStats(): Promise<void> {
   $('stats').replaceChildren(...STATS.map(([key, label]) => el('div', '', el('dt', 'muted', label), el('dd', '', String(stats[key])))));
 }
 
-/** Suppression en deux temps : « Supprimer », puis « Confirmer » ou « Annuler ». */
 function userActions(user: AdminUser): HTMLElement {
   const cell = el('td', 'admin-actions');
   if (user.is_admin) {
     cell.append(el('span', 'badge', 'Admin'));
     return cell;
   }
-  const ask = () => cell.replaceChildren(el('div', 'pair',
-    button('Confirmer la suppression', 'danger-confirm', () => void remove()),
-    button('Annuler', '', reset),
-  ));
-  const reset = () => cell.replaceChildren(button('Supprimer', 'danger', ask));
-  const remove = async () => {
-    cell.querySelectorAll('button').forEach((b) => (b.disabled = true));
+  const remove = button('Supprimer', 'danger', () => void (async () => {
+    if (!await askDelete(`Supprimer le compte de ${user.first_name} ${user.last_name} ?`, 'Ses articles, résumés et cours sont supprimés.')) return;
+    remove.disabled = true;
     say('users-status');
     try {
       await deleteUser(user.id);
@@ -53,10 +48,10 @@ function userActions(user: AdminUser): HTMLElement {
       await Promise.all([refreshUsers(), refreshStats()]);
     } catch (e) {
       say('users-status', adminErrorMessage(e));
-      reset();
+      remove.disabled = false;
     }
-  };
-  reset();
+  })());
+  cell.append(remove);
   return cell;
 }
 

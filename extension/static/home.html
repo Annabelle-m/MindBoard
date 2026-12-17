@@ -20,7 +20,7 @@
     </form>
     <button type="button" class="primary pill add-article"><span data-icon="plus"></span>Ajouter un article</button>
   </header>
-  <main class="page wide">
+  <main class="page wide home">
     <header class="hero">
       <h1 id="greeting">Bonjour </h1>
       <p>Apprenez aujourd'hui. Retenez pour demain.</p>
@@ -29,16 +29,22 @@
     <p id="loading" class="notice" hidden><span class="spinner" aria-hidden="true"></span> Chargement…</p>
 
     <div id="content" hidden>
-      <section class="panel" aria-labelledby="queue-title">
+      <div class="home-columns">
+      <section class="panel home-queue" aria-labelledby="queue-title">
         <div class="section-header">
           <span class="section-icon" data-icon="clock"></span>
           <div>
             <h2 id="queue-title">Fil d'attente <span id="queue-count" class="count-badge"></span></h2>
-            <p class="muted">Des articles à traiter rapidement</p>
+            <p class="muted">À transformer en cours ou en résumé</p>
           </div>
           <a id="queue-all" class="more" href="library.html?status=pending">Voir tout <span data-icon="arrow"></span></a>
         </div>
         <ul id="queue" class="article-list queue"></ul>
+        <nav id="queue-pages" class="pager" aria-label="Pages du fil d'attente" hidden>
+          <button id="queue-prev" type="button" class="icon-button" aria-label="Page précédente" title="Page précédente"><span data-icon="chevron"></span></button>
+          <span id="queue-page" aria-live="polite"></span>
+          <button id="queue-next" type="button" class="icon-button" aria-label="Page suivante" title="Page suivante"><span data-icon="chevron"></span></button>
+        </nav>
         <p id="queue-empty" class="muted" hidden>Votre fil d'attente est vide. Ajoutez un article, ou ouvrez une page puis cliquez sur l'icône MindBoard de la barre d'outils.</p>
       </section>
 
@@ -47,21 +53,26 @@
           <span class="section-icon" data-icon="sparkles"></span>
           <div>
             <h2 id="reco-title">Recommandé pour vous</h2>
-            <p class="muted">Sites vérifiés, sur l'un de vos centres d'intérêt tiré au hasard</p>
+            <p class="muted">Choisis d'après vos <a id="reco-edit" class="more" href="options.html#interests">centres d'intérêt <span data-icon="arrow"></span></a></p>
           </div>
-          <a id="reco-edit" class="more" href="options.html#interests" hidden>Mes centres d'intérêt <span data-icon="arrow"></span></a>
         </div>
         <p id="reco-loading" class="generating" role="status" hidden><span class="spinner" aria-hidden="true"></span>L'IA cherche des vidéos et des articles pour vous…</p>
         <ul id="reco-list" class="reco-list"></ul>
+        <div id="reco-dots" class="dots" role="group" aria-label="Choisir une proposition" hidden></div>
         <p id="reco-setup" class="muted" hidden>Dites-nous ce qui vous intéresse et à quelle fréquence : <a href="options.html#interests">renseigner mes centres d'intérêt</a>.</p>
         <p id="reco-empty" class="muted" hidden>C'est tout pour le moment. Les prochaines propositions arriveront selon la fréquence choisie dans les paramètres, une fois par jour au plus.</p>
         <div id="reco-error" class="reco-error" role="alert" hidden><span id="reco-error-text" class="error"></span><button id="reco-retry" type="button">Réessayer</button></div>
       </section>
 
-      <section aria-labelledby="courses-title">
+      </div>
+
+      <section class="panel home-courses" aria-labelledby="courses-title">
         <div class="section-header">
-          <span class="plain-icon" data-icon="bolt"></span>
-          <h2 id="courses-title">Cours récemment consultés</h2>
+          <span class="section-icon" data-icon="bolt"></span>
+          <div>
+            <h2 id="courses-title">Cours récemment consultés</h2>
+            <p class="muted">Reprenez là où vous vous êtes arrêté</p>
+          </div>
           <a class="more" href="library.html?status=course">Tous mes cours <span data-icon="arrow"></span></a>
         </div>
         <ul id="courses" class="course-grid"></ul>
