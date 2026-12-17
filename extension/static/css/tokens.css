@@ -20,6 +20,7 @@
   /* Fonds pleins sous du texte blanc : les mêmes dans les deux modes. */
   --success-solid: #166b39;
   --error-solid: #b03a33;
+  --warning-solid: #8a5a00;
   --error-pale: #f7dedb;
   --error-border: #e8b9b5;
   --neutral-pale: #f1ebee;

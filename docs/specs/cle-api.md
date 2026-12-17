@@ -23,6 +23,11 @@ Critères ajoutés le 16 décembre :
 - **CA-16** (extension) Le service gratuit et les clés forment un seul choix : un clic suffit pour basculer, l'effet est immédiat, et le choix utilisé est indiqué. En cas d'erreur, l'ancien choix reste affiché.
 - **CA-17** 5 clés au plus : la sixième → 409, rien ne change.
 
+Critères ajoutés le 17 décembre (crédits épuisés) :
+
+- **CA-18** Si la clé active répond 429 ou 402 (crédits ou jetons épuisés) et qu'un fournisseur gratuit prend le relais, la réponse réussie porte l'en-tête `X-LLM-Warning: user-key-quota`. L'extension affiche alors un avertissement « Votre clé API n'a plus de crédits » dans la page visible, ou dans la prochaine page ouverte si la génération a été lancée depuis le popup. Une clé refusée pour une autre raison (401…) ne déclenche pas cet avertissement.
+- **CA-19** Si aucun fournisseur ne répond et que tous les fournisseurs gratuits ont répondu 429 ou 402 : 503 `LLM_QUOTA_EXCEEDED`, avec un message qui dit que le service gratuit est épuisé (et la clé de l'utilisateur, si elle l'est aussi). Si seule la clé de l'utilisateur est à sec : 503 `LLM_UNAVAILABLE`, dont le message le dit. L'extension affiche ce message tel quel.
+
 Critères ajoutés en A-07 :
 
 - **CA-8** Chaque route exige un jeton et ne touche que les clés de l'utilisateur authentifié : celle d'un autre n'est ni visible, ni modifiée, ni supprimée, ni utilisée pour une génération.

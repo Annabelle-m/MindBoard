@@ -1,5 +1,5 @@
 // Recommandations de l'accueil (A-09) : routes /recommendations de docs/api.md.
-import { api, ApiError } from './api';
+import { api, ApiError, llmQuotaMessage } from './api';
 import { boardErrorMessage } from './board';
 import type { Kind } from './page-support';
 
@@ -33,6 +33,8 @@ export async function answerRecommendation(id: number, status: 'accepted' | 'dis
 }
 
 export function recommendationErrorMessage(error: unknown): string {
+  const quota = llmQuotaMessage(error);
+  if (quota) return quota;
   if (error instanceof ApiError && error.status === 503) {
     return `Les ${error.code === 'SEARCH_UNAVAILABLE' ? 'recherches' : "services d'IA"} sont indisponibles, réessayez plus tard.`;
   }

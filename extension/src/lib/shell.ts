@@ -6,6 +6,7 @@ import { boardErrorMessage } from './board';
 import { loadCategoryIcons } from './category-icons';
 import { $, el, link, say } from './dom';
 import { fillIcons, icon, type IconName } from './icons';
+import { watchUserKeyWarning } from './llm-warning';
 import { getToken, onTokenChange } from './storage';
 
 type Page = { href: string; label: string; icon: IconName };
@@ -70,6 +71,7 @@ function accountBlock(user: User): HTMLElement[] {
 export async function mountShell(onSession: (user: User | null) => void = () => {}): Promise<void> {
   fillIcons();
   mountAddArticle();
+  watchUserKeyWarning();
   const logo = el('img', 'logo');
   logo.src = 'icons/icon-128.png';
   logo.alt = ''; // décoratif : le nom est écrit à côté

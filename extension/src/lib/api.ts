@@ -3,7 +3,7 @@
 // - jeton ajouté automatiquement en Authorization: Bearer ;
 // - 401 sur une route protégée : le jeton est supprimé, ce qui ramène les pages à l'écran de connexion
 //   (elles écoutent onTokenChange).
-import { clearToken, getApiUrl, getToken, setToken } from './storage';
+import { clearToken, flagUserKeyExhausted, getApiUrl, getToken, setToken } from './storage';
 
 export class ApiError extends Error {
   constructor(
@@ -22,6 +22,16 @@ export class NetworkError extends Error {
     super("Serveur injoignable, vérifiez qu'il est démarré puis réessayez");
     this.name = 'NetworkError';
   }
+}
+
+/**
+ * Message de l'API quand l'IA a échoué faute de crédits (cle-api CA-19) : il dit si c'est la clé de
+ * l'utilisateur ou le service gratuit qui est à sec. null pour toute autre erreur.
+ */
+export function llmQuotaMessage(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 503) return null;
+  const details = error.details as { user_key_exhausted?: boolean } | undefined;
+  return error.code === 'LLM_QUOTA_EXCEEDED' || details?.user_key_exhausted === true ? error.message : null;
 }
 
 export interface ApiOptions {
@@ -51,6 +61,9 @@ export async function api<T = unknown>(path: string, { method = 'GET', body, aut
   // Session prolongée (auth CA-38), sauf si l'utilisateur s'est déconnecté ou a changé de compte pendant la requête
   const renewed = response.headers.get('X-Session-Token');
   if (renewed && token && (await getToken()) === token) await setToken(renewed);
+
+  // Clé API de l'utilisateur à sec, le service gratuit a pris le relais (cle-api CA-18)
+  if (response.headers.get('X-LLM-Warning') === 'user-key-quota') await flagUserKeyExhausted();
 
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);

@@ -23,7 +23,7 @@ Les modèles et les `base_url` sont aussi dans le `.env` (`GROQ_MODEL`, etc.) po
 - Réponse qui n'est pas le JSON de D-06 (JSON invalide, champ manquant, aucune section, titre ou contenu vide).
 - Chaque échec est journalisé avec le fournisseur et la raison, sans la clé ni le contenu des pages.
 - Fournisseur sans clé dans le `.env` : ignoré.
-- Si tous échouent : 503 `LLM_UNAVAILABLE`, rien n'est écrit en base.
+- Si tous échouent : 503 `LLM_UNAVAILABLE`, rien n'est écrit en base. Si tous les fournisseurs gratuits ont répondu 429 ou 402 (crédits épuisés) : 503 `LLM_QUOTA_EXCEEDED`, pour que l'utilisateur sache qu'il doit attendre ou utiliser sa clé ([cle-api CA-18 et CA-19](../specs/cle-api.md)).
 
 ## Requête envoyée
 

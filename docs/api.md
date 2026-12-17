@@ -7,6 +7,7 @@
 - **URL de base** : configurable dans l'extension (page d'options) ; par défaut l'API hébergée `https://mindboard-api-a8lr.onrender.com` ([docs/config/render.md](config/render.md)), `http://localhost:3000` en développement.
 - **Format** : JSON en entrée et en sortie (`Content-Type: application/json`), UTF-8. Dates au format ISO 8601 (`2026-12-15T09:00:00.000Z`). Identifiants : nombres entiers.
 - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register`, `POST /auth/login` et `POST /auth/reset-password`. Jeton JWT HS256 valable 30 jours. S'il a plus de 24 h, la réponse contient un nouveau jeton dans `X-Session-Token`, à utiliser à la place ([D-03](tasks/lot-0-cadrage.md)).
+- **Clé LLM à sec** : quand la clé de l'utilisateur a répondu 429 ou 402 et qu'un fournisseur gratuit a pris le relais, la réponse réussie de `POST /generations`, `POST /generations/:id/exercises`, `POST /exercises/:id/attempts` et `POST /recommendations/refresh` contient `X-LLM-Warning: user-key-quota` ([cle-api CA-18](specs/cle-api.md)).
 - **Taille des corps** : 512 Ko au plus (au-delà : 413). Les champs inconnus sont refusés (400).
 - **Propriété** : chaque route ne voit que les données de l'utilisateur du jeton. Une ressource qui n'existe pas **ou** qui appartient à un autre utilisateur renvoie la même réponse 404, pour ne rien révéler.
 - **CORS** : non activé. L'extension appelle l'API depuis ses propres pages grâce à `host_permissions` (Chrome et Firefox ne lui appliquent pas CORS) ; un site web ne peut donc pas lire les réponses de l'API.
@@ -34,7 +35,8 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 422 | `NO_FEED` | l'adresse n'est ni un flux RSS ou Atom, ni une page qui en annonce un (favoris) |
 | 422 | `ADDRESS_NOT_ALLOWED` | adresse non publique : machine, réseau local, adresse réservée (favoris) |
 | 502 | `FEED_UNAVAILABLE` | site injoignable, en erreur, trop lent ou réponse trop grosse (favoris) |
-| 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide |
+| 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide. Si la clé de l'utilisateur n'avait plus de crédits, le message le dit et `details` vaut `{ "user_key_exhausted": true, "free_service_exhausted": false }` |
+| 503 | `LLM_QUOTA_EXCEEDED` | tous les fournisseurs gratuits ont répondu 429 ou 402 : crédits épuisés. `details` : `{ "user_key_exhausted", "free_service_exhausted": true }` ; le message nomme la clé de l'utilisateur si elle est aussi à sec ([cle-api CA-19](specs/cle-api.md)) |
 | 503 | `SEARCH_UNAVAILABLE` | aucune recherche publique n'a répondu (recommandations) |
 | 500 | `INTERNAL_ERROR` | erreur inattendue (journalisée côté serveur, message générique) |
 

@@ -218,6 +218,45 @@ describe('génération avec la clé de l’utilisateur', () => {
     expect(llm.requests[1]!.authorization).toBe('Bearer cle-secrete-gemini');
   });
 
+  it('CA-18 : sa clé n’a plus de crédits (429, 402) → le relais gratuit répond, et la réponse le signale', async () => {
+    await save(ana);
+    llm.replies.gemini = answer;
+    for (const status of [429, 402]) {
+      llm.replies.user = { status };
+      const res = await generate(ana);
+      expect([res.statusCode, res.json().generation.provider, res.headers['x-llm-warning']]).toEqual([201, 'gemini', 'user-key-quota']);
+    }
+  });
+
+  it('CA-18 : sa clé refusée pour une autre raison, ou qui répond → aucun avertissement', async () => {
+    await save(ana);
+    llm.replies.gemini = answer;
+    llm.replies.user = { status: 401 };
+    expect((await generate(ana)).headers['x-llm-warning']).toBeUndefined();
+    llm.replies.user = answer;
+    expect((await generate(ana)).headers['x-llm-warning']).toBeUndefined();
+  });
+
+  it('CA-19 : sa clé et le service gratuit sont à sec → 503 LLM_QUOTA_EXCEEDED, qui nomme sa clé', async () => {
+    await save(ana);
+    llm.replies.user = { status: 402 };
+    llm.replies.gemini = { status: 429 };
+    const res = await generate(ana);
+    expect([res.statusCode, res.json().error.code]).toEqual([503, 'LLM_QUOTA_EXCEEDED']);
+    expect(res.json().error.details).toEqual({ user_key_exhausted: true, free_service_exhausted: true });
+    expect(res.json().error.message).toMatch(/Votre clé API n’a plus de crédits/);
+  });
+
+  it('CA-19 : sa clé à sec, le service gratuit en panne → 503 LLM_UNAVAILABLE, qui nomme sa clé', async () => {
+    await save(ana);
+    llm.replies.user = { status: 429 };
+    llm.replies.gemini = { status: 503 };
+    const res = await generate(ana);
+    expect([res.statusCode, res.json().error.code]).toEqual([503, 'LLM_UNAVAILABLE']);
+    expect(res.json().error.details).toEqual({ user_key_exhausted: true, free_service_exhausted: false });
+    expect(res.json().error.message).toMatch(/Votre clé API n’a plus de crédits/);
+  });
+
   it('CA-15 : une clé désactivée n’est jamais appelée ; réactivée, elle resert', async () => {
     llm.replies.user = answer;
     llm.replies.gemini = answer;
