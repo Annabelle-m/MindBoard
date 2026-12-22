@@ -12,23 +12,29 @@ export interface AdminAccount {
   last_name: string;
 }
 
-const SLOTS = [1, 2] as const;
 const password = z.string().min(8).max(128).refine((value) => value !== 'change-me');
 
-/** Lit ADMIN_1_* et ADMIN_2_* dans l'environnement. L'erreur nomme les variables en cause, jamais leur valeur. */
+/**
+ * Lit ADMIN_1_* (obligatoire) et ADMIN_2_* (facultatif : absent ou vide, seul le premier compte est lu).
+ * L'erreur nomme les variables en cause, jamais leur valeur.
+ */
 export function readAdminAccounts(env: NodeJS.ProcessEnv): AdminAccount[] {
   const bad: string[] = [];
-  const accounts = SLOTS.map((n) => {
-    const email = emailField.safeParse(env[`ADMIN_${n}_EMAIL`]);
-    const pass = password.safeParse(env[`ADMIN_${n}_PASSWORD`]);
+  const accounts: AdminAccount[] = [];
+  for (const n of [1, 2] as const) {
+    const rawEmail = env[`ADMIN_${n}_EMAIL`];
+    const rawPassword = env[`ADMIN_${n}_PASSWORD`];
+    if (n === 2 && !rawEmail && !rawPassword) continue;
+    const email = emailField.safeParse(rawEmail);
+    const pass = password.safeParse(rawPassword);
     if (!email.success) bad.push(`ADMIN_${n}_EMAIL`);
     if (!pass.success) bad.push(`ADMIN_${n}_PASSWORD`);
-    return { email: email.data!, password: pass.data!, first_name: 'Admin', last_name: String(n) };
-  });
+    if (email.success && pass.success) accounts.push({ email: email.data, password: pass.data, first_name: 'Admin', last_name: String(n) });
+  }
   if (bad.length > 0) {
     throw new Error(`Variables absentes ou incorrectes dans .env : ${bad.join(', ')} (mot de passe : 8 caractères au moins, pas « change-me »).`);
   }
-  if (accounts[0]!.email === accounts[1]!.email) throw new Error('ADMIN_1_EMAIL et ADMIN_2_EMAIL doivent être différents.');
+  if (accounts.length === 2 && accounts[0]!.email === accounts[1]!.email) throw new Error('ADMIN_1_EMAIL et ADMIN_2_EMAIL doivent être différents.');
   return accounts;
 }
 
