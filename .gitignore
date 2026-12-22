@@ -8,6 +8,7 @@
 # Dépendances et fichiers générés
 node_modules/
 dist/
+extension/paquets/
 .vercel/
 coverage/
 *.log

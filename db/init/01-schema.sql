@@ -352,6 +352,16 @@ CREATE TABLE feed_items (
 CREATE INDEX feed_items_user_published_idx ON feed_items (user_id, published_at DESC);
 
 -- ---------------------------------------------------------------------------
+-- Résumés et cours demandés dans la journée (B-15) : une ligne par utilisateur, remise à 1 chaque nouveau jour
+-- ---------------------------------------------------------------------------
+CREATE TABLE generation_usage (
+  user_id bigint PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  day     date NOT NULL,
+  used    integer NOT NULL,
+  CONSTRAINT generation_usage_used_positive CHECK (used >= 0)
+);
+
+-- ---------------------------------------------------------------------------
 -- Droits de veille_api : le strict nécessaire, table par table
 -- (les suppressions en cascade sont faites par PostgreSQL, sans droit DELETE sur les tables filles)
 -- ---------------------------------------------------------------------------
@@ -382,5 +392,6 @@ GRANT SELECT, INSERT, DELETE         ON subscriptions      TO veille_api;
 GRANT UPDATE (title, site_url, refreshed_at) ON subscriptions TO veille_api;
 GRANT SELECT, INSERT, DELETE         ON feed_items         TO veille_api; -- DELETE : purge au-delà de 30 par source
 GRANT UPDATE (dismissed)             ON feed_items         TO veille_api;
+GRANT SELECT, INSERT, UPDATE (day, used) ON generation_usage TO veille_api;
 
 COMMIT;

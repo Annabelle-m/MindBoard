@@ -69,6 +69,8 @@ La génération est conservée ; la carte disparaît de ses sources (choix du bi
 - **CA-37** `length` est facultatif : `short` (concis : seulement le principal, en 2 ou 3 sections très courtes) ou `detailed` (détaillé : toutes les idées importantes, avec exemples et chiffres). Les consignes envoyées à l'IA diffèrent. Autre valeur, ou `length` avec un cours → 400, sans appel au LLM.
 - **CA-38** Le titre enregistré rappelle la longueur avant le niveau : « (concis, niveau débutant) », « (détaillé, niveau expert) ».
 - **CA-39** (extension) « Résumé » demande la longueur et le niveau dans la même fenêtre ; « Cours », le niveau seulement. La dernière longueur choisie est proposée. La lecture permet aussi d'en changer : deux longueurs sont deux versions différentes (CA-32, CA-33).
+- **CA-40** Un compte peut demander `MAX_DAILY_GENERATIONS` résumés et cours par jour (10 par défaut, jour de Paris). Au-delà → 429 `DAILY_LIMIT_REACHED`, sans appel au LLM. Des demandes simultanées ne dépassent pas la limite. Les comptes admin ne sont pas limités.
+- **CA-41** Supprimer un résumé ne redonne pas d'essai ; un échec de l'IA n'en consomme pas. Le compteur repart à zéro le lendemain. Chaque compte a le sien.
 - **CA-10** `GET /generations?card_id=` ne renvoie que les générations de l'utilisateur qui citent cette carte, les plus récentes d'abord.
 - **CA-11** `GET /generations/:id` renvoie sources et sections triées ; génération d'un autre utilisateur → 404.
 - **CA-12** Supprimer une génération → 204 ; ses sources et sections disparaissent ; les cartes restent.

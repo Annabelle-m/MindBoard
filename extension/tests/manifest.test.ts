@@ -28,6 +28,16 @@ describe('Manifest', () => {
     expect(existsSync(join(dist, 'background.js'))).toBe(true);
   });
 
+  it('Publication Firefox : Android accepté, données transmises déclarées (consentement intégré de Firefox 140, Android 142)', () => {
+    const { gecko, gecko_android } = manifest.browser_specific_settings;
+    expect(gecko.strict_min_version).toBe('140.0');
+    expect(gecko_android).toEqual({ strict_min_version: '142.0' });
+    // Compte et clé d'IA, nom et email, adresses des pages enregistrées, texte extrait des pages.
+    expect(gecko.data_collection_permissions).toEqual({
+      required: ['authenticationInfo', 'personallyIdentifyingInfo', 'browsingActivity', 'websiteContent'],
+    });
+  });
+
   it('CA-2 : popup, whiteboard et options sont déclarés et présents avec leur script', () => {
     expect(manifest.action.default_popup).toBe('popup.html');
     expect(manifest.options_ui.page).toBe('options.html');

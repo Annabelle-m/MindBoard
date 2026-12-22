@@ -17,6 +17,7 @@ describe('CA-1 : configuration validée au démarrage', () => {
       port: 3000,
       jwtSecret: 'x'.repeat(32),
       llmEncryptionKey: masterKey,
+      limits: { maxUsers: 50, dailyGenerations: 10 }, // B-15
       llmProviders: [],
       database: {
         host: '127.0.0.1', port: 5432, database: 'mindboard', user: 'veille_api', password: 'un-mot-de-passe',
@@ -27,6 +28,11 @@ describe('CA-1 : configuration validée au démarrage', () => {
   it('Hébergeur : PORT est prioritaire sur API_PORT et API_HOST choisit l\'adresse d\'écoute', () => {
     const config = loadConfig({ ...valid, API_PORT: '3000', PORT: '10000', API_HOST: '0.0.0.0' });
     expect(config).toMatchObject({ host: '0.0.0.0', port: 10000 });
+  });
+
+  it('Limites (B-15) : modifiables par variable, jamais nulles', () => {
+    expect(loadConfig({ ...valid, MAX_USERS: '3', MAX_DAILY_GENERATIONS: '4' }).limits).toEqual({ maxUsers: 3, dailyGenerations: 4 });
+    expect(() => loadConfig({ ...valid, MAX_USERS: '0' })).toThrow('MAX_USERS');
   });
 
   it('SSL : POSTGRES_SSL_CA active le SSL vérifié avec ce certificat', () => {
