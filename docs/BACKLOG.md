@@ -1,41 +1,40 @@
 # Backlog MindBoard
 
-> Catalogue de tout ce qui est à faire, classé par lot et par priorité, sans dates. Ce fichier ne porte aucun statut : le statut d'une tâche vit dans son fichier `docs/tasks/`, et la vue d'ensemble dans [CURRENTS.md](CURRENTS.md). Seul le binôme modifie ce fichier, quand le périmètre change.
+> Catalogue de tout ce qui est à faire, classé par lot et par priorité, sans dates. Ce fichier ne porte aucun statut : le statut d'une tâche vit dans son fichier `docs/tasks/`, et la vue d'ensemble dans [CURRENTS.md](CURRENTS.md). Seule la propriétaire du projet modifie ce fichier, quand le périmètre change.
 
 ## Mode d'emploi
 
-- **Identifiants** : `D-` décision commune, `E-` tâche commune, `A-` piste API et base, `B-` piste extension, `R-` recette de la consigne, `I-` idée pour plus tard. Un identifiant n'est jamais réutilisé.
-- **Priorité** : **M** indispensable (consigne ou démonstration), **S** prévu mais sacrifiable en cas d'imprévu, **C** bonus si du temps reste.
+- **Identifiants** : `D-` décision commune, `E-` tâche commune, `A-` piste API et base, `B-` piste extension, `R-` recette (contrôles de validation), `I-` idée pour plus tard. Un identifiant n'est jamais réutilisé.
+- **Priorité** : **M** indispensable, **S** prévu mais sacrifiable en cas d'imprévu, **C** bonus si du temps reste.
 - **Prendre une tâche** : vérifier que ses dépendances sont terminées, copier [tasks/000-modele.md](tasks/000-modele.md) en `tasks/<ID>-<slug>.md` (ex. `tasks/A-03-cartes.md`), remplir l'en-tête et créer la branche du même nom. La procédure complète est dans [AGENTS.md](../AGENTS.md).
-- **Terminée** quand : les critères d'acceptation sont couverts par des tests qui passent, l'autre membre a relu, la documentation est à jour, le fichier de la tâche passe en `terminée` et CURRENTS.md est mis à jour avant la fusion.
-- **Nouvelle idée ou tâche imprévue** : le binôme l'ajoute ici avec un nouvel identifiant, une priorité et ses critères, avant de créer son fichier.
+- **Terminée** quand : les critères d'acceptation sont couverts par des tests qui passent, la propriétaire a relu le diff, la documentation est à jour, le fichier de la tâche passe en `terminée` et CURRENTS.md est mis à jour avant la fusion.
+- **Nouvelle idée ou tâche imprévue** : la propriétaire l'ajoute ici avec un nouvel identifiant, une priorité et ses critères, avant de créer son fichier.
 
 ## Répartition
 
-Deux pistes parallèles, reliées par le contrat d'API (E-02).
+Deux pistes, reliées par le contrat d'API (E-02).
 
-| Piste | Périmètre | Responsable |
-| --- | --- | --- |
-| **A — API et base** | Node/TypeScript, PostgreSQL, LLM, sécurité, tests d'intégration | Annabelle |
-| **B — Extension** | Manifest V3, extraction de contenu, popup, whiteboard, options, Chrome et Firefox | Tom |
+| Piste | Périmètre |
+| --- | --- |
+| **A — API et base** | Node/TypeScript, PostgreSQL, LLM, sécurité, tests d'intégration |
+| **B — Extension** | Manifest V3, extraction de contenu, popup, whiteboard, options, Chrome et Firefox |
 
-- Chaque membre relit les tâches de l'autre piste : c'est ce qui permet à chacun de tout expliquer à l'oral.
 - Tant qu'une route n'est pas prête, la piste B travaille avec des réponses factices conformes au contrat d'API.
-- Les tâches `E-` et `D-` se font à deux ; la colonne « Pilote » indique qui tient la plume.
+- Les tâches `E-` et `D-` concernent tout le projet ; la colonne « Pilote » indique la piste concernée.
 
 ## Jalons
 
 1. **Socle** : décisions prises, contrat d'API écrit, l'API et l'extension démarrent (lot 0 et lot 1).
 2. **MVP démontrable** : depuis une page, on se connecte, on enregistre le lien et la carte apparaît sur le whiteboard (lot 2).
 3. **Cœur** : un résumé ou un cours est généré, la transaction et le relais LLM sont testés (lot 3).
-4. **Consigne couverte** : tous les contrôles `R-` passent et un autre groupe peut lancer le projet avec le README (lot 5).
+4. **Recette complète** : tous les contrôles `R-` passent et le README permet de lancer le projet en local (lot 5).
 5. Les tâches **S** et **C** restantes ne passent qu'après le jalon 4, sauf si elles ne retardent rien.
 
-Les tâches du lot 0 sont courtes et se font à deux : un seul fichier de tâche, `tasks/lot-0-cadrage.md`, peut les regrouper.
+Les tâches du lot 0 sont courtes : un seul fichier de tâche, `tasks/lot-0-cadrage.md`, peut les regrouper.
 
 Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A-05 → A-06 → R-01 à R-05.
 
-## Lot 0 — Décisions et contrats (à deux)
+## Lot 0 — Décisions et contrats
 
 ### D-01 · Stack de l'API (M)
 
@@ -51,7 +50,7 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 ### D-03 · Authentification (M)
 
 - Proposition : jeton JWT signé par l'API (secret dans `.env`), durée de vie limitée, envoyé en `Authorization: Bearer`, conservé dans `chrome.storage.local`.
-- Pas de table de sessions : la déconnexion supprime le jeton côté extension. Limite à assumer à l'oral : un jeton volé reste valable jusqu'à son expiration.
+- Pas de table de sessions : la déconnexion supprime le jeton côté extension. Limite assumée : un jeton volé reste valable jusqu'à son expiration.
 
 ### D-04 · Conserver le contenu extrait (M, bloque A-03 et A-06)
 
@@ -75,7 +74,7 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 
 ### E-01 · Specs des fonctionnalités (M, après les décisions)
 
-- Une spec par fonctionnalité dans `docs/specs/`, avec ses critères d'acceptation numérotés. Le pilote l'écrit, l'autre la relit.
+- Une spec par fonctionnalité dans `docs/specs/`, avec ses critères d'acceptation numérotés. Le pilote l'écrit, la propriétaire la valide.
 
 | Spec | Couvre | Pilote |
 | --- | --- | --- |
@@ -95,7 +94,7 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 
 ### E-03 · Clés LLM et essai des fournisseurs (M, pilote A)
 
-- Chacun crée ses clés gratuites Gemini, OpenRouter et Groq dans son `.env` et les vérifie avec `node scripts/test-llm-keys.mjs`.
+- Créer les clés gratuites Gemini, OpenRouter et Groq dans le `.env` et les vérifie avec `node scripts/test-llm-keys.mjs`.
 - Le pilote compare les trois sur un long article (résumé puis cours) : qualité, temps de réponse, respect du JSON de D-06, nom exact du modèle Gemini. Résultats dans docs/config/llm.md.
 
 ## Lot 1 — Socle
@@ -218,7 +217,7 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 - Droits de `veille_api` sur `users` élargis au strict nécessaire (`DELETE`, et `UPDATE` de 4 colonnes) : schéma, recette R-01 et spec auth à jour. Chaque base existante doit recevoir les deux `GRANT` (voir la tâche).
 - Spec : [auth.md](specs/auth.md) CA-14 à CA-23. Débloque B-13.
 
-## Lot 5 — Recette de la consigne et livrables
+## Lot 5 — Recette et livrables
 
 ### R-01 · Recette de la base (M, piste A)
 
@@ -230,7 +229,7 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 
 ### R-03 · Données de démonstration (M, piste A)
 
-- Script qui crée un compte de démo avec cartes, catégories et quelques résumés et cours déjà générés, pour présenter même sans accès aux LLM.
+- Script qui crée un compte de démo avec cartes, catégories et quelques résumés et cours déjà générés, pour tester et montrer l'application même sans accès aux LLM.
 
 ### R-04 · Multi-navigateurs (M, piste B)
 
@@ -243,28 +242,18 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 ### E-04 · README (M, pilote B)
 
 - Prérequis, `cp .env.example .env`, `docker compose up -d`, lancement de l'API, installation de l'extension dans Chrome (non empaquetée) et Firefox (`about:debugging`), lancement des tests, compte de démo.
-- L'autre membre le teste depuis un clone propre, comme le ferait un autre groupe.
+- Le tester depuis un clone propre.
 
 ### E-05 · Schéma relationnel à jour (M, pilote A)
 
 - [schema.md](schema.md) et `01-schema.sql` identiques après D-04 et D-05 ; diagramme et exemples de violations à jour.
-
-### E-06 · Préparation de l'oral (M, à deux)
-
-- Scénario de démonstration partant d'une action de l'utilisateur (enregistrer un article, puis en générer un cours) et traversant extension → API → transaction → base.
-- Questions à savoir justifier tous les deux : pourquoi le LLM est appelé hors transaction, pourquoi des FK composites, pourquoi 404 plutôt que 403, limites du JWT, choix du relais LLM, méthode avec l'IA, réponses aux imprévus.
-- Plan de secours : données de R-03 et captures si le réseau ou les fournisseurs font défaut.
-
-### E-07 · Réserve pour imprévus (M, à deux)
-
-- La consigne annonce des événements aléatoires. Les tâches **S** et **C** servent de variable d'ajustement. Chaque événement et la réponse choisie sont notés dans la section Reprise de CURRENTS.md.
 
 ### B-13 · Profil modifiable, navigation et mot de passe visible (M, ajoutée le 15 décembre, dépend de B-12, A-08)
 
 - Navigation : Paramètres juste au-dessus du compte. Page Mon profil : modifier prénom, nom et email, changer son mot de passe, supprimer son compte. Bouton « œil » sur chaque mot de passe.
 - Spec : [interface.md](specs/interface.md) CA-1 et CA-15 à CA-20.
 
-### A-09 · Recommandations sur l'accueil (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-05, B-12, B-13)
+### A-09 · Recommandations sur l'accueil (S, ajoutée le 16 décembre, dépend de A-05, B-12, B-13)
 
 - Paramètres : l'utilisateur renseigne ses centres d'intérêt, chacun avec un nom et une fréquence (chaque jour, semaine ou mois).
 - Accueil : un encart propose des vidéos, articles, posts ou documentations sur ces sujets. Pour chacun : cours, résumé, garder pour plus tard ou supprimer.
@@ -272,7 +261,7 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 - Base : tables `preferences` et `recommendations` ; les nouvelles propositions et la date du sujet s'écrivent dans une seule transaction, après les appels à l'IA.
 - Spec : [recommandations.md](specs/recommandations.md).
 
-### A-10 · Mes Favoris : abonnements RSS, Atom et YouTube (M, ajoutée le 16 décembre à la demande de Tom, dépend de A-03, A-09, B-12)
+### A-10 · Mes Favoris : abonnements RSS, Atom et YouTube (M, ajoutée le 16 décembre, dépend de A-03, A-09, B-12)
 
 - Popup : « S'abonner » sur une page qui annonce un flux RSS ou Atom, ou sur une page YouTube (flux public de la chaîne).
 - Page Mes Favoris : derniers articles et vidéos de tous les abonnements, filtre par source, « Actualiser », désabonnement, ajout par adresse. Pour chacun : cours, résumé ou garder.
@@ -280,13 +269,13 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 - Base : tables `subscriptions` et `feed_items` ; ajouts, date de lecture et purge d'un rafraîchissement dans une seule transaction.
 - Spec : [favoris.md](specs/favoris.md).
 
-### A-12 · Cours récemment consultés (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-06, B-09, B-12)
+### A-12 · Cours récemment consultés (S, ajoutée le 16 décembre, dépend de A-06, B-09, B-12)
 
 - Accueil : « Mes catégories » laisse place aux cours récemment consultés, avec une barre de progression. Les catégories restent dans la bibliothèque.
 - La progression suit la lecture et ne recule jamais. Elle est en base : elle suit l'utilisateur d'un navigateur à l'autre.
 - Spec : [cours.md](specs/cours.md) CA-1 à CA-5.
 
-### A-13 · Exercices interactifs corrigés (S, ajoutée le 16 décembre à la demande d'Annabelle, dépend de A-06, B-09)
+### A-13 · Exercices interactifs corrigés (S, ajoutée le 16 décembre, dépend de A-06, B-09)
 
 - Sous un cours : des exercices à choix, à réponse écrite et, quand le sujet s'y prête, de code. Le JavaScript et le SQL s'exécutent dans un bac à sable, dans le navigateur.
 - Les choix sont corrigés par l'API sans IA ; l'IA corrige les réponses écrites et le code, avec une explication.
@@ -295,7 +284,7 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 ## Lot 6 — Idées pour plus tard (C)
 
 - **I-01** · Transcription des vidéos YouTube comme contenu de la carte, quand elle est disponible.
-- **I-02** · Recherche dans ses cartes (titre et contenu) avec la recherche plein texte de PostgreSQL (`tsvector` et index GIN) : un bon sujet base de données pour l'oral.
+- **I-02** · Recherche dans ses cartes (titre et contenu) avec la recherche plein texte de PostgreSQL (`tsvector` et index GIN).
 - **I-03** · Menu contextuel et raccourci clavier « Enregistrer dans MindBoard ».
 - **I-04** · Export d'un résumé ou d'un cours en Markdown.
 - **I-05** · Quiz généré à partir d'un cours.

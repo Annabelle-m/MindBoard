@@ -1,28 +1,24 @@
 # État du projet
 
-<!-- Vue d'ensemble, mise à jour par le binôme à la fin d'une tâche, dans la branche de la tâche, juste avant la fusion. Un agent ne modifie ce fichier que sur demande explicite. Le détail de chaque tâche vit dans docs/tasks/. -->
-
-MindBoard est une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL. **Au 16 décembre, 15 h 30, tout le code est fusionné dans `main`** : les lots 1 à 4, l'espace admin et les fonctionnalités ajoutées en cours de route (recommandations, Mes Favoris, mot de passe oublié, cours suivis, exercices corrigés). Il reste surtout le README (E-04), les essais à la main dans Firefox et les relectures croisées.
+MindBoard est une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL. **Au 16 décembre, 15 h 30, tout le code est fusionné dans `main`** : les lots 1 à 4, l'espace admin et les fonctionnalités ajoutées en cours de route (recommandations, Mes Favoris, mot de passe oublié, cours suivis, exercices corrigés). Le projet est maintenant un projet réel, porté par une seule personne. Il reste le passage à Neon et à Vercel, le README (E-04) et les essais à la main dans Firefox.
 
 Le projet a été redémarré le 15 décembre : la base du 14 décembre n'existe plus. Le schéma compte aujourd'hui 17 tables ([schéma relationnel](schema.md)). Décisions D-01 à D-06 : [lot-0-cadrage.md](tasks/lot-0-cadrage.md) ; specs dans [specs/](specs/) ; contrat d'API dans [api.md](api.md).
 
-Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), [backlog](BACKLOG.md), tâches dans [docs/tasks/](tasks/), README encore incomplet (E-04).
+Références : [règles de travail](../AGENTS.md), [backlog](BACKLOG.md), tâches dans [docs/tasks/](tasks/), README encore incomplet (E-04).
 
 ## Reprise
 
-- **Fonctionnement** : le backlog liste tout ce qui reste à faire ; une tâche prise devient un fichier `docs/tasks/<ID>-<slug>.md` (modèle [000-modele.md](tasks/000-modele.md)) et une branche du même nom. L'agent ne modifie que le fichier de sa tâche. Ce fichier-ci est mis à jour par le binôme en fin de tâche.
+- **Fonctionnement** : le backlog liste tout ce qui reste à faire ; une tâche prise devient un fichier `docs/tasks/<ID>-<slug>.md` (modèle [000-modele.md](tasks/000-modele.md)) et une branche du même nom. L'agent ne modifie que le fichier de sa tâche. Ce fichier-ci est mis à jour en fin de tâche, avec l'accord de la propriétaire du projet. Les commits, push et fusions ne se font que sur sa demande.
 
-- **Échéances** : développement du lundi 14 au jeudi 17 décembre 2026 midi, oral le jeudi 17 décembre de 15 h à 17 h. Des événements aléatoires peuvent modifier les priorités.
+- **Stack** : extension WebExtensions (Manifest V3) pour Chrome et Firefox, API Node/TypeScript, PostgreSQL : Neon en production, Docker Compose en local et pour les tests ; mise en ligne de l'API sur Vercel. Outils précis de l'API et de l'extension : décisions D-01 et D-02 du backlog.
 
-- **Stack** : extension WebExtensions (Manifest V3) pour Chrome et Firefox, API Node/TypeScript, PostgreSQL sous Docker Compose. Outils précis de l'API et de l'extension : décisions D-01 et D-02 du backlog.
+- **LLM** (ordre revu le 15 décembre après essais, client développé en A-05) : trois fournisseurs gratuits en relais, au format d'API d'OpenAI. LLM 1 : `gemini-3.1-flash-lite` ; LLM 2 : `nvidia/nemotron-3.5-super-vl:free` chez OpenRouter, qui remplace Mistral ; LLM 3 : `openai/gpt-oss-120b` chez Groq, avec deux fois moins de contenu à cause de sa limite gratuite. `GEMINI_MODEL=gemini-3.1-flash-lite` est à mettre dans le `.env`. Un utilisateur pourra brancher son compte payant avec sa clé API, chiffrée en base et jamais renvoyée au navigateur (A-07). Mesures et détails : [docs/config/llm.md](config/llm.md). `node scripts/test-llm-keys.mjs` vérifie les clés du `.env`.
 
-- **LLM** (ordre revu le 15 décembre après essais, client développé en A-05) : trois fournisseurs gratuits en relais, au format d'API d'OpenAI. LLM 1 : `gemini-3.1-flash-lite` ; LLM 2 : `nvidia/nemotron-3.5-super-vl:free` chez OpenRouter, qui remplace Mistral ; LLM 3 : `openai/gpt-oss-120b` chez Groq, avec deux fois moins de contenu à cause de sa limite gratuite. Chacun met `GEMINI_MODEL=gemini-3.1-flash-lite` dans son `.env`. Un utilisateur pourra brancher son compte payant avec sa clé API, chiffrée en base et jamais renvoyée au navigateur (A-07). Mesures et détails : [docs/config/llm.md](config/llm.md). `node scripts/test-llm-keys.mjs` vérifie les clés du `.env`.
+- **LLM, points ouverts (E-03)** : les trois fournisseurs répondent le 15 décembre, mais chaque fournisseur peut être saturé par moments (OpenRouter : 50 demandes par jour). La clé OpenRouter se crée et se met dans le `.env` et dans la base : voir [E-03](tasks/E-03-openrouter.md).
 
-- **LLM, points ouverts (E-03)** : les trois fournisseurs répondent le 15 décembre, mais chacun peut être saturé par moments (OpenRouter : 50 demandes par jour). Chacun crée sa clé OpenRouter et met à jour son `.env` et sa base : voir [E-03](tasks/E-03-openrouter.md).
+- **Base de données en local** : `cp .env.example .env` (remplacer les « change-me »), puis `docker compose up -d`. Recette SQL : `bash scripts/recette/recette-bdd.sh`. Les scripts de `db/init/` ne s'exécutent qu'à l'initialisation d'un volume vide ; après une modification, lancer une fois les scripts manquants de `db/maj/`, qui gardent les données, ou recréer le volume avec `docker compose down -v` (efface les données). Cela vaut pour la base Docker locale ; sur Neon, appliquer les scripts de `db/maj/`. `.gitattributes` force LF sur les `.sh` et `.sql`, sinon ils échouent dans le conteneur.
 
-- **Base de données** : `cp .env.example .env` (remplacer les « change-me »), puis `docker compose up -d`. Recette SQL : `bash scripts/recette/recette-bdd.sh`. Les scripts de `db/init/` ne s'exécutent qu'à l'initialisation d'un volume vide ; après une modification, lancer une fois les scripts manquants de `db/maj/`, qui gardent les données, ou recréer le volume avec `docker compose down -v` (efface les données). `.gitattributes` force LF sur les `.sh` et `.sql`, sinon ils échouent dans le conteneur.
-
-- **Base commune** : les deux membres utilisent la même base Supabase ([procédure](config/supabase.md)), à jour au 16 décembre, 15 h 30. Chacun lance son API en local. `.env` vise alors Supabase : pour les tests de l'API, qui demandent la base Docker `mindboard_test`, redonner les variables `POSTGRES_*` et `API_DB_*` de Docker.
+- **Base de production (Neon)** : la base est hébergée sur Neon. Le schéma s'y applique avec le rôle propriétaire (`db/init/`, puis les scripts de `db/maj/` pour les bases déjà créées) ; l'API s'y connecte avec le rôle `veille_api`, en SSL, avec l'URL du `.env` (jamais dans le dépôt). Les tests de l'API tournent sur la base Docker `mindboard_test`, jamais sur Neon. Procédure à écrire dans `docs/config/neon.md` (voir TODO). Les anciennes pages `config/supabase.md` et `config/render.md` ne sont plus à jour.
 
 - **Mettre à jour son poste après la fusion du 16 décembre** : `git pull`, puis `npm install` dans `api/` et dans `extension/`, `npm run build` dans `extension/`, recharger l'extension (sa politique de sécurité a changé) et relancer l'API.
 
@@ -37,22 +33,10 @@ Références : [consigne](../Consignes.md), [règles de travail](../AGENTS.md), 
 
 - **Reste à contrôler à la main** :
   - le parcours complet dans **Firefox** et dans Chrome, avec la vraie API et un vrai compte : enregistrer, résumer, générer un cours, faire un exercice de code, recevoir des recommandations, suivre un site ;
-  - la validation visuelle des pages par le binôme ;
-  - la relecture par chacun des tâches de l'autre, pour pouvoir tout expliquer à l'oral ;
-  - la liste des 72 sites vérifiés (`db/init/02-seed.sql`), à confirmer à deux.
-
-- **Points forts à montrer à l'oral** : la génération en une transaction après l'appel à l'IA (A-06) ; les clés étrangères composites `(id, user_id)` ; la progression calculée en SQL (A-12) ; les exercices et leurs choix en une transaction (A-13) ; l'unicité sans tenir compte des majuscules par un index sur `lower(name)` (A-09).
-
-- **Imprévus** : noter ici chaque événement aléatoire annoncé et la réponse choisie (E-07). Aucun n'est noté au 16 décembre : à compléter par le binôme s'il y en a eu.
-
+  - la liste des 72 sites vérifiés (`db/init/02-seed.sql`), à confirmer.
 ## Tâches
 
 <!-- Une ligne par tâche prise, avec un lien vers son fichier. Cocher quand elle est fusionnée. Le statut détaillé vit dans le fichier de la tâche ; ce qui n'est pas encore pris reste dans le backlog. -->
-
-| Piste | Responsable |
-| --- | --- |
-| A — API et base | Annabelle |
-| B — Extension | Tom |
 
 Lot 1 — Socle :
 
@@ -91,39 +75,35 @@ Lot 4 — Clé API, compte et design :
 
 Ajoutées le 16 décembre :
 
-- [x] [A-09](tasks/A-09-recommandations.md) · Recommandations (Annabelle)
-- [x] [A-10](tasks/A-10-favoris.md) · Mes Favoris : flux RSS, Atom et YouTube (Tom)
-- [x] [A-11](tasks/A-11-mot-de-passe-oublie.md) · Mot de passe oublié (Tom)
-- [x] [A-12](tasks/A-12-cours-recents.md) · Cours récemment consultés (Annabelle)
-- [x] [A-13](tasks/A-13-exercices.md) · Exercices interactifs corrigés (Annabelle)
+- [x] [A-09](tasks/A-09-recommandations.md) · Recommandations
+- [x] [A-10](tasks/A-10-favoris.md) · Mes Favoris : flux RSS, Atom et YouTube
+- [x] [A-11](tasks/A-11-mot-de-passe-oublie.md) · Mot de passe oublié
+- [x] [A-12](tasks/A-12-cours-recents.md) · Cours récemment consultés
+- [x] [A-13](tasks/A-13-exercices.md) · Exercices interactifs corrigés
 
-Une case cochée veut dire « code fusionné ». Les fichiers de tâche restent « en cours » tant que la relecture par l'autre membre et les essais à la main ne sont pas faits.
+Une case cochée veut dire « code fusionné ». Les fichiers de tâche restent « en cours » tant que la relecture du diff par la propriétaire et les essais à la main ne sont pas faits.
 
-Prochaines tâches : **E-04 (README)**, puis R-03 (données de démonstration), R-04 (Firefox), R-05 (persistance) et E-06 (préparation de l'oral).
+Prochaines tâches : **passage à Neon et mise en ligne sur Vercel** (à créer dans le backlog), puis E-04 (README), R-03 (données de démonstration), R-04 (Firefox), R-05 (persistance).
 
 ## TODO
 
-<!-- Actions communes qui ne relèvent d'aucune tâche du backlog. -->
+<!-- Actions qui ne relèvent d'aucune tâche du backlog. -->
 
-- [ ] Se mettre d'accord sur le fonctionnement backlog + fichiers de tâches et sur la règle de mise à jour de ce fichier.
-
-- [ ] Supprimer la table `recommendation_languages` des bases d'Annabelle (Docker) et de Supabase : elle vient d'un essai abandonné et ne sert plus.
-
-- [x] Choisir qui prend la piste A et la piste B, et le noter dans le tableau ci-dessus et dans le backlog.
-
-- [x] Créer les dépôts local et distant, et pousser le cadrage (AGENTS.md, Consignes.md, docs/).
-
+- [ ] Créer le projet Neon, les deux rôles (propriétaire et `veille_api`) et appliquer le schéma (`db/init/`, `db/maj/`).
+- [ ] Écrire `docs/config/neon.md` et `docs/config/vercel.md`, mettre à jour `.env.example` et le README.
+- [ ] Retirer ou archiver `docs/config/supabase.md`, `docs/config/render.md` et `db/supabase/` s'ils ne servent plus.
+- [ ] Ajouter au backlog la tâche « Neon et Vercel ».
 ## VALIDATIONS
 
-<!-- Contrôles exigés par la consigne, avec la tâche du backlog qui les porte. Cocher quand la preuve est dans le fichier de la tâche. -->
+<!-- Contrôles de validation, avec la tâche du backlog qui les porte. Cocher quand la preuve est dans le fichier de la tâche. -->
 
 - [x] Compte PostgreSQL de l'API : opération autorisée acceptée, `DROP TABLE` refusé (contrôle du 15 décembre, rejouable avec `scripts/recette/recette-bdd.sh`).
 
 - [x] Contraintes SQL : chaque règle enfreinte directement en SQL est refusée par PostgreSQL, avec la contrainte en cause identifiée (R-01). Rejoué le 16 décembre pour les 21 règles de la recette ; elle ne couvre pas encore les tables ajoutées depuis A-09.
 
-- [ ] Persistance : données enregistrées depuis l'extension, conteneur PostgreSQL supprimé puis recréé, données retrouvées dans l'extension (R-05).
+- [ ] Persistance : données enregistrées depuis l'extension, conteneur PostgreSQL local supprimé puis recréé, données retrouvées dans l'extension (R-05). Sur Neon, les données restent après un redémarrage de l'API.
 
-- [ ] Sécurité de l'API : appel hors extension avec une donnée invalide ou une ressource d'un autre utilisateur, refus (400 ou 404) et base inchangée (R-02). Couvert par les tests automatisés ; démonstration à la main à préparer pour l'oral.
+- [ ] Sécurité de l'API : appel hors extension avec une donnée invalide ou une ressource d'un autre utilisateur, refus (400 ou 404) et base inchangée (R-02). Couvert par les tests automatisés.
 
 - [x] Transaction : une erreur provoquée après la première écriture d'une génération ne laisse aucune modification en base (A-06). Preuve : `generations.test.ts`, CA-8, et recette SQL n° 3.
 
@@ -133,11 +113,8 @@ Prochaines tâches : **E-04 (README)**, puis R-03 (données de démonstration), 
 
 - [x] Clé API d'un utilisateur : chiffrée en base, renvoyée par aucune route, absente des journaux, utilisée en premier pour ses générations (A-07). Preuve : `llm-keys.test.ts`, CA-1 à CA-8.
 
-- [ ] Démonstration : quelques résumés et cours déjà en base, en cas de quota épuisé ou de panne des fournisseurs (R-03).
-
 - [ ] Multi-navigateurs : l'extension s'installe et fonctionne sous Chrome et sous Firefox (R-04).
-
-- [ ] Un autre groupe lance le projet en suivant uniquement le README (E-04).
+- [ ] Neon : l'API, avec le rôle `veille_api`, accepte une opération autorisée et refuse `DROP TABLE` sur la base Neon ; une erreur au milieu d'une génération ne laisse rien en base.
 
 ## BUGS
 
