@@ -17,7 +17,7 @@ const envSchema = z.object({
   POSTGRES_DB: z.string().min(1),
   API_DB_USER: z.string().min(1),
   API_DB_PASSWORD: z.string().min(1),
-  // Base hébergée (Supabase) : chemin du certificat racine du serveur. Vide en local avec Docker.
+  // Base hébergée : « system » (Neon) ou chemin du certificat racine du serveur. Vide en local avec Docker.
   POSTGRES_SSL_CA: z.string().optional(),
   JWT_SECRET: z.string().min(32),
   // 32 octets en base64, soit 43 caractères et un « = »
@@ -39,9 +39,11 @@ export function loadRootEnv(): void {
 /**
  * Options SSL de pg : connexion chiffrée et certificat du serveur vérifié (nom d'hôte compris)
  * quand POSTGRES_SSL_CA est défini, sans SSL sinon (PostgreSQL local de Docker).
+ * « system » : autorités publiques fournies avec Node, sans fichier (Neon, depuis n'importe quelle machine).
  */
 export function readSslOptions(caPath: string | undefined) {
   if (!caPath) return {};
+  if (caPath === 'system') return { ssl: { rejectUnauthorized: true } };
   try {
     return { ssl: { ca: readFileSync(caPath, 'utf8'), rejectUnauthorized: true } };
   } catch {

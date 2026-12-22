@@ -36,6 +36,10 @@ describe('CA-1 : configuration validée au démarrage', () => {
     expect(loadConfig({ ...valid, POSTGRES_SSL_CA: '' }).database).not.toHaveProperty('ssl');
   });
 
+  it('CA-11 (Neon) : POSTGRES_SSL_CA=system active le SSL vérifié avec les autorités fournies par Node', () => {
+    expect(loadConfig({ ...valid, POSTGRES_SSL_CA: 'system' }).database.ssl).toEqual({ rejectUnauthorized: true });
+  });
+
   it('Supabase : refuse un POSTGRES_SSL_CA illisible sans afficher le chemin', () => {
     expect(() => loadConfig({ ...valid, POSTGRES_SSL_CA: '/introuvable/ca.crt' }))
       .toThrow(/^(?![^]*introuvable)[^]*POSTGRES_SSL_CA/);
