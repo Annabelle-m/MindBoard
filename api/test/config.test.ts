@@ -24,7 +24,7 @@ describe('CA-1 : configuration validée au démarrage', () => {
     });
   });
 
-  it('Render : PORT est prioritaire sur API_PORT et API_HOST choisit l\'adresse d\'écoute', () => {
+  it('Hébergeur : PORT est prioritaire sur API_PORT et API_HOST choisit l\'adresse d\'écoute', () => {
     const config = loadConfig({ ...valid, API_PORT: '3000', PORT: '10000', API_HOST: '0.0.0.0' });
     expect(config).toMatchObject({ host: '0.0.0.0', port: 10000 });
   });

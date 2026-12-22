@@ -24,7 +24,7 @@ describe('Connexion', () => {
     fetchMock.mockResolvedValue(json(200, { token: 'jeton-ana', expires_at: '2026-12-15T11:00:00.000Z', user }));
     expect(await login('ana@exemple.fr', 'au-moins-8')).toEqual(user);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('https://mindboard-api-a8lr.onrender.com/auth/login');
+    expect(url).toBe('https://mindboard-api.vercel.app/auth/login');
     expect(JSON.parse(init.body)).toEqual({ email: 'ana@exemple.fr', password: 'au-moins-8' });
     expect(store.token).toBe('jeton-ana');
   });
@@ -42,7 +42,7 @@ describe('Inscription', () => {
     fetchMock.mockResolvedValueOnce(json(201, { user, recovery_code: 'K7QF-2M9X-HD4R-8WZN' }));
     const fields = { first_name: 'Ana', last_name: 'Martin', email: 'Ana@Exemple.fr', password: 'au-moins-8' };
     expect(await register(fields)).toBe('K7QF-2M9X-HD4R-8WZN');
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['https://mindboard-api-a8lr.onrender.com/auth/register']);
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['https://mindboard-api.vercel.app/auth/register']);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual(fields);
     expect('token' in store).toBe(false); // connexion seulement quand le code est noté (auth-forms)
   });
@@ -74,7 +74,7 @@ describe('Mot de passe oublié', () => {
     fetchMock.mockResolvedValue(json(200, { recovery_code: 'NEW0-NEW1-NEW2-NEW3' }));
     expect(await resetPassword('ana@exemple.fr', 'k7qf 2m9x hd4r 8wzn', 'nouveau-secret')).toBe('NEW0-NEW1-NEW2-NEW3');
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('https://mindboard-api-a8lr.onrender.com/auth/reset-password');
+    expect(url).toBe('https://mindboard-api.vercel.app/auth/reset-password');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ email: 'ana@exemple.fr', recovery_code: 'k7qf 2m9x hd4r 8wzn', new_password: 'nouveau-secret' });
     expect(new Headers(init.headers).has('Authorization')).toBe(false);
@@ -98,7 +98,7 @@ describe('Mot de passe oublié', () => {
     fetchMock.mockResolvedValue(json(201, { recovery_code: 'NEW0-NEW1-NEW2-NEW3' }));
     expect(await renewRecoveryCode('au-moins-8')).toBe('NEW0-NEW1-NEW2-NEW3');
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('https://mindboard-api-a8lr.onrender.com/me/recovery-code');
+    expect(url).toBe('https://mindboard-api.vercel.app/me/recovery-code');
     expect(JSON.parse(init.body)).toEqual({ password: 'au-moins-8' });
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer jeton-ana');
   });

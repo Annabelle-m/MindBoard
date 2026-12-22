@@ -56,7 +56,7 @@ await new Promise((ok) => pages.listen(8081, '127.0.0.1', ok));
 const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'mindboard-')), {
   channel: 'chromium', // nouveau mode headless : seul à charger les extensions
   // L'API en ligne est rendue injoignable : un contrôle ne doit jamais créer de compte dans la vraie base.
-  args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--host-resolver-rules=MAP *.onrender.com ~NOTFOUND'],
+  args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--host-resolver-rules=MAP mindboard-api.vercel.app ~NOTFOUND'],
 });
 const errors = [];
 let failed = false;

@@ -19,7 +19,7 @@ const sent = () => {
 };
 
 beforeEach(() => {
-  store = installFakeChrome({ token: 'jeton-ana', 'favorites:1': [3, 4], 'favorites:2': [9], apiUrl: 'https://mindboard-api-a8lr.onrender.com' });
+  store = installFakeChrome({ token: 'jeton-ana', 'favorites:1': [3, 4], 'favorites:2': [9], apiUrl: 'https://mindboard-api.vercel.app' });
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -28,7 +28,7 @@ describe('CA-16 : modifier ses informations', () => {
   it('envoie seulement les champs donnés, avec le jeton, et renvoie l’utilisateur', async () => {
     fetchMock.mockResolvedValue(json(200, { user }));
     expect(await updateProfile({ first_name: 'Anaïs' })).toEqual(user);
-    expect(sent()).toEqual({ url: 'https://mindboard-api-a8lr.onrender.com/me', method: 'PATCH', auth: 'Bearer jeton-ana', body: { first_name: 'Anaïs' } });
+    expect(sent()).toEqual({ url: 'https://mindboard-api.vercel.app/me', method: 'PATCH', auth: 'Bearer jeton-ana', body: { first_name: 'Anaïs' } });
   });
 
   it('un changement d’email part avec le mot de passe actuel', async () => {
@@ -57,11 +57,11 @@ describe('CA-19 : supprimer son compte', () => {
   it('envoie le mot de passe, puis efface le jeton et les réglages de ce compte seulement', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     await deleteAccount(1, 'secret-1234');
-    expect(sent()).toMatchObject({ method: 'DELETE', url: 'https://mindboard-api-a8lr.onrender.com/me', body: { password: 'secret-1234' } });
+    expect(sent()).toMatchObject({ method: 'DELETE', url: 'https://mindboard-api.vercel.app/me', body: { password: 'secret-1234' } });
     expect(store).not.toHaveProperty('token');
     expect(store).not.toHaveProperty('favorites:1');
     expect(store['favorites:2']).toEqual([9]);
-    expect(store.apiUrl).toBe('https://mindboard-api-a8lr.onrender.com');
+    expect(store.apiUrl).toBe('https://mindboard-api.vercel.app');
   });
 
   it('mot de passe faux (403) : rien n’est effacé', async () => {

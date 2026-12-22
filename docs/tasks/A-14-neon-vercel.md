@@ -9,7 +9,7 @@ branche: A-14-neon-vercel
 
 ## Objectif
 
-Remplacer Render et Supabase : l'API en ligne sur Vercel, reliée à la base Neon.
+Changer d'hébergement : l'API en ligne sur Vercel, reliée à la base Neon.
 
 ## Dépendances
 
@@ -43,15 +43,16 @@ Mis en place :
 - [x] Variables et trois secrets saisis dans Vercel, pour Production et Preview.
 - [x] Clés Gemini, OpenRouter et Groq dans Vercel et dans le `.env` ; les trois répondent en local (`scripts/test-llm-keys.mjs`).
 - [x] Pages [neon.md](../config/neon.md) et [vercel.md](../config/vercel.md), `.env.example` à jour.
+- [x] Adresse Vercel par défaut dans l'extension, ses tests, `docs/api.md` et le README ; ancien hébergeur retiré du dépôt.
 
 À faire :
 
 - [x] Branche committée et poussée le 23 décembre 2026.
 - [ ] Contrôler le déploiement d'essai, puis la production : `/health`, connexion, carte, résumé.
-- [ ] Mettre l'adresse Vercel dans l'extension (`storage.ts`, `player.ts`, `manifest.json`, `options.html` et leurs tests), `docs/api.md` et le README.
 - [ ] Remplacer les comptes admin en `@test.fr` avant l'ouverture au public.
 - [ ] Ajouter A-14 au backlog et mettre à jour `docs/CURRENTS.md`, avec l'accord de la propriétaire.
-- [ ] Une fois l'extension basculée : arrêter Render, retirer `render.yaml`, `docs/config/render.md`, `docs/config/supabase.md` et `db/supabase/`.
+- [ ] Supprimer le service de l'ancien hébergeur dans son tableau de bord (à faire par la propriétaire).
+- [ ] Retirer `docs/config/supabase.md` et `db/supabase/`, si la propriétaire le confirme.
 
 ## Preuves de recette
 

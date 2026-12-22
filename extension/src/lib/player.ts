@@ -5,7 +5,7 @@ import { youtubeThumbnail } from './card-images';
 const YOUTUBE_HOST = 'www.youtube.com'; // pas « youtube-nocookie », que certains réseaux bloquent
 export const YOUTUBE_ORIGIN = `https://${YOUTUBE_HOST}/*`;
 /** Origine annoncée au lecteur YouTube, qui refuse une page d'extension sans origine (erreur 153). */
-const REFERER = 'https://mindboard-api-a8lr.onrender.com/';
+const REFERER = 'https://mindboard-api.vercel.app/';
 const RULE_ID = 1;
 const FRAME_RULE_ID = 2;
 

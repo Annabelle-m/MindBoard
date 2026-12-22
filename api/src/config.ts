@@ -8,7 +8,7 @@ const port = z.coerce.number().int().min(1).max(65535);
 
 const envSchema = z.object({
   API_PORT: port.default(3000),
-  // Hébergeur (Render) : il impose le port par PORT, prioritaire sur API_PORT
+  // Si l'hébergeur impose son port par PORT, il est prioritaire sur API_PORT
   PORT: port.optional(),
   // 127.0.0.1 en local ; 0.0.0.0 chez l'hébergeur, pour être joignable depuis son proxy
   API_HOST: z.string().min(1).default('127.0.0.1'),

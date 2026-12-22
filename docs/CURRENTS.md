@@ -18,7 +18,7 @@ Références : [règles de travail](../AGENTS.md), [backlog](BACKLOG.md), tâche
 
 - **Base de données en local** : `cp .env.example .env` (remplacer les « change-me »), puis `docker compose up -d`. Recette SQL : `bash scripts/recette/recette-bdd.sh`. Les scripts de `db/init/` ne s'exécutent qu'à l'initialisation d'un volume vide ; après une modification, lancer une fois les scripts manquants de `db/maj/`, qui gardent les données, ou recréer le volume avec `docker compose down -v` (efface les données). Cela vaut pour la base Docker locale ; sur Neon, appliquer les scripts de `db/maj/`. `.gitattributes` force LF sur les `.sh` et `.sql`, sinon ils échouent dans le conteneur.
 
-- **Base de production (Neon)** : la base est hébergée sur Neon. Le schéma s'y applique avec le rôle propriétaire (`db/init/`, puis les scripts de `db/maj/` pour les bases déjà créées) ; l'API s'y connecte avec le rôle `veille_api`, en SSL, avec l'URL du `.env` (jamais dans le dépôt). Les tests de l'API tournent sur la base Docker `mindboard_test`, jamais sur Neon. Procédure à écrire dans `docs/config/neon.md` (voir TODO). Les anciennes pages `config/supabase.md` et `config/render.md` ne sont plus à jour.
+- **Base de production (Neon)** : la base est hébergée sur Neon. Le schéma s'y applique avec le rôle propriétaire (`db/init/`, puis les scripts de `db/maj/` pour les bases déjà créées) ; l'API s'y connecte avec le rôle `veille_api`, en SSL, avec l'URL du `.env` (jamais dans le dépôt). Les tests de l'API tournent sur la base Docker `mindboard_test`, jamais sur Neon. Procédure à écrire dans `docs/config/neon.md` (voir TODO). L'ancienne page `config/supabase.md` n'est plus à jour.
 
 - **Mettre à jour son poste après la fusion du 16 décembre** : `git pull`, puis `npm install` dans `api/` et dans `extension/`, `npm run build` dans `extension/`, recharger l'extension (sa politique de sécurité a changé) et relancer l'API.
 
@@ -91,7 +91,7 @@ Prochaines tâches : **passage à Neon et mise en ligne sur Vercel** (à créer 
 
 - [ ] Créer le projet Neon, les deux rôles (propriétaire et `veille_api`) et appliquer le schéma (`db/init/`, `db/maj/`).
 - [ ] Écrire `docs/config/neon.md` et `docs/config/vercel.md`, mettre à jour `.env.example` et le README.
-- [ ] Retirer ou archiver `docs/config/supabase.md`, `docs/config/render.md` et `db/supabase/` s'ils ne servent plus.
+- [ ] Retirer ou archiver `docs/config/supabase.md` et `db/supabase/` s'ils ne servent plus.
 - [ ] Ajouter au backlog la tâche « Neon et Vercel ».
 ## VALIDATIONS
 

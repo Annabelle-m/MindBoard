@@ -20,7 +20,7 @@ describe('listLlmKeys', () => {
   it('clés enregistrées : URL, modèle, 4 derniers caractères et celle qui est utilisée', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { llm_keys: [stored] }));
     expect(await listLlmKeys()).toEqual([stored]);
-    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/me/llm-keys');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api.vercel.app/me/llm-keys');
   });
 
   it('erreur → propagée', async () => {
@@ -33,7 +33,7 @@ it.each([true, false])('CA-16 : utiliser une clé ou non (%s) → PATCH, sans la
   fetchMock.mockResolvedValueOnce(json(200, { llm_key: { ...stored, active } }));
   await setLlmKeyActive(3, active);
   const [url, init] = fetchMock.mock.calls[0];
-  expect([url, init.method, JSON.parse(init.body)]).toEqual(['https://mindboard-api-a8lr.onrender.com/me/llm-keys/3', 'PATCH', { active }]);
+  expect([url, init.method, JSON.parse(init.body)]).toEqual(['https://mindboard-api.vercel.app/me/llm-keys/3', 'PATCH', { active }]);
 });
 
 describe('addLlmKey (CA-7 : la clé n\'est jamais conservée dans l\'extension)', () => {
@@ -42,7 +42,7 @@ describe('addLlmKey (CA-7 : la clé n\'est jamais conservée dans l\'extension)'
     const before = JSON.stringify(storage);
     expect(await addLlmKey({ base_url: 'https://api.openai.com/v1', model: 'gpt-4o-mini', api_key: 'sk-secret-1234' })).toEqual(stored);
     const [url, init] = fetchMock.mock.calls[0];
-    expect([url, init.method]).toEqual(['https://mindboard-api-a8lr.onrender.com/me/llm-keys', 'POST']);
+    expect([url, init.method]).toEqual(['https://mindboard-api.vercel.app/me/llm-keys', 'POST']);
     expect(JSON.parse(init.body)).toEqual({ base_url: 'https://api.openai.com/v1', model: 'gpt-4o-mini', api_key: 'sk-secret-1234' });
     expect(JSON.stringify(storage)).toBe(before);
     expect(JSON.stringify(storage)).not.toContain('sk-secret');
@@ -59,7 +59,7 @@ describe('deleteLlmKey', () => {
   it('CA-5 : DELETE /me/llm-keys/:id → 204', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await deleteLlmKey(3);
-    expect([fetchMock.mock.calls[0][0], fetchMock.mock.calls[0][1].method]).toEqual(['https://mindboard-api-a8lr.onrender.com/me/llm-keys/3', 'DELETE']);
+    expect([fetchMock.mock.calls[0][0], fetchMock.mock.calls[0][1].method]).toEqual(['https://mindboard-api.vercel.app/me/llm-keys/3', 'DELETE']);
   });
 
   it('déjà supprimée ailleurs (404) → pas d\'erreur', async () => {

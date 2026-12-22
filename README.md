@@ -105,11 +105,11 @@ L'IA est gratuite et incluse dans MindBoard : plusieurs services gratuits prenne
 
 Si l'extension n'arrive pas à joindre le serveur (message d'erreur à la connexion, pages vides) :
 
-1. Attends une minute puis réessaie : le serveur était peut-être en veille.
-2. Ouvre l'adresse de l'API dans un onglet (`https://mindboard-api-a8lr.onrender.com/health`). Si la page ne répond pas, le problème vient du serveur et non de l'extension.
+1. Réessaie après quelques secondes.
+2. Ouvre l'adresse de l'API dans un onglet (`https://mindboard-api.vercel.app/health`). Si la page ne répond pas, le problème vient du serveur et non de l'extension.
 3. **Sous Firefox**, ouvre `about:addons`, clique sur MindBoard, puis sur l'onglet **Permissions** et vérifie que l'accès au site de l'API est autorisé.
 
-> Le serveur hébergé gratuitement se met en veille quand personne ne l'utilise. La première requête après une pause peut prendre jusqu'à une minute : si la connexion échoue, patiente un peu et réessaie.
+> Le serveur et la base se mettent en veille quand personne ne les utilise. La première requête après une pause peut être un peu plus lente.
 
 ## Lancer le projet en local (API et base de données)
 
