@@ -4,7 +4,7 @@
 
 ## Généralités
 
-- **URL de base** : configurable dans l'extension (page d'options) ; par défaut l'API hébergée `https://mindboard-api-a8lr.onrender.com` ([docs/config/render.md](config/render.md)), `http://localhost:3000` en développement.
+- **URL de base** : configurable dans l'extension (page d'options) ; par défaut l'API hébergée `https://mindboard-api.vercel.app` ([docs/config/vercel.md](config/vercel.md)), `http://localhost:3000` en développement.
 - **Format** : JSON en entrée et en sortie (`Content-Type: application/json`), UTF-8. Dates au format ISO 8601 (`2026-12-15T09:00:00.000Z`). Identifiants : nombres entiers.
 - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes sauf `GET /health`, `POST /auth/register`, `POST /auth/login` et `POST /auth/reset-password`. Jeton JWT HS256 valable 30 jours. S'il a plus de 24 h, la réponse contient un nouveau jeton dans `X-Session-Token`, à utiliser à la place ([D-03](tasks/lot-0-cadrage.md)).
 - **Clé LLM à sec** : quand la clé de l'utilisateur a répondu 429 ou 402 et qu'un fournisseur gratuit a pris le relais, la réponse réussie de `POST /generations`, `POST /generations/:id/exercises`, `POST /exercises/:id/attempts` et `POST /recommendations/refresh` contient `X-LLM-Warning: user-key-quota` ([cle-api CA-18](specs/cle-api.md)).

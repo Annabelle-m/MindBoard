@@ -230,4 +230,20 @@ describe('création des comptes admin', () => {
   ])('CA-13 : %o est refusé', (change, variable) => {
     expect(() => readAdminAccounts({ ...env, ...change })).toThrow(variable);
   });
+
+  it('CA-13 : ADMIN_2 est facultatif, absent ou vide, seul le premier compte est lu', () => {
+    const only1 = { ADMIN_1_EMAIL: 'chef@exemple.fr', ADMIN_1_PASSWORD: 'mot-de-passe-1' };
+    expect(readAdminAccounts(only1).map((a) => a.email)).toEqual(['chef@exemple.fr']);
+    expect(readAdminAccounts({ ...only1, ADMIN_2_EMAIL: '', ADMIN_2_PASSWORD: '' }).map((a) => a.email)).toEqual(['chef@exemple.fr']);
+  });
+
+  it.each([
+    [{ ADMIN_2_EMAIL: 'ana@exemple.fr' }, 'ADMIN_2_PASSWORD'],
+    [{ ADMIN_2_PASSWORD: 'mot-de-passe-2' }, 'ADMIN_2_EMAIL'],
+    [{ ADMIN_1_EMAIL: undefined }, 'ADMIN_1_EMAIL'],
+    [{ ADMIN_1_PASSWORD: '' }, 'ADMIN_1_PASSWORD'],
+  ])('CA-13 : %o est refusé quand ADMIN_2 est facultatif', (change, variable) => {
+    const base = { ADMIN_1_EMAIL: 'chef@exemple.fr', ADMIN_1_PASSWORD: 'mot-de-passe-1' };
+    expect(() => readAdminAccounts({ ...base, ...change })).toThrow(variable);
+  });
 });

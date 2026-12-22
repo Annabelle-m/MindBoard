@@ -281,6 +281,12 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 - Les choix sont corrigés par l'API sans IA ; l'IA corrige les réponses écrites et le code, avec une explication.
 - Spec : [cours.md](specs/cours.md) CA-6 à CA-19.
 
+### A-14 · API sur Vercel et base sur Neon (M, ajoutée le 22 décembre, dépend de A-01)
+
+- L'API en ligne sur Vercel, reliée à la base Neon avec `veille_api` ; l'extension l'utilise par défaut.
+- Aucun secret dans le dépôt : ils sont saisis dans Vercel. Pages [vercel.md](config/vercel.md) et [neon.md](config/neon.md).
+- Spec : [socle-api.md](specs/socle-api.md) CA-10 et CA-11.
+
 ## Lot 6 — Idées pour plus tard (C)
 
 - **I-01** · Transcription des vidéos YouTube comme contenu de la carte, quand elle est disponible.

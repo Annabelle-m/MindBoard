@@ -1,4 +1,4 @@
-// npm run create-admins : crée les deux comptes admin décrits dans .env (ADMIN_1_* et ADMIN_2_*).
+// npm run create-admins : crée le compte admin ADMIN_1_* de .env, et ADMIN_2_* s'il est renseigné.
 // Se connecte avec le rôle propriétaire (POSTGRES_USER), seul autorisé à écrire users.is_admin.
 import pg from 'pg';
 import { createAdmins, readAdminAccounts } from '../src/admins.ts';
@@ -22,7 +22,7 @@ try {
   } finally {
     await client.end();
   }
-  console.log(`Comptes admin prêts : ${accounts.map((a) => a.email).join(', ')}`);
+  console.log(`Compte(s) admin prêt(s) : ${accounts.map((a) => a.email).join(', ')}`);
 } catch (error) {
   console.error(`Échec : ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;

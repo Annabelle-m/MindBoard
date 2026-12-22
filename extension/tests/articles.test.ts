@@ -22,7 +22,7 @@ beforeEach(() => void installFakeChrome({ token: 'jeton' }));
 describe('listArticles : cartes et leurs dernières générations', () => {
   const serve = (routes: Record<string, unknown>) => {
     const fetchMock = vi.fn(async (url: string) =>
-      new Response(JSON.stringify(routes[url.replace('https://mindboard-api-a8lr.onrender.com', '')]), { status: 200 }));
+      new Response(JSON.stringify(routes[url.replace('https://mindboard-api.vercel.app', '')]), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
   };

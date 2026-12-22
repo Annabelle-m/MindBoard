@@ -9,8 +9,8 @@ let store: Record<string, unknown>;
 beforeEach(() => { store = installFakeChrome(); });
 
 describe("URL de l'API", () => {
-  it('CA-4 : valeur par défaut https://mindboard-api-a8lr.onrender.com', async () => {
-    expect(await getApiUrl()).toBe('https://mindboard-api-a8lr.onrender.com');
+  it('CA-4 : valeur par défaut https://mindboard-api.vercel.app', async () => {
+    expect(await getApiUrl()).toBe('https://mindboard-api.vercel.app');
   });
 
   it('CA-4 : la barre oblique finale est retirée et la valeur conservée', async () => {

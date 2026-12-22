@@ -21,11 +21,11 @@ beforeEach(() => {
 });
 
 describe('URL de base', () => {
-  it('CA-4 : sans réglage, appelle https://mindboard-api-a8lr.onrender.com', async () => {
+  it('CA-4 : sans réglage, appelle https://mindboard-api.vercel.app', async () => {
     fetchMock.mockResolvedValue(json(200, { status: 'ok' }));
     await api('/health', { auth: false });
-    expect(DEFAULT_API_URL).toBe('https://mindboard-api-a8lr.onrender.com');
-    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api-a8lr.onrender.com/health');
+    expect(DEFAULT_API_URL).toBe('https://mindboard-api.vercel.app');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://mindboard-api.vercel.app/health');
   });
 
   it("CA-4 : l'URL réglée dans les options est utilisée à l'appel suivant", async () => {

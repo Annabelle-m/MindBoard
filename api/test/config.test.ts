@@ -24,7 +24,7 @@ describe('CA-1 : configuration validée au démarrage', () => {
     });
   });
 
-  it('Render : PORT est prioritaire sur API_PORT et API_HOST choisit l\'adresse d\'écoute', () => {
+  it('Hébergeur : PORT est prioritaire sur API_PORT et API_HOST choisit l\'adresse d\'écoute', () => {
     const config = loadConfig({ ...valid, API_PORT: '3000', PORT: '10000', API_HOST: '0.0.0.0' });
     expect(config).toMatchObject({ host: '0.0.0.0', port: 10000 });
   });
@@ -34,6 +34,10 @@ describe('CA-1 : configuration validée au démarrage', () => {
     const { database } = loadConfig({ ...valid, POSTGRES_SSL_CA: caPath });
     expect(database.ssl).toEqual({ ca: readFileSync(caPath, 'utf8'), rejectUnauthorized: true });
     expect(loadConfig({ ...valid, POSTGRES_SSL_CA: '' }).database).not.toHaveProperty('ssl');
+  });
+
+  it('CA-11 (Neon) : POSTGRES_SSL_CA=system active le SSL vérifié avec les autorités fournies par Node', () => {
+    expect(loadConfig({ ...valid, POSTGRES_SSL_CA: 'system' }).database.ssl).toEqual({ rejectUnauthorized: true });
   });
 
   it('Supabase : refuse un POSTGRES_SSL_CA illisible sans afficher le chemin', () => {
