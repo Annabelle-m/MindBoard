@@ -1,5 +1,5 @@
 -- A-11 : ajoute le code de récupération (mot de passe oublié) à une base déjà créée, sans toucher aux données existantes.
--- À exécuter une fois, avec le rôle propriétaire (sur Supabase : SQL Editor). Aucune nouvelle table : 03-apres-schema.sql n'est pas à rejouer.
+-- À exécuter une fois, avec le rôle propriétaire (sur Neon : SQL Editor).
 -- Une base créée depuis db/init/ contient déjà cette colonne.
 -- docker compose exec -T db psql -U mindboard_owner -d mindboard -v ON_ERROR_STOP=1 < db/maj/A-11-mot-de-passe-oublie.sql
 

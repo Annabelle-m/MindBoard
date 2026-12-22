@@ -46,7 +46,7 @@ Schéma : colonne `users.recovery_code_hash` ([docs/schema.md](../schema.md)), s
 
 ## Reste à faire / validations à reprendre
 
-- [ ] Sur Supabase : exécuter `db/maj/A-11-mot-de-passe-oublie.sql` dans le SQL Editor (ajoute une colonne, ne vide rien). À faire **avant** de lancer l'API de cette branche : sans la colonne, inscription et connexion échouent.
+- [x] Mise à jour de l'ancienne base hébergée : sans objet, la base Neon a été créée avec cette colonne. Pour une autre base déjà créée : `db/maj/A-11-mot-de-passe-oublie.sql`, **avant** de lancer l'API.
 - [ ] Relecture par le binôme, ajout de A-11 au backlog, puis mise à jour de `docs/CURRENTS.md` avant la fusion.
 - [ ] `npm run check:chrome` signale toujours l'erreur CSP de la page de génération (gestionnaire inline de la section piégée du faux LLM) : déjà présente sur `main`, sans lien avec A-11.
 

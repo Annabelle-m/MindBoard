@@ -1,5 +1,5 @@
 -- A-10 : ajoute les abonnements de Mes Favoris à une base déjà créée, sans toucher aux données existantes.
--- À exécuter une fois, avec le rôle propriétaire (sur Supabase : SQL Editor), puis rejouer db/supabase/03-apres-schema.sql.
+-- À exécuter une fois, avec le rôle propriétaire (sur Neon : SQL Editor).
 -- Une base créée depuis db/init/ contient déjà ces tables.
 -- docker compose exec -T db psql -U mindboard_owner -d mindboard -v ON_ERROR_STOP=1 < db/maj/A-10-favoris.sql
 

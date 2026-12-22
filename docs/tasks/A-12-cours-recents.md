@@ -40,4 +40,4 @@ A-06, B-09 et B-12 : terminées.
 ## Preuves de recette
 
 - 16 décembre, navigateur Chromium et fausse API : un cours jamais ouvert, lu en trois fois, passe de 0 à 20 puis 50 %, puis à 100 % une fois tous les exercices faits.
-- 16 décembre : tables ajoutées aux bases Docker et Supabase d'Annabelle, sans perte de données.
+- 16 décembre : tables ajoutées aux bases Docker et hébergée d'Annabelle, sans perte de données.

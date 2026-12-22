@@ -1,5 +1,5 @@
 -- A-10 (retours de Tom) : un élément supprimé du fil reste caché. À exécuter une fois, avec le rôle propriétaire
--- (sur Supabase : SQL Editor), après db/maj/A-10-favoris.sql. Sans effet si la colonne existe déjà. Aucune donnée n'est effacée.
+-- (sur Neon : SQL Editor), après db/maj/A-10-favoris.sql. Sans effet si la colonne existe déjà. Aucune donnée n'est effacée.
 -- docker compose exec -T db psql -U mindboard_owner -d mindboard -v ON_ERROR_STOP=1 < db/maj/A-10b-favoris-supprimer.sql
 
 BEGIN;

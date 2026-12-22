@@ -51,7 +51,7 @@ Mis en place :
 À faire :
 
 - [ ] Supprimer le service de l'ancien hébergeur dans son tableau de bord (à faire par la propriétaire).
-- [ ] Retirer `docs/config/supabase.md` et `db/supabase/`, si la propriétaire le confirme.
+- [x] Ancienne configuration de base retirée du dépôt, à la demande de la propriétaire (23 décembre).
 
 ## Preuves de recette
 
