@@ -26,6 +26,18 @@ Le mot de passe se copie depuis **Connect**, seul : dans l'URL, le `@` qui le su
 
 Exécuter le script de `db/maj/` concerné dans le **SQL Editor**, avec `neondb_owner`, une seule fois.
 
+La base Neon a été créée avec le schéma complet : aucun des scripts ci-dessous n'y est à passer. Pour une base plus ancienne (Docker, par exemple), passer ceux qui manquent, dans l'ordre :
+
+1. [`db/maj/A-09-recommandations.sql`](../../db/maj/A-09-recommandations.sql) : tables `preferences` et `recommendations` ;
+2. [`db/maj/A-10-favoris.sql`](../../db/maj/A-10-favoris.sql) : tables `subscriptions` et `feed_items` (Mes Favoris) ;
+3. [`db/maj/A-10b-favoris-supprimer.sql`](../../db/maj/A-10b-favoris-supprimer.sql) : colonne `feed_items.dismissed` (élément supprimé du fil). Sans effet si la base a déjà passé la nouvelle version du script 2 : il peut être exécuté dans tous les cas.
+4. [`db/maj/A-11-mot-de-passe-oublie.sql`](../../db/maj/A-11-mot-de-passe-oublie.sql) : colonne `users.recovery_code_hash` (mot de passe oublié) ;
+5. [`db/maj/A-09-langue-et-sites.sql`](../../db/maj/A-09-langue-et-sites.sql) : langue des résumés et des cours, et table `trusted_domains` ;
+6. [`db/maj/A-12-A-13-cours.sql`](../../db/maj/A-12-A-13-cours.sql) : progression des cours et exercices ;
+7. [`db/maj/A-07-plusieurs-cles.sql`](../../db/maj/A-07-plusieurs-cles.sql) : plusieurs clés LLM par utilisateur, une active au plus. À passer en même temps que la nouvelle version de l'API.
+
+Un script déjà passé échoue sur `relation … already exists` sans rien modifier, grâce à sa transaction.
+
 ## Contrôles
 
 - 17 tables, toutes à `neondb_owner` ; 72 lignes dans `trusted_domains` et 2 dans `blocked_domains` au départ.

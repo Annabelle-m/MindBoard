@@ -38,7 +38,7 @@ Choix validés par Tom le 16 décembre :
 - **Pas de tâche planifiée** : rafraîchissement à l'ouverture de la page, si la dernière lecture date de plus de 30 minutes, et bouton « Actualiser ».
 - **Pas de carte automatique** : mêmes actions que les recommandations (Cours, Résumé, Garder).
 - **Retours de Tom (16 décembre, après la première fusion)** : « Mes abonnements » en haut de la page ; chaque élément du fil peut être supprimé (CA-15). Un élément supprimé est **caché** (`feed_items.dismissed`), pas effacé : le flux le contient encore, et un rafraîchissement le recréerait sinon. Script `db/maj/A-10b-favoris-supprimer.sql` pour une base qui a déjà les tables.
-- **Schéma** : deux tables nouvelles, rien de changé aux autres. Script `db/maj/A-10-favoris.sql` pour une base déjà créée (Supabase), sans perte de données.
+- **Schéma** : deux tables nouvelles, rien de changé aux autres. Script `db/maj/A-10-favoris.sql` pour une base déjà créée, sans perte de données.
 
 Sujets pour l'oral :
 
@@ -49,7 +49,7 @@ Sujets pour l'oral :
 ## Reste à faire / validations à reprendre
 
 - [ ] Relecture par Annabelle.
-- [ ] Mettre à jour la base Supabase : exécuter `db/maj/A-10-favoris.sql` (si pas encore fait), puis `db/maj/A-10b-favoris-supprimer.sql`, puis rejouer `db/supabase/03-apres-schema.sql` ([procédure](../config/supabase.md#mettre-à-jour-une-base-déjà-créée)).
+- [x] Mise à jour de l'ancienne base hébergée : sans objet, la base Neon a été créée avec ces tables ([procédure pour une autre base](../config/neon.md#faire-évoluer-le-schéma)).
 - [ ] Essai de bout en bout dans Chrome et Firefox sur de vrais sites : s'abonner depuis un blog et depuis une vidéo YouTube, ouvrir Mes Favoris, lancer un résumé.
 - [ ] **YouTube, à vérifier sur le vrai site** : la chaîne d'une vidéo est lue dans les données de la page (`videoDetails`), vérifiées contre l'identifiant de la vidéo affichée. Si YouTube change ce format, le popup envoie l'adresse de la vidéo et l'API la relit ; depuis l'Europe, YouTube peut alors répondre par sa page de consentement (`NO_FEED`). Résultat attendu : « Abonné » depuis une vidéo et depuis la page d'une chaîne.
 - [ ] `check:chrome` : « aucune erreur dans les pages » échoue déjà sur `main` (gestionnaire inline bloqué par la CSP dans la vue d'une génération) ; « A-09 CA-15 garder » échoue une fois sur deux, avec ou sans cette tâche. Sans lien avec A-10, à reprendre à part.

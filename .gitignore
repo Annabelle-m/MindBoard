@@ -2,7 +2,7 @@
 .env
 .env.*
 !.env.example
-# Certificat racine de Supabase (docs/config/supabase.md)
+# Certificats racine (POSTGRES_SSL_CA)
 *.crt
 
 # Dépendances et fichiers générés

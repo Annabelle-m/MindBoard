@@ -59,8 +59,8 @@ A-05 (client LLM), B-12 (accueil) et B-13 (profil) : terminées.
 - [ ] Relecture par Tom.
 - [ ] Essai de bout en bout dans Chrome et Firefox avec un vrai compte : ajouter un sujet, attendre les propositions, lancer un cours.
 - [ ] Relire la liste des sites vérifiés (`db/init/02-seed.sql`) et l'ajuster à deux.
-- [ ] Supprimer la table `recommendation_languages` des bases Docker et Supabase d'Annabelle : elle vient d'un essai abandonné et ne sert plus.
-- [x] Base Supabase mise à jour le 16 décembre (recommandations, puis langue et sites vérifiés). Pour une autre base déjà créée : [procédure](../config/supabase.md#mettre-à-jour-une-base-déjà-créée).
+- [ ] Supprimer la table `recommendation_languages` de la base Docker d'Annabelle : elle vient d'un essai abandonné et ne sert plus.
+- [x] Ancienne base hébergée mise à jour le 16 décembre (recommandations, puis langue et sites vérifiés). Pour une autre base déjà créée : [procédure](../config/neon.md#faire-évoluer-le-schéma).
 
 ## Preuves de recette
 

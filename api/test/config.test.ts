@@ -29,7 +29,7 @@ describe('CA-1 : configuration validée au démarrage', () => {
     expect(config).toMatchObject({ host: '0.0.0.0', port: 10000 });
   });
 
-  it('Supabase : POSTGRES_SSL_CA active le SSL vérifié avec ce certificat', () => {
+  it('SSL : POSTGRES_SSL_CA active le SSL vérifié avec ce certificat', () => {
     const caPath = fileURLToPath(import.meta.url);
     const { database } = loadConfig({ ...valid, POSTGRES_SSL_CA: caPath });
     expect(database.ssl).toEqual({ ca: readFileSync(caPath, 'utf8'), rejectUnauthorized: true });
@@ -40,7 +40,7 @@ describe('CA-1 : configuration validée au démarrage', () => {
     expect(loadConfig({ ...valid, POSTGRES_SSL_CA: 'system' }).database.ssl).toEqual({ rejectUnauthorized: true });
   });
 
-  it('Supabase : refuse un POSTGRES_SSL_CA illisible sans afficher le chemin', () => {
+  it('SSL : refuse un POSTGRES_SSL_CA illisible sans afficher le chemin', () => {
     expect(() => loadConfig({ ...valid, POSTGRES_SSL_CA: '/introuvable/ca.crt' }))
       .toThrow(/^(?![^]*introuvable)[^]*POSTGRES_SSL_CA/);
   });
