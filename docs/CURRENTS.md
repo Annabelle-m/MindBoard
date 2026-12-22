@@ -1,6 +1,6 @@
 # État du projet
 
-MindBoard est une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL. **Au 16 décembre, 15 h 30, tout le code est fusionné dans `main`** : les lots 1 à 4, l'espace admin et les fonctionnalités ajoutées en cours de route (recommandations, Mes Favoris, mot de passe oublié, cours suivis, exercices corrigés). Le projet est maintenant un projet réel, porté par une seule personne. Il reste le passage à Neon et à Vercel, le README (E-04) et les essais à la main dans Firefox.
+MindBoard est une extension Chrome/Firefox qui enregistre des liens sur un whiteboard de veille, avec résumés et cours générés par IA, adossée à une API Node/TypeScript et à PostgreSQL. **Au 16 décembre, 15 h 30, tout le code est fusionné dans `main`** : les lots 1 à 4, l'espace admin et les fonctionnalités ajoutées en cours de route (recommandations, Mes Favoris, mot de passe oublié, cours suivis, exercices corrigés). Le projet est maintenant un projet réel, porté par une seule personne. Depuis le 23 décembre, l'API est en ligne sur Vercel (`https://mindboard-api.vercel.app`) et la base sur Neon (A-14). Il reste le README (E-04) et les essais à la main dans Firefox.
 
 Le projet a été redémarré le 15 décembre : la base du 14 décembre n'existe plus. Le schéma compte aujourd'hui 17 tables ([schéma relationnel](schema.md)). Décisions D-01 à D-06 : [lot-0-cadrage.md](tasks/lot-0-cadrage.md) ; specs dans [specs/](specs/) ; contrat d'API dans [api.md](api.md).
 
@@ -18,7 +18,7 @@ Références : [règles de travail](../AGENTS.md), [backlog](BACKLOG.md), tâche
 
 - **Base de données en local** : `cp .env.example .env` (remplacer les « change-me »), puis `docker compose up -d`. Recette SQL : `bash scripts/recette/recette-bdd.sh`. Les scripts de `db/init/` ne s'exécutent qu'à l'initialisation d'un volume vide ; après une modification, lancer une fois les scripts manquants de `db/maj/`, qui gardent les données, ou recréer le volume avec `docker compose down -v` (efface les données). Cela vaut pour la base Docker locale ; sur Neon, appliquer les scripts de `db/maj/`. `.gitattributes` force LF sur les `.sh` et `.sql`, sinon ils échouent dans le conteneur.
 
-- **Base de production (Neon)** : la base est hébergée sur Neon. Le schéma s'y applique avec le rôle propriétaire (`db/init/`, puis les scripts de `db/maj/` pour les bases déjà créées) ; l'API s'y connecte avec le rôle `veille_api`, en SSL, avec l'URL du `.env` (jamais dans le dépôt). Les tests de l'API tournent sur la base Docker `mindboard_test`, jamais sur Neon. Procédure à écrire dans `docs/config/neon.md` (voir TODO). L'ancienne page `config/supabase.md` n'est plus à jour.
+- **Base de production (Neon)** : la base est hébergée sur Neon. Le schéma s'y applique avec le rôle propriétaire (`db/init/`, puis les scripts de `db/maj/` pour les bases déjà créées) ; l'API s'y connecte avec le rôle `veille_api`, en SSL, avec l'URL du `.env` (jamais dans le dépôt). Les tests de l'API tournent sur la base Docker `mindboard_test`, jamais sur Neon. Procédures : [neon.md](config/neon.md) et [vercel.md](config/vercel.md). L'ancienne page `config/supabase.md` n'est plus à jour.
 
 - **Mettre à jour son poste après la fusion du 16 décembre** : `git pull`, puis `npm install` dans `api/` et dans `extension/`, `npm run build` dans `extension/`, recharger l'extension (sa politique de sécurité a changé) et relancer l'API.
 
@@ -81,18 +81,22 @@ Ajoutées le 16 décembre :
 - [x] [A-12](tasks/A-12-cours-recents.md) · Cours récemment consultés
 - [x] [A-13](tasks/A-13-exercices.md) · Exercices interactifs corrigés
 
+Mise en ligne :
+
+- [x] [A-14](tasks/A-14-neon-vercel.md) · API sur Vercel et base sur Neon (contrôle du 23 décembre : 515 tests de l'API et 356 de l'extension ; inscription, connexion, carte et résumé faits en ligne)
+
 Une case cochée veut dire « code fusionné ». Les fichiers de tâche restent « en cours » tant que la relecture du diff par la propriétaire et les essais à la main ne sont pas faits.
 
-Prochaines tâches : **passage à Neon et mise en ligne sur Vercel** (à créer dans le backlog), puis E-04 (README), R-03 (données de démonstration), R-04 (Firefox), R-05 (persistance).
+Prochaines tâches : E-04 (README), R-03 (données de démonstration), R-04 (Firefox), R-05 (persistance).
 
 ## TODO
 
 <!-- Actions qui ne relèvent d'aucune tâche du backlog. -->
 
-- [ ] Créer le projet Neon, les deux rôles (propriétaire et `veille_api`) et appliquer le schéma (`db/init/`, `db/maj/`).
-- [ ] Écrire `docs/config/neon.md` et `docs/config/vercel.md`, mettre à jour `.env.example` et le README.
+- [x] Créer le projet Neon, les deux rôles (propriétaire et `veille_api`) et appliquer le schéma (`db/init/`, `db/maj/`).
+- [x] Écrire `docs/config/neon.md` et `docs/config/vercel.md`, mettre à jour `.env.example` et le README.
 - [ ] Retirer ou archiver `docs/config/supabase.md` et `db/supabase/` s'ils ne servent plus.
-- [ ] Ajouter au backlog la tâche « Neon et Vercel ».
+- [x] Ajouter au backlog la tâche « Neon et Vercel ».
 ## VALIDATIONS
 
 <!-- Contrôles de validation, avec la tâche du backlog qui les porte. Cocher quand la preuve est dans le fichier de la tâche. -->

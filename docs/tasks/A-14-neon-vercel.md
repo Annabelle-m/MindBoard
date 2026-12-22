@@ -1,6 +1,6 @@
 ---
-statut: en cours
-backlog: A-14 (à ajouter au backlog par la propriétaire)
+statut: terminée
+backlog: A-14
 responsable: Annabelle
 branche: A-14-neon-vercel
 ---
@@ -44,16 +44,16 @@ Mis en place :
 - [x] Clés Gemini, OpenRouter et Groq dans Vercel et dans le `.env` ; les trois répondent en local (`scripts/test-llm-keys.mjs`).
 - [x] Pages [neon.md](../config/neon.md) et [vercel.md](../config/vercel.md), `.env.example` à jour.
 - [x] Adresse Vercel par défaut dans l'extension, ses tests, `docs/api.md` et le README ; ancien hébergeur retiré du dépôt.
+- [x] API en ligne contrôlée sur `https://mindboard-api.vercel.app` : `/health`, connexion, carte et résumé.
+- [x] Comptes admin en `@test.fr` supprimés de Neon le 23 décembre 2026, remplacés par le compte de la propriétaire.
+- [x] A-14 ajoutée au backlog, `docs/CURRENTS.md` à jour.
 
 À faire :
 
-- [x] Branche committée et poussée le 23 décembre 2026.
-- [ ] Contrôler le déploiement d'essai, puis la production : `/health`, connexion, carte, résumé.
-- [ ] Remplacer les comptes admin en `@test.fr` avant l'ouverture au public.
-- [ ] Ajouter A-14 au backlog et mettre à jour `docs/CURRENTS.md`, avec l'accord de la propriétaire.
 - [ ] Supprimer le service de l'ancien hébergeur dans son tableau de bord (à faire par la propriétaire).
 - [ ] Retirer `docs/config/supabase.md` et `db/supabase/`, si la propriétaire le confirme.
 
 ## Preuves de recette
 
 - 22 décembre 2026, macOS : 515 tests de l'API passent sur la base Docker ; `vercel build` réussit ; la fonction construite, lancée en local et reliée à Neon par le pooler, répond 200 sur `/health` et 401 sur `/cards` sans jeton et sur une connexion erronée.
+- 23 décembre 2026, en ligne : inscription, connexion, carte et résumé faits depuis l'extension par la propriétaire, et retrouvés dans Neon.

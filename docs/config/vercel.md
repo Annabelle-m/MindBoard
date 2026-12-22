@@ -28,7 +28,7 @@ Ne jamais y mettre `POSTGRES_USER`, `POSTGRES_PASSWORD` ni `ADMIN_*` : l'API n'u
 ## Déployer
 
 - Un push sur une branche crée un déploiement d'essai (Preview), relié à la **même base Neon** que la production.
-- Une fusion dans `main` met à jour la production.
+- Une fusion dans `main` met à jour la production. Le tout premier déploiement du projet est allé en production, même depuis une branche.
 - Contrôle : `https://<adresse>/health` renvoie `{"status":"ok"}`.
 
 ## Erreurs possibles
