@@ -20,6 +20,7 @@ erDiagram
   generations ||--o{ exercises : propose
   exercises ||--o{ exercise_options : "offre des choix"
   exercises ||--o{ exercise_attempts : reçoit
+  users ||--o| generation_usage : "consomme"
   users ||--o{ preferences : renseigne
   preferences ||--o{ recommendations : "donne lieu à"
   users ||--o{ subscriptions : "s'abonne"
@@ -46,6 +47,16 @@ erDiagram
 Supprimer un utilisateur supprime en cascade ses catégories, cartes, générations (avec leurs sources et sections) et sa clé LLM.
 
 L'API met l'email en minuscules avant d'écrire : `Ana@x.fr` et `ana@x.fr` donnent le même compte, et la deuxième inscription est refusée par `users_email_key` (409).
+
+### `generation_usage`
+
+Résumés et cours demandés dans la journée (B-15). Une ligne par utilisateur, séparée de `generations` : supprimer un résumé ne redonne pas d'essai.
+
+| Colonne | Type | Règles |
+| --- | --- | --- |
+| `user_id` | `bigint` | clé primaire, FK → `users`, suppression en cascade |
+| `day` | `date` | jour compté, heure de Paris |
+| `used` | `integer` | 0 ou plus (`generation_usage_used_positive`) |
 
 ### `user_llm_keys`
 
@@ -280,6 +291,7 @@ Créer une génération écrit dans `generations`, puis `generation_sources`, pu
 | `trusted_domains` | `SELECT` |
 | `course_progress` | `SELECT`, `INSERT`, `UPDATE` limité à `progress` et `viewed_at` |
 | `exercises`, `exercise_options`, `exercise_attempts` | `SELECT`, `INSERT` (supprimées en cascade) |
+| `generation_usage` | `SELECT`, `INSERT`, `UPDATE` limité à `day` et `used` (supprimée en cascade) |
 | `subscriptions` | `SELECT`, `INSERT`, `DELETE`, `UPDATE` limité à `title`, `site_url` et `refreshed_at` |
 | `feed_items` | `SELECT`, `INSERT`, `DELETE` (purge au-delà de 30 éléments par abonnement), `UPDATE` limité à `dismissed` |
 

@@ -20,6 +20,9 @@ const envSchema = z.object({
   // Base hébergée : « system » (Neon) ou chemin du certificat racine du serveur. Vide en local avec Docker.
   POSTGRES_SSL_CA: z.string().optional(),
   JWT_SECRET: z.string().min(32),
+  // Limites de l'API publique (B-15)
+  MAX_USERS: z.coerce.number().int().min(1).default(50),
+  MAX_DAILY_GENERATIONS: z.coerce.number().int().min(1).default(10),
   // 32 octets en base64, soit 43 caractères et un « = »
   LLM_KEY_ENCRYPTION_KEY: z.string().regex(/^[A-Za-z0-9+/]{43}=$/).transform((key) => Buffer.from(key, 'base64')),
 });
@@ -73,6 +76,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     port: data.PORT ?? data.API_PORT,
     jwtSecret: data.JWT_SECRET,
     llmEncryptionKey: data.LLM_KEY_ENCRYPTION_KEY,
+    limits: { maxUsers: data.MAX_USERS, dailyGenerations: data.MAX_DAILY_GENERATIONS },
     llmProviders: relay.map((name): LlmProvider => ({
       name,
       baseUrl: env[`${name.toUpperCase()}_BASE_URL`]!,

@@ -10,6 +10,7 @@ import { ApiError, handleError, serializeError } from './errors.ts';
 import { exerciseRoutes } from './exercises.ts';
 import { generationRoutes } from './generations.ts';
 import { llmKeyRoutes } from './llm-keys.ts';
+import type { Limits } from './limits.ts';
 import type { LlmProvider } from './llm.ts';
 import { preferenceRoutes } from './preferences.ts';
 import { profileRoutes } from './profile.ts';
@@ -28,6 +29,8 @@ interface AppOptions {
   llmEncryptionKey: Buffer;
   /** Fournisseurs LLM, dans l'ordre d'essai. Sans eux, toute génération répond 503. */
   llmProviders?: LlmProvider[];
+  /** Nombre de comptes et de générations par jour. Sans elles, rien n'est limité (tests). */
+  limits?: Limits;
   /** Recherches publiques des recommandations. Les tests les remplacent par un faux serveur. */
   search?: SearchConfig;
   /** Vrai si une page recommandée n'existe plus. Les tests n'appellent aucun site. */
@@ -39,7 +42,7 @@ interface AppOptions {
 }
 
 /** Construit l'application sans ouvrir de port : les tests l'appellent avec app.inject(). */
-export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [], search = PUBLIC_SEARCH, linkIsGone = pageIsGone, feeds = {}, logStream }: AppOptions) {
+export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [], limits = {}, search = PUBLIC_SEARCH, linkIsGone = pageIsGone, feeds = {}, logStream }: AppOptions) {
   const app = Fastify({
     bodyLimit: BODY_LIMIT,
     logger: logStream ? { stream: logStream, serializers: { err: serializeError } } : false,
@@ -61,7 +64,7 @@ export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [],
     return { status: 'ok' };
   });
 
-  authRoutes(app, { pool, jwtSecret });
+  authRoutes(app, { pool, jwtSecret, maxUsers: limits.maxUsers });
   recoveryRoutes(app, { pool });
 
   // Toute route déclarée dans ce bloc exige un jeton valide
@@ -72,7 +75,7 @@ export function buildApp({ pool, jwtSecret, llmEncryptionKey, llmProviders = [],
     cardRoutes(secured, { pool });
     categoryRoutes(secured, { pool });
     llmKeyRoutes(secured, { pool, encryptionKey: llmEncryptionKey });
-    generationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders });
+    generationRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders, dailyLimit: limits.dailyGenerations });
     courseRoutes(secured, { pool });
     exerciseRoutes(secured, { pool, encryptionKey: llmEncryptionKey, llmProviders });
     preferenceRoutes(secured, { pool });

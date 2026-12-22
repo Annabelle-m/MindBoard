@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { isViolation } from './db.ts';
 import { hashRecoveryCode, newRecoveryCode } from './recovery-code.ts';
 import { ApiError } from './errors.ts';
+import { registrationClosed } from './limits.ts';
 import { parse, text } from './validation.ts';
 
 const ALGORITHM = 'HS256';
@@ -54,13 +55,18 @@ interface AuthOptions {
 }
 
 /** Routes publiques : inscription et connexion. */
-export function authRoutes(app: FastifyInstance, { pool, jwtSecret }: AuthOptions) {
+export function authRoutes(app: FastifyInstance, { pool, jwtSecret, maxUsers }: AuthOptions & { maxUsers?: number }) {
   const key = new TextEncoder().encode(jwtSecret);
   // Vérifié quand l'email est inconnu, pour que la réponse prenne le même temps que pour un compte existant
   const unknownUserHash = argon2.hash('compte inexistant');
 
   app.post('/auth/register', async (request, reply) => {
     const body = parse(registerBody, request.body);
+    // Contrôlé avant le hachage, qui coûte du calcul. Deux inscriptions simultanées à la dernière place peuvent passer (CA-39)
+    if (maxUsers !== undefined) {
+      const { rows } = await pool.query<{ full: boolean }>('SELECT count(*) >= $1 AS full FROM users', [maxUsers]);
+      if (rows[0]!.full) throw registrationClosed();
+    }
     const passwordHash = await argon2.hash(body.password); // argon2id, sel aléatoire inclus
     // Code de récupération (mot de passe oublié) : renvoyé cette fois seulement, seul son hash est conservé
     const recoveryCode = newRecoveryCode();

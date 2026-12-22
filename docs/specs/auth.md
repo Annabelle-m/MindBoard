@@ -36,6 +36,10 @@ L'utilisateur crée un compte (prénom, nom, email, mot de passe) puis se connec
 - **CA-10** (extension) Une réponse 401 sur n'importe quelle route efface le jeton et ramène à l'écran de connexion.
 - **CA-11** (extension) Messages clairs pour 400 (champ en cause), 401 (« Email ou mot de passe incorrect ») et 409 (« Un compte existe déjà avec cet email »).
 
+## Nombre de comptes (B-15)
+
+- **CA-39** Quand la base compte déjà `MAX_USERS` comptes (50 par défaut), l'inscription → 403 `REGISTRATION_CLOSED`, rien n'est écrit ; les comptes existants se connectent toujours. Supprimer un compte libère une place. Deux inscriptions exactement simultanées peuvent dépasser la limite d'une place (accepté).
+
 ## Mot de passe oublié
 
 > Tâche A-11, ajoutée le 16 décembre à la demande de Tom. Aucun service d'e-mail : la preuve d'identité est un **code de récupération**, donné à l'utilisateur à l'inscription, comme les codes de secours d'un compte à double authentification.

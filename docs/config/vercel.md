@@ -18,6 +18,7 @@ L'API (`api/`) tourne sur Vercel, offre Hobby (gratuite, usage personnel). La ba
 | `POSTGRES_SSL_CA` | `system` | non |
 | `API_DB_USER` | `veille_api` | non |
 | `*_BASE_URL`, `*_MODEL` | comme dans `.env.example` | non |
+| `MAX_USERS`, `MAX_DAILY_GENERATIONS` | facultatives : 50 comptes, 10 résumés et cours par compte et par jour | non |
 | `API_DB_PASSWORD` | mot de passe de `veille_api` | **oui** |
 | `JWT_SECRET` | comme dans le `.env` | **oui** |
 | `LLM_KEY_ENCRYPTION_KEY` | comme dans le `.env`, sinon les clés LLM déjà enregistrées sont illisibles | **oui** |

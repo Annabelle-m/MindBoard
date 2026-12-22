@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { isViolation } from './db.ts';
 import { ApiError } from './errors.ts';
 import { readLanguage, type Language } from './languages.ts';
+import { countGeneration } from './limits.ts';
 import { loadUserProvider } from './llm-keys.ts';
 import { LENGTHS, LEVELS, generate, warnUserKeyExhausted, type Length, type Level, type Generated, type GenerationKind, type LlmProvider } from './llm.ts';
 import { id, idParams, parse, pathId } from './validation.ts';
@@ -54,10 +55,12 @@ interface GenerationOptions {
   encryptionKey: Buffer;
   /** Fournisseurs gratuits, dans l'ordre d'essai, après celui de l'utilisateur s'il en a un. */
   llmProviders: LlmProvider[];
+  /** Résumés et cours par compte et par jour, sauf pour un admin. Absente : aucune limite. */
+  dailyLimit?: number;
 }
 
 /** Routes des résumés et des cours, à déclarer dans le bloc protégé. Chaque requête SQL est filtrée par user_id. */
-export function generationRoutes(app: FastifyInstance, { pool, encryptionKey, llmProviders }: GenerationOptions) {
+export function generationRoutes(app: FastifyInstance, { pool, encryptionKey, llmProviders, dailyLimit }: GenerationOptions) {
   app.post('/generations', async (request, reply) => {
     const { kind, level, length, card_ids: cardIds } = parse(createBody, request.body);
     const userId = request.user.id;
@@ -67,8 +70,13 @@ export function generationRoutes(app: FastifyInstance, { pool, encryptionKey, ll
 
     // L'appel au LLM peut durer plusieurs dizaines de secondes : il se fait avant la transaction,
     // pour ne garder ni verrou ni connexion à la base pendant l'attente.
+    const uncount = dailyLimit === undefined || request.user.is_admin ? undefined : await countGeneration(pool, userId, dailyLimit);
     const generated = await generate({ kind, level, length, language, sources, providers: [...userProvider, ...llmProviders], log: request.log,
-      onUserKeyExhausted: warnUserKeyExhausted(reply) });
+      onUserKeyExhausted: warnUserKeyExhausted(reply) }).catch(async (error: unknown) => {
+      // Rien n'a été écrit pour l'utilisateur : cet essai ne compte pas
+      await uncount?.().catch((err: unknown) => request.log.error({ err }, 'décompte non annulé'));
+      throw error;
+    });
 
     generated.title = titleWithOptions(generated.title, level, length);
 

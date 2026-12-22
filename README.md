@@ -16,7 +16,7 @@ Ce guide explique comment installer l'extension MindBoard dans **Google Chrome**
 
 - [Git](https://git-scm.com/) pour récupérer le code.
 - [Node.js](https://nodejs.org/) **version 22 ou plus** (`node --version` pour vérifier), qui fournit aussi `npm`.
-- Google Chrome (ou un navigateur basé sur Chromium : Edge, Brave…) ou Mozilla Firefox **version 128 ou plus**.
+- Google Chrome (ou un navigateur basé sur Chromium : Edge, Brave…) ou Mozilla Firefox **version 140 ou plus** (142 sur Android).
 
 ## 1. Récupérer le code
 

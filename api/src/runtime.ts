@@ -12,6 +12,7 @@ export function createRuntime() {
     jwtSecret: config.jwtSecret,
     llmEncryptionKey: config.llmEncryptionKey,
     llmProviders: config.llmProviders,
+    limits: config.limits,
     logStream: process.stdout,
   });
   return { config, pool, app };

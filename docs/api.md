@@ -27,6 +27,7 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 403 | `WRONG_PASSWORD` | mot de passe actuel faux, quand une route le demande (`PATCH /me`, `DELETE /me`) |
 | 403 | `FORBIDDEN` | route `/admin/*` appelée par un compte qui n'est pas admin |
 | 403 | `ADMIN_PROTECTED` | suppression d'un compte admin par `DELETE /admin/users/:id` |
+| 403 | `REGISTRATION_CLOSED` | inscription refusée : le nombre maximal de comptes est atteint |
 | 404 | `NOT_FOUND` | ressource absente ou appartenant à un autre utilisateur ; route inconnue |
 | 409 | `EMAIL_TAKEN`, `CARD_EXISTS`, `CATEGORY_EXISTS`, `DOMAIN_ALREADY_BLOCKED`, `PREFERENCE_EXISTS`, `TOO_MANY_PREFERENCES`, `SUBSCRIPTION_EXISTS`, `TOO_MANY_SUBSCRIPTIONS` | doublon (pour `CARD_EXISTS`, `details.card_id` donne la carte existante) |
 | 409 | `NOT_A_COURSE` | progression ou exercices demandés sur un résumé |
@@ -38,6 +39,7 @@ Toutes les erreurs ont la même forme, sans détail SQL ni trace :
 | 503 | `LLM_UNAVAILABLE` | aucun fournisseur LLM n'a produit de réponse valide. Si la clé de l'utilisateur n'avait plus de crédits, le message le dit et `details` vaut `{ "user_key_exhausted": true, "free_service_exhausted": false }` |
 | 503 | `LLM_QUOTA_EXCEEDED` | tous les fournisseurs gratuits ont répondu 429 ou 402 : crédits épuisés. `details` : `{ "user_key_exhausted", "free_service_exhausted": true }` ; le message nomme la clé de l'utilisateur si elle est aussi à sec ([cle-api CA-19](specs/cle-api.md)) |
 | 503 | `SEARCH_UNAVAILABLE` | aucune recherche publique n'a répondu (recommandations) |
+| 429 | `DAILY_LIMIT_REACHED` | le compte a atteint sa limite de résumés et de cours du jour |
 | 500 | `INTERNAL_ERROR` | erreur inattendue (journalisée côté serveur, message générique) |
 
 Pour un 400 `VALIDATION_ERROR` sur le corps, un paramètre ou un filtre, `details` contient une entrée par champ en cause : `{ "field", "issue" }`. Valeurs d'`issue` : `required` (champ absent), `unknown` (champ non prévu), `too_small`, `too_big`, `invalid_format`, `invalid_type`, `invalid_value` (valeur hors de la liste permise). `details` est absent si le corps n'est pas du JSON lisible.
@@ -59,7 +61,7 @@ Vérifie que l'API répond et que la base est joignable. Sans authentification.
 ```
 
 - `first_name`, `last_name` : 1 à 100 caractères après suppression des espaces autour. `email` : format valide, 254 caractères au plus, mis en minuscules. `password` : 8 à 128 caractères.
-- **201** `{ "user": User, "recovery_code": "K7QF-2M9X-HD4R-8WZN" }` · **400** · **409** `EMAIL_TAKEN`
+- **201** `{ "user": User, "recovery_code": "K7QF-2M9X-HD4R-8WZN" }` · **400** · **403** `REGISTRATION_CLOSED` · **409** `EMAIL_TAKEN`
 - `recovery_code` est le code de récupération du compte ([mot de passe oublié](specs/auth.md#mot-de-passe-oublié)). Il n'est renvoyé **qu'une fois** : seul son hash est conservé.
 
 ### `POST /auth/login`
@@ -224,7 +226,7 @@ Supprime la catégorie ; ses cartes sont conservées et deviennent non rangées.
 - `length` : facultatif, pour un résumé seulement : `short` (concis, l'essentiel) ou `detailed` (détaillé). Elle est rappelée à la fin du titre.
 - Le texte est écrit dans la langue du compte (`PUT /me/language`), quelle que soit celle des pages.
 - Peut prendre plusieurs dizaines de secondes (appel au LLM, relais entre fournisseurs).
-- **201** `{ "generation": Generation }` · **400** · **404** (une carte absente, d'un autre utilisateur, ou supprimée pendant la génération) · **503** `LLM_UNAVAILABLE`
+- **201** `{ "generation": Generation }` · **400** · **404** (une carte absente, d'un autre utilisateur, ou supprimée pendant la génération) · **429** `DAILY_LIMIT_REACHED` · **503** `LLM_UNAVAILABLE`
 
 ### `GET /generations`
 
