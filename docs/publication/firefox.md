@@ -7,6 +7,11 @@ Les deux fichiers à envoyer se créent avec `cd extension && npm run package`, 
 
 À chaque nouvel envoi, augmenter `version` dans `extension/static/manifest.json`. L'identifiant `mindboard@mindboard.local` ne doit plus changer après le premier envoi.
 
+## Reprendre un envoi
+
+- Un envoi interrompu après le zip reste en brouillon : le reprendre depuis [Mes modules](https://addons.mozilla.org/developers/addons). Le recommencer donne l'erreur « Un identifiant identique a été trouvé ».
+- Une nouvelle version s'envoie depuis la fiche existante, jamais avec « Proposer un nouveau module ».
+
 ## Textes de la fiche
 
 **Nom** : MindBoard
