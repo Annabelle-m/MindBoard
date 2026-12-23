@@ -50,7 +50,7 @@ Mis en place :
 
 À faire :
 
-- [ ] Supprimer le service de l'ancien hébergeur dans son tableau de bord (à faire par la propriétaire).
+- [x] Service de l'ancien hébergeur et ancienne base supprimés par la propriétaire (23 décembre).
 - [x] Ancienne configuration de base retirée du dépôt, à la demande de la propriétaire (23 décembre).
 
 ## Preuves de recette

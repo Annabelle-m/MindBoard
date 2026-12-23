@@ -287,6 +287,13 @@ Chemin critique : A-00 et D-01 à D-06 → E-02 → A-01 → A-02 → A-03 → A
 - Aucun secret dans le dépôt : ils sont saisis dans Vercel. Pages [vercel.md](config/vercel.md) et [neon.md](config/neon.md).
 - Spec : [socle-api.md](specs/socle-api.md) CA-10 et CA-11.
 
+### B-15 · Publier l'extension pour Firefox et Android (M, ajoutée le 23 décembre, dépend de A-14)
+
+- Installer MindBoard gratuitement depuis addons.mozilla.org, sur ordinateur et sur Android : fiche, confidentialité et paquets à envoyer ([firefox.md](publication/firefox.md)).
+- Limites de l'API publique : nombre de comptes, résumés et cours par jour ; restent les essais de connexion, les corrections d'exercices et les recommandations.
+- Whiteboard utilisable au doigt : choisir plusieurs cartes sans la touche Maj.
+- Specs : [auth.md](specs/auth.md) CA-39, [generation.md](specs/generation.md) CA-40 et CA-41.
+
 ## Lot 6 — Idées pour plus tard (C)
 
 - **I-01** · Transcription des vidéos YouTube comme contenu de la carte, quand elle est disponible.

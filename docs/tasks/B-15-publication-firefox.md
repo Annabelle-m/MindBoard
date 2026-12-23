@@ -1,6 +1,6 @@
 ---
 statut: en cours
-backlog: B-15 (à ajouter au backlog, avec l'accord de la propriétaire)
+backlog: B-15
 responsable: Annabelle
 branche: B-15-publication-firefox, puis B-15-demande-envoyee
 ---
